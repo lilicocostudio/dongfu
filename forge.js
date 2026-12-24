@@ -5,6 +5,8 @@ import {rng} from './world.js';
 export const HALL={x:12,z0:-4.4,z1:-25.6,h:14,ring:[0,-14.5],dais:5.3,gate:[-4.9,-.7]};   // 大廠房在煉器坊自己座標裡的範圍（main.js 的行走、地形也用這份）
 /* 托卡馬克嵌在立面招牌層的洞：x0…y1 是方洞，cy、r 是洞口圓框，zb 是艙底（往廠房裡凹到哪） */
 export const TOKW={x0:-2.5,x1:2.5,y0:9.2,y1:14.2,cy:11.7,r:2.2,zb:-6.95};   /* 艙底只能到 -6.95：再往裡就撞到廠房裡的天橋（欄杆在 z=-7.15） */
+/* 屋頂前緣的墊高機房：托卡馬克展場模型的發電區、變電、資料中心放在上面（里子 12/25：「其他廠房可以放在屋頂上連動吧」）。要墊高是因為屋頂前緣的立面比屋頂高，放在屋頂面上從谷地看不到 */
+export const PLANT={x:-.2,z:-9.2,y:20.2,w:11,d:8.6,s:6.5};
 export const ROOF={px:-.6,pz:-10.7,py:HALL.h+.9+.5+5.6};   // 屋頂架高平台（放托卡馬克）在煉器坊自己座標裡的位置：平台面中心
 export function buildWorkshop(signTex,opt={}){
  const g=new THREE.Group(),ticks=[],r=rng(77),TEAL=0x3dffc8,AMBER=0xffa63a,COCO=0x35c8ff;
@@ -263,11 +265,16 @@ export function buildWorkshop(signTex,opt={}){
    // 艙壁上的一圈圈燈環（往裡面縮小），啟動時跟著亮
    for(let i=0;i<3;i++){const rr=new THREE.Mesh(new THREE.TorusGeometry(W.r-.12,.03,6,64),roofLit);rr.position.set(0,W.cy,zf-.5-i*.95);ext.add(rr);}}
   // 管線：從嵌入艙頂上穿出屋頂，接到三座冷卻塔；立面上兩條冷卻液管從圓框兩側接到左右立柱。冷卻液會流動，托卡馬克啟動時流得快、變亮
-  {const tp=[TG([[-1.4,RT-.2,-6.2],[-1.6,RT+1.5,-6.6],[-5.6,RT+.6,-8.2],[-7.4,RT+.5,-8.6]],.24,8),TG([[-2.2,RT-.2,-6.9],[-2.8,RT+1.9,-7.6],[-8.2,RT+.6,-9.6],[-10,RT+.5,-10]],.2,8),TG([[1.4,RT-.2,-6.2],[1.8,RT+1.6,-7],[6.4,RT+.6,-12.6],[8.2,RT+.5,-14.2]],.24,8),TG([[0,RT-.2,-7.2],[0,RT+1.2,-8],[0,RT+.5,-12],[0,RT+.4,-16]],.3,8)];ext.add(new THREE.Mesh(merge(tp),brass));
+  {const Q=PLANT,qx0=Q.x-Q.w/2,qx1=Q.x+Q.w/2,qz0=Q.z+Q.d/2,qz1=Q.z-Q.d/2;
+   // 墊高機房：一個實心的機房量體，四邊燈條、側面散熱格柵
+   box(Q.w,Q.y-RT,Q.d,Q.x,(Q.y+RT)/2,Q.z,hull,ext);box(Q.w+.3,.25,Q.d+.3,Q.x,Q.y-.12,Q.z,hull2,ext);{const ls=[[Q.x,Q.y-.3,qz0+.16,Q.w+.3,.06,.05],[Q.x,Q.y-.3,qz1-.16,Q.w+.3,.06,.05],[qx0-.16,Q.y-.3,Q.z,.05,.06,Q.d+.3],[qx1+.16,Q.y-.3,Q.z,.05,.06,Q.d+.3]],gr=[];for(let i=0;i<7;i++){gr.push([qx0+1+i*1.15,RT+1.6,qz0+.03,.7,1.6,.06]);}for(const sx of [-1,1])for(let i=0;i<4;i++)gr.push([sx>0?qx1+.03:qx0-.03,RT+1.6,qz0-1-i*1.5,.06,1.6,.9]);inst(UB,roofLit,ls,ext);inst(UB,plate,gr,ext);}
+   const tp=[TG([[qx0,RT+1.2,-8],[qx0-.8,RT+1.3,-8.1],[-5.6,RT+.6,-8.4],[-7.4,RT+.5,-8.6]],.24,8),TG([[qx0,RT+2,-9.6],[qx0-1.2,RT+2,-9.7],[-8.2,RT+.6,-9.9],[-10,RT+.5,-10]],.2,8),TG([[qx1,RT+1.2,-10],[qx1+.8,RT+1.3,-10.6],[6.4,RT+.6,-13],[8.2,RT+.5,-14.2]],.24,8),TG([[0,RT+1,qz1],[0,RT+1,qz1-.8],[0,RT+.5,-13.5],[0,RT+.4,-16]],.3,8)];ext.add(new THREE.Mesh(merge(tp),brass));
    const fu={t:{value:0},k:{value:0}},flow=new THREE.ShaderMaterial({uniforms:fu,fog:false,vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 v;uniform float t,k;void main(){float p=fract(v.x*7.-t);float b=smoothstep(.0,.25,p)*smoothstep(.7,.35,p);gl_FragColor=vec4(vec3(.37,.94,.86)*(.32+.25*b+k*(.15+.6*b)),1.);}'});let ph=0,pt=0;
-   const cl=[TG([[-1.7,RT-.1,-6.2],[-1.9,RT+1.5,-6.6],[-5.7,RT+.9,-8.1],[-7.4,RT+.85,-8.4]],.06,5),TG([[1.7,RT-.1,-6.2],[2.1,RT+1.6,-7],[6.5,RT+.9,-12.4],[8.2,RT+.85,-13.9]],.06,5)];
+   const cl=[TG([[qx0,RT+1.55,-8],[qx0-.8,RT+1.65,-8.1],[-5.7,RT+.9,-8.2],[-7.4,RT+.85,-8.4]],.06,5),TG([[qx1,RT+1.55,-10],[qx1+.8,RT+1.65,-10.6],[6.5,RT+.9,-12.8],[8.2,RT+.85,-13.9]],.06,5)];
+   /* 電纜：從立面圓框頂上翻過女兒牆，爬上機房正面，分到發電區、變電、資料中心（光點從托卡馬克流向它們） */
+   for(const [ex,ez] of [[Q.x-2.6,Q.z-1.6],[Q.x+.2,Q.z+1.2],[Q.x+3,Q.z+1]])cl.push(TG([[ex*.25,TOKW.cy+TOKW.r+.3,FZ+.62],[ex*.4,FT+.5,FZ+.3],[ex*.7,Q.y+.15,qz0+.2],[ex,Q.y+.12,ez]],.07,5));
    for(const sx of [-1,1])cl.push(TG([[sx*(TOKW.r+.3),TOKW.cy,FZ+.62],[sx*4.4,TOKW.cy,FZ+.64],[sx*5.5,TOKW.cy+1.6,FZ+.64],[sx*6.6,TOKW.cy+3.2,FZ+.62]],.07,5),TG([[sx*(TOKW.r+.3),TOKW.cy-.5,FZ+.62],[sx*4.4,TOKW.cy-.6,FZ+.64],[sx*5.5,TOKW.cy-2.4,FZ+.64],[sx*6.6,TOKW.cy-4.4,FZ+.62]],.07,5));
-   ext.add(new THREE.Mesh(merge(cl),flow));for(const [x,z] of [[-1.4,-6.2],[-2.2,-6.9],[1.4,-6.2],[0,-7.2]])cyl(.46,.46,.16,x,RT+.08,z,st,ext,12);
+   ext.add(new THREE.Mesh(merge(cl),flow));
    ticks.push(t=>{const k=g.userData.powK||0;ph+=(t-pt)*(.35+2.2*k);pt=t;fu.t.value=ph;fu.k.value=k;});}
   // 燈條亮度：平常微亮，開陣時變亮、跟著脈動
   ticks.push(t=>{const k=g.userData.partyK||0,pk=g.userData.powK||0,f=.5+k*(.75+.35*Math.sin(t*5.2))+pk*(.26+.1*Math.sin(t*3.1)),tf=1+pk*(.1+.05*Math.sin(t*3.1));roofLit.color.setRGB(.37*f,.94*f,.86*f);teal.color.setHex(TEAL).multiplyScalar(tf);});   /* teal 是整棟煉器坊的青綠燈條：托卡馬克啟動時全部亮三成，看起來是它在供電 */}

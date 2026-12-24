@@ -117,12 +117,14 @@
    "hall",
    "glass",
    "base",
-   "power",
    "land",
-   "rail",
-   "sub",
-   "dc",
-   "glow"
+   "rail"
+  ],
+  "roofPlant": [
+   -0.2,
+   20.2,
+   -9.2,
+   6.5
   ],
   "size": 4.6,
   "pending": false,
@@ -147,6 +149,22 @@
   "power": "cock",
   "explode": true,
   "turn": 3.141592653589793
+ },
+ {
+  "id": "throne",
+  "name": "冰龍王座",
+  "en": "ICE DRAGON THRONE",
+  "year": "2025",
+  "material": "待里子補",
+  "note": "為《寒霜啟示錄》製作的王座：依遊戲美術重建 3D 模型、標出實際尺寸，再分件雕刻與上色，椅背上盤著冰龍。模型原高約 2 公尺。",
+  "glb": "models/throne.glb",
+  "tone": "#8fd0ff",
+  "pos": [
+   10.5,
+   5.5
+  ],
+  "size": 7,
+  "pending": false
  },
  {
   "id": "dragon",
@@ -251,40 +269,38 @@
  {
   "id": "ritual",
   "small": true,
-  "name": "燭台與法器",
-  "en": "RITUAL PROPS",
+  "name": "人頭燭台",
+  "en": "HEAD CANDELABRUM",
   "year": "待里子補",
   "material": "待里子補",
-  "note": "影視用法器道具：骷髏蠟燭燭台等。3D 建模、列印白模、塗裝做舊，燭台有燭光電路。（照片，3D 檔待補）",
-  "photo": "img/ritual.webp",
+  "note": "為「陳七殺」製作的影視道具：人臉蠟燭燭台。3D 建模、分段列印白模、塗裝做舊，燭台有燭光電路。",
   "tone": "#ffb060",
   "local": [
    0.6,
-   2.9,
-   -3.42,
+   2.85,
+   -3.3,
    0
   ],
-  "size": 1.25,
-  "pending": false
+  "size": 1.45,
+  "pending": false,
+  "glb": "models/candle.glb"
  },
  {
   "id": "asura",
-  "small": true,
-  "name": "鐮刀與鋸齒劍",
-  "en": "SCYTHE & SAW SWORD",
+  "name": "黑液鐮刀",
+  "en": "BLACK ICHOR SCYTHE",
   "year": "待里子補",
   "material": "待里子補",
-  "note": "原型完成後開矽膠模翻製多把，再做金屬質感塗裝與做舊。（照片，3D 檔待補）",
-  "photo": "img/asura.webp",
-  "tone": "#ffb060",
-  "local": [
-   2.2,
-   2.9,
-   -3.42,
-   0
+  "note": "為《叫我驅魔男神》製作。原型完成後開矽膠模翻製多把，再做金屬質感塗裝與做舊。",
+  "tone": "#9aa4c0",
+  "size": 3.6,
+  "pending": false,
+  "glb": "models/scythe.glb",
+  "pos": [
+   12.75,
+   0.4
   ],
-  "size": 1.25,
-  "pending": false
+  "float": 0.3
  },
  {
   "id": "armor",
@@ -312,17 +328,17 @@
   "en": "BADGE",
   "year": "2025",
   "material": "待里子補",
-  "note": "依遊戲角色服裝配件還原成有實際尺寸的 3D 模型。（建模截圖）",
-  "photo": "img/badge.webp",
-  "tone": "#ffb060",
+  "note": "為《逆水寒》製作：依遊戲角色服裝配件還原成有實際尺寸的 3D 模型，金屬件與藍寶石分件。",
+  "tone": "#e8c860",
   "local": [
-   4.92,
-   2.9,
+   4.86,
+   2.75,
    0.6,
    -1.5708
   ],
-  "size": 1.25,
-  "pending": false
+  "size": 0.85,
+  "pending": false,
+  "glb": "models/badge.glb"
  },
  {
   "id": "clip",
@@ -331,7 +347,7 @@
   "en": "COLLAR CLIP",
   "year": "2025",
   "material": "待里子補",
-  "note": "與胸章同一案的領口夾草模（STL 轉檔）。",
+  "note": "為《逆水寒》製作，與胸章同一案的領口夾，夾面嵌一顆藍寶石。",
   "glb": "models/clip.glb",
   "tone": "#e8c860",
   "local": [
@@ -341,19 +357,18 @@
    0
   ],
   "size": 0.8,
-  "gold": true,
   "pending": false
  },
  {
   "small": true,
   "year": "待里子補",
   "material": "待里子補",
-  "tone": "#ffb060",
+  "tone": "#7fe0c8",
   "pending": false,
   "id": "case",
-  "name": "收納盒",
-  "en": "CASE · 3D PRINT",
-  "note": "商品收納盒：上蓋、下蓋、插銷、四腳，3D 列印原型。",
+  "name": "牙套收納盒與透明牙套",
+  "en": "ALIGNER CASE",
+  "note": "為 zenyum 製作：牙套收納盒（上蓋、下蓋、插銷、四腳）打開，透明牙套放在盒裡。3D 列印原型。",
   "glb": "models/case.glb",
   "local": [
    0.6,
@@ -361,7 +376,7 @@
    -3.3,
    0
   ],
-  "size": 0.75,
+  "size": 0.95,
   "explode": true
  },
  {
@@ -388,12 +403,12 @@
   "small": true,
   "year": "待里子補",
   "material": "待里子補",
-  "tone": "#ffb060",
+  "tone": "#7fd0b0",
   "pending": false,
   "id": "censer",
   "name": "檀香爐",
   "en": "INCENSE BURNER",
-  "note": "影視用檀香爐：3D 建模、列印、塗裝做舊。",
+  "note": "為「陳七殺」製作的影視道具：玉質檀香爐，實物約 6 × 6 × 15 公分。3D 建模、列印、塗裝做舊。",
   "glb": "models/censer.glb",
   "local": [
    3.8,
@@ -487,5 +502,123 @@
   "pending": false,
   "layer": true,
   "power": "sword"
+ },
+ {
+  "small": true,
+  "year": "待里子補",
+  "material": "待里子補",
+  "tone": "#ffb060",
+  "pending": false,
+  "id": "spectro",
+  "name": "光譜儀",
+  "en": "SPECTROSCOPE",
+  "note": "仿古光譜儀道具：依十九世紀本生與克希荷夫式光譜儀重建，三支觀測筒、底座與螺絲分件列印。",
+  "glb": "models/spectro.glb",
+  "local": [
+   2.2,
+   2.75,
+   -3.3,
+   0
+  ],
+  "size": 1.25,
+  "explode": true
+ },
+ {
+  "small": true,
+  "year": "待里子補",
+  "material": "待里子補",
+  "tone": "#b8c0d0",
+  "pending": false,
+  "id": "token",
+  "name": "黑令牌",
+  "en": "BLACK TOKEN",
+  "note": "為「陳七殺」製作的影視道具：黑令牌，石頭質感浮雕。",
+  "glb": "models/token.glb",
+  "local": [
+   4.86,
+   2.75,
+   -0.5,
+   -1.5708
+  ],
+  "size": 0.85,
+  "pose": [
+   1.5708,
+   0,
+   0
+  ]
+ },
+ {
+  "small": true,
+  "year": "待里子補",
+  "material": "待里子補",
+  "tone": "#b8c0d0",
+  "pending": false,
+  "id": "dagger",
+  "name": "陳七殺匕首",
+  "en": "DAGGER",
+  "note": "為「陳七殺」製作的影視道具：蛇形匕首，握把雕鱗片。",
+  "glb": "models/dagger.glb",
+  "local": [
+   4.86,
+   2.75,
+   -1.6,
+   -1.5708
+  ],
+  "size": 1.05,
+  "pose": [
+   1.5708,
+   0,
+   0
+  ]
+ },
+ {
+  "year": "待里子補",
+  "material": "待里子補",
+  "pending": false,
+  "id": "flame",
+  "name": "火焰刀",
+  "en": "FLAME BLADE",
+  "note": "為《叫我驅魔男神》製作：刀身做成一道道火舌。",
+  "glb": "models/flame.glb",
+  "tone": "#ff9a4a",
+  "pos": [
+   13,
+   2.4
+  ],
+  "size": 4.2,
+  "float": 0.3
+ },
+ {
+  "year": "待里子補",
+  "material": "待里子補",
+  "pending": false,
+  "id": "pestle",
+  "name": "魔杵",
+  "en": "DEMON PESTLE",
+  "note": "為「陳七殺」製作的影視道具：魔杵。這裡放大展示，看得到雕刻的細節。",
+  "glb": "models/pestle.glb",
+  "tone": "#e8c860",
+  "pos": [
+   -8,
+   -8
+  ],
+  "size": 9,
+  "float": 0.5
+ },
+ {
+  "year": "2025",
+  "material": "待里子補",
+  "pending": false,
+  "id": "jasmine",
+  "name": "茉莉",
+  "en": "JASMINE",
+  "note": "為《寒霜啟示錄》製作的角色立像，真人尺寸。",
+  "glb": "models/jasmine.glb",
+  "tone": "#cfd8e6",
+  "pos": [
+   -5.5,
+   14.5
+  ],
+  "size": 4.4
  }
 ]
