@@ -56,17 +56,28 @@
   "glb": "models/sword2.glb",
   "tone": "#cfd8e6",
   "pos": [
-   -8,
-   -8
+   28.1,
+   4.6
   ],
-  "size": 13,
+  "hall": [
+   9,
+   0.9,
+   -9,
+   -1.5708
+  ],
+  "pose": [
+   -0.611,
+   0,
+   3.1416
+  ],
+  "rack": true,
+  "size": 3.8,
   "flip": false,
   "sink": 0,
   "boost": false,
   "pending": false,
   "explode": true,
   "orbs": true,
-  "float": 0.5,
   "worn": true
  },
  {

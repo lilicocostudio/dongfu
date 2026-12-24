@@ -16,7 +16,8 @@ export function createRelics(ctx){
   if(it.small){const p=new THREE.Vector3(it.local[0],it.local[1],it.local[2]).applyMatrix4(wsMatrix);g.position.copy(p);
    const q=new THREE.Quaternion().setFromRotationMatrix(wsMatrix);g.quaternion.copy(q).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),it.local[3]||0));
    hit=new THREE.Mesh(new THREE.BoxGeometry(it.size*1.15,it.size*1.15,.5),new THREE.MeshBasicMaterial({visible:false}));
-  }else{let [x,z]=it.pos,y=H(x,z);if(it.roof){const p=new THREE.Vector3(it.roof[0],it.roof[1],it.roof[2]).applyMatrix4(wsMatrix);x=p.x;y=p.y;z=p.z;it.pos=[x,z];}   /* 放在煉器坊屋頂的大件：roof 是煉器坊自己座標裡的位置 */g.position.set(x,y,z);g.rotation.y=(it.rot!==undefined?it.rot:Math.atan2(0-x,10-z))+(it.turn||0);
+  }else{let [x,z]=it.pos,y=H(x,z);if(it.roof){const p=new THREE.Vector3(it.roof[0],it.roof[1],it.roof[2]).applyMatrix4(wsMatrix);x=p.x;y=p.y;z=p.z;it.pos=[x,z];}   /* 放在煉器坊屋頂的大件：roof 是煉器坊自己座標裡的位置 */if(it.hall){const p=new THREE.Vector3(it.hall[0],it.hall[1],it.hall[2]).applyMatrix4(wsMatrix);x=p.x;y=p.y;z=p.z;it.pos=[x,z];}   /* 放在煉器坊大廠房裡的大件：hall 是煉器坊自己座標裡的位置和朝向，點擊照室內規則（人在裡面才點得到） */
+   g.position.set(x,y,z);if(it.hall)g.quaternion.setFromRotationMatrix(wsMatrix).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),it.hall[3]||0));else g.rotation.y=(it.rot!==undefined?it.rot:Math.atan2(0-x,10-z))+(it.turn||0);
    const r=Math.max(2.2,it.size*.36);
    if(it.stand){   // 金屬台座：把桌上型的展品架高，前面有階梯，檯面邊緣一圈青光
     const h=it.stand,w=it.size*1.16,d=it.size*.74,met=new THREE.MeshStandardMaterial({color:0x2a3038,metalness:.85,roughness:.38,envMap:env,envMapIntensity:1.6}),dk=new THREE.MeshStandardMaterial({color:0x101318,metalness:.7,roughness:.55}),lit=new THREE.MeshBasicMaterial({color:tone.clone().multiplyScalar(1.5),fog:false});
@@ -25,8 +26,8 @@ export function createRelics(ctx){
     for(const sx of[-1,1])for(const sz of[-1,1]){const x=sx*(w/2-.45),z=sz*(d/2-.4);B(x,(h+.3)/2,z,.34,h+.3,.34,met);B(x,.09,z,.9,.18,.9,dk);const br=B(x-sx*.75,h*.55,z,1.9,.12,.12,dk);br.rotation.z=sx*.75;}
     B(0,h*.5,-d/2+.4,w-1.2,.14,.14,dk);B(0,h*.5,d/2-.4,w-1.2,.14,.14,dk);B(0,.5,0,1.5,1,1.1,dk);B(0,1.02,0,1.1,.05,.8,lit);for(let i=0;i<3;i++)B(-.45+i*.45,(h+.3)/2+.5,0,.09,h-.75,.09,met);
     const n=Math.ceil((h+.6)/.3);for(let i=0;i<n;i++)B(0,(i+.5)*(h+.6)/n-.02,d/2+.35+(n-1-i)*.36,2.2,(h+.6)/n,.38,i%2?met:dk);for(const sx of[-1,1]){const rl=B(sx*1.16,(h+.6)/2+.95,d/2+.35+(n-1)*.18,.07,.07,n*.36+.3,met);rl.rotation.x=Math.atan2(h+.6,n*.36);for(const k of[0,n-1])B(sx*1.16,(k+1)*(h+.6)/n+.45,d/2+.35+(n-1-k)*.36,.07,.95,.07,met);}
-   }else if(!it.creature&&!it.float&&!it.roof){const pl=new THREE.Mesh(new THREE.CylinderGeometry(r,r*1.15,.7,10),stone);pl.position.y=.25;g.add(pl);}
-   const ring=new THREE.Mesh(new THREE.TorusGeometry(r*1.02,.05,6,48),new THREE.MeshBasicMaterial({color:tone.clone().multiplyScalar(.5)}));ring.rotation.x=Math.PI/2;ring.position.y=.62;if(!it.creature&&!it.float&&!it.stand&&!it.roof){g.add(ring);g.userData.ring=ring;}
+   }else if(!it.creature&&!it.float&&!it.roof&&!it.hall){const pl=new THREE.Mesh(new THREE.CylinderGeometry(r,r*1.15,.7,10),stone);pl.position.y=.25;g.add(pl);}
+   const ring=new THREE.Mesh(new THREE.TorusGeometry(r*1.02,.05,6,48),new THREE.MeshBasicMaterial({color:tone.clone().multiplyScalar(.5)}));ring.rotation.x=Math.PI/2;ring.position.y=.62;if(!it.creature&&!it.float&&!it.stand&&!it.roof&&!it.hall){g.add(ring);g.userData.ring=ring;}
    // 未載入前：一道微光柱佔位
    const beam=new THREE.Mesh(new THREE.CylinderGeometry(r*.25,r*.5,it.size,12,1,true),new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:2,blending:THREE.AdditiveBlending,uniforms:{c:{value:tone}},
     vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 v;uniform vec3 c;void main(){gl_FragColor=vec4(c,.16*(1.-v.y)*(1.-v.y));}'}));
@@ -52,12 +53,12 @@ export function createRelics(ctx){
         .replace('#include <color_fragment>','#include <color_fragment>\n{float sc=wn(vec2(vOP.x*900.,vOP.y*9.))*.6+wn(vec2(vOP.x*260.+vOP.y*40.,vOP.y*3.))*.4;float bl=wn(vOP.xy*14.);wS=sc;diffuseColor.rgb*=.72+.5*sc*bl;'+(main?'float ed=smoothstep(.108,.14,abs(vOP.x))+smoothstep(.02,.0,abs((vOP.y-.72)+(vOP.x-.02)*1.0))*.0;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.78,.8,.84),ed*.8);float g1=(1.-smoothstep(.0025,.0045,abs(vOP.x+.0645)-.004))*step(-.385,vOP.y)*step(vOP.y,.444),g2=(1.-smoothstep(.0025,.0045,abs(vOP.x-.0613)-.004))*step(-.129,vOP.y)*step(vOP.y,.111);float gv=max(g1,g2);diffuseColor.rgb*=1.-.85*gv;wS=mix(wS,1.,gv)-ed*.5;wE=ed;float h1=(1.-smoothstep(.001,.003,abs(vOP.x+.0645-.0085)))*step(-.385,vOP.y)*step(vOP.y,.444),h2=(1.-smoothstep(.001,.003,abs(vOP.x-.0613-.0085)))*step(-.129,vOP.y)*step(vOP.y,.111);wG=max(h1,h2);':'')+'}').replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(.085,.092,.11)*wE*(.6+.6*wS)+vec3(.1,.11,.13)*wG;')
         .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor+(wS-.45)*.45,.12,.9);');};}
      if(it.gold){mt.color.set(0xe8c860);mt.metalness=1;mt.roughness=.3;mt.emissive=new THREE.Color(0x3a2a08);}}});
-    if(it.flip)o.rotation.x=Math.PI;
+    if(it.flip)o.rotation.x=Math.PI;if(it.pose)o.rotation.set(it.pose[0],it.pose[1],it.pose[2]);
     m=fit(o,it.size);
    }else{const tex=await texL.loadAsync(it.photo);tex.colorSpace=THREE.SRGBColorSpace;const a=tex.image.width/tex.image.height,hh=a>1?it.size/a:it.size,ww=hh*a;
     m=new THREE.Group();const ph=new THREE.Mesh(new THREE.PlaneGeometry(ww,hh),new THREE.MeshBasicMaterial({map:tex,side:2,color:it.small?0xaaaaaa:0x6a6a6a}));m.add(ph);
     const fr=new THREE.Mesh(new THREE.BoxGeometry(ww+.12*it.size*.3,hh+.12*it.size*.3,.06*Math.max(1,it.size*.3)),new THREE.MeshStandardMaterial({color:it.small?0x4a321c:0x1c1f27,roughness:.8}));fr.position.z=-.04*Math.max(1,it.size*.3);m.add(fr);m.userData.h=hh;m.userData.photo=true;}
-   if(!it.small){m.position.y=(it.creature?-.04:.6)+(it.float||0)+(it.stand||0)+m.userData.h/2-(it.sink||0);r.g.userData.beam.visible=false;}
+   if(it.rack)buildRack(r,m);else if(!it.small){m.position.y=(it.creature||it.hall?-.04:.6)+(it.float||0)+(it.stand||0)+m.userData.h/2-(it.sink||0);r.g.userData.beam.visible=false;}
    // 晶球：內藏螢幕的發光球，球裡有流動的光紋；五色切換
    if(it.orbs&&m.children[0]){const inner=m.children[0];m.updateMatrixWorld(true);const inv=inner.matrixWorld.clone().invert(),u={t:{value:0},c:{value:new THREE.Color(ORB[0])},k:{value:1}},orbs=[];
     inner.traverse(n=>{if(n.name&&/^materiaTume/.test(n.name)){const b=new THREE.Box3().setFromObject(n).applyMatrix4(inv),s=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3()),rad=Math.min(s.x,s.y)*.4;
@@ -212,6 +213,18 @@ export function createRelics(ctx){
  const NZ='float ph(vec3 q){return fract(sin(dot(q,vec3(12.9898,78.233,37.719)))*43758.5453);}float pn(vec3 q){vec3 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(mix(ph(i),ph(i+vec3(1,0,0)),f.x),mix(ph(i+vec3(0,1,0)),ph(i+vec3(1,1,0)),f.x),f.y),mix(mix(ph(i+vec3(0,0,1)),ph(i+vec3(1,0,1)),f.x),mix(ph(i+vec3(0,1,1)),ph(i+vec3(1,1,1)),f.x),f.y),f.z);}';
  function hook(mt,key,body,u,ex,decl=''){mt.customProgramCacheKey=()=>'pw'+key;mt.onBeforeCompile=sh=>{sh.uniforms.uP=u.p;sh.uniforms.uT=u.t;if(ex)Object.assign(sh.uniforms,ex);sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vOP;').replace('#include <begin_vertex>','#include <begin_vertex>\nvOP=position;');
    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vOP;uniform float uP,uT;'+decl+NZ).replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n{'+body+'}');};mt.needsUpdate=true;}
+ /* 大劍的劍架（里子選的「L 形劍架 1c 流線」）：兩片消光黑的側板加橫桿。劍尖朝下、握把朝上，往後斜靠 55 度，護手托在架頂，劍身背面靠在中間的靠點上，劍尖懸空。
+    尺寸照製作規劃 6.5：底框長 1.19 m、寬 0.44 m，握把頂端離地 1.58 m，劍尖離地 0.06 m；k 是洞府裡放大的倍數，從劍擺好之後的高度反推 */
+ function buildRack(r,m){const h=m.userData.h,k=h/1.62,bx=new THREE.Box3().setFromObject(m),d=bx.max.z-bx.min.z,mat=new THREE.MeshStandardMaterial({color:0x121316,metalness:.35,roughness:.78}),G=new THREE.Group();
+  const sh=new THREE.Shape(),P=(z,y)=>[z*k,y*k];sh.moveTo(...P(.0,.02));sh.bezierCurveTo(...P(.05,.5),...P(.04,1.0),...P(.07,1.22));sh.bezierCurveTo(...P(.09,1.32),...P(.2,1.36),...P(.27,1.3));sh.bezierCurveTo(...P(.31,1.22),...P(.3,1.0),...P(.3,.8));
+  sh.bezierCurveTo(...P(.3,.5),...P(.4,.36),...P(.52,.36));sh.bezierCurveTo(...P(.62,.36),...P(.64,.5),...P(.66,.6));sh.bezierCurveTo(...P(.68,.68),...P(.76,.68),...P(.78,.58));sh.bezierCurveTo(...P(.82,.34),...P(.98,.12),...P(1.16,.07));sh.lineTo(...P(1.19,.02));sh.lineTo(...P(.0,.02));
+  const ho=new THREE.Path();ho.moveTo(...P(.1,.3));ho.bezierCurveTo(...P(.1,.7),...P(.11,1.0),...P(.14,1.14));ho.bezierCurveTo(...P(.17,1.2),...P(.22,1.18),...P(.22,1.08));ho.bezierCurveTo(...P(.21,.7),...P(.22,.42),...P(.3,.26));ho.bezierCurveTo(...P(.2,.18),...P(.12,.2),...P(.1,.3));sh.holes.push(ho);
+  const h2=new THREE.Path();h2.moveTo(...P(.36,.2));h2.bezierCurveTo(...P(.45,.27),...P(.6,.27),...P(.7,.3));h2.bezierCurveTo(...P(.72,.2),...P(.8,.14),...P(.9,.1));h2.lineTo(...P(.4,.1));h2.bezierCurveTo(...P(.37,.12),...P(.35,.16),...P(.36,.2));sh.holes.push(h2);
+  const pg=new THREE.ExtrudeGeometry(sh,{depth:.014*k,bevelEnabled:false,curveSegments:14});pg.rotateY(-Math.PI/2);   /* 側板畫在 (前後, 高) 平面，轉成立起來的板 */
+  const W=.178*k;for(const sx of [-1,1]){const p=new THREE.Mesh(pg,mat);p.position.set(sx*W+.007*k,0,-.595*k);G.add(p);}
+  const bar=(z,y,w,t,l)=>{const b=new THREE.Mesh(new THREE.BoxGeometry(l*k,t*k,w*k),mat);b.position.set(0,y*k,(z-.595)*k);G.add(b);return b;};
+  bar(.03,.03,.06,.05,.44);bar(1.16,.03,.06,.05,.44);bar(.19,1.3,.05,.03,.37);bar(.2,.9,.03,.03,.37);bar(.72,.63,.04,.04,.37);bar(.55,.1,.03,.03,.37);
+  r.g.add(G);r.rack=G;m.position.set(0,.06*k+h/2,(1.1-.595)*k-d/2);if(r.g.userData.beam)r.g.userData.beam.visible=false;}
  function setupPower(r,m){const u={p:{value:0},t:{value:0}},it=r.it;r.pw={u,p:0,dir:0,T:it.power==='tok'?11:7,steam:[]};const by={};m.traverse(n=>{if(n.isMesh){by[n.name]=n;n.material=n.material.clone();}});if(it.power==='sword'){setupSword(r,m,u);return;}if(it.power==='cock'){r.pw.keep=true;setupCockpit(r,m,u);return;}
   r.pw.keep=true;   // 機器啟動之後，把它送回原位也繼續運轉；要再招來按 R 才停
   // 照示意影片調：托卡馬克是銅色線圈一個一個亮起來 → 電漿從暗紫色的環變成白粉色、亮到滿出來 → 熱管發橘光 → 變電、資料中心的機櫃亮藍光 → 冷卻塔冒蒸氣
@@ -320,7 +333,7 @@ export function createRelics(ctx){
   let best=-1,bd=1e9,qi=-1,qd=1e9,pi=-1,pd=1e9;const high=ctx.high&&ctx.high();frM.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);fr.setFromProjectionMatrix(frM);stat.seen=0;stat.lod=0;
   list.forEach((r,i)=>{const it=r.it;r.g.getWorldPosition(v);const d=Math.hypot(v.x-camera.position.x,v.z-camera.position.z);
    if(r.state==='idle'&&!r.failed&&!r.p){if(d<(it.small?16:32)||(high&&!it.small)){if(d<qd){qd=d;qi=i;}}else if(!it.small&&d<pd){pd=d;pi=i;}}else if(r.state==='loading'&&r.prog<.85)r.prog+=(.85-r.prog)*Math.min(1,dt*.1);   /* 伺服器沒給檔案大小時，進度照時間慢慢走 */
-   const reach=it.small?4.2:it.size*.7+7;camera.getWorldDirection(fw);const front=((v.x-camera.position.x)*fw.x+(v.z-camera.position.z)*fw.z)/(d||1);if(!high&&d<reach&&d<bd&&(front>.55||d<2.5)&&!(it.small&&!ctx.inside())&&!(!it.small&&ctx.inside())){bd=d;best=i;}
+   const reach=it.small?4.2:it.size*.7+7;camera.getWorldDirection(fw);const front=((v.x-camera.position.x)*fw.x+(v.z-camera.position.z)*fw.z)/(d||1);if(!high&&d<reach&&d<bd&&(front>.55||d<2.5)&&!((it.small||it.hall)&&!ctx.inside())&&!(!(it.small||it.hall)&&ctx.inside())){bd=d;best=i;}
    const tgt=(i===nearIdx||i===hoverIdx||(ins.on&&ins.r===r))?1:0;r.glow+=(tgt-r.glow)*Math.min(1,dt*3);
    if(r.g.userData.ring)r.g.userData.ring.material.color.copy(r.tone).multiplyScalar(.45+1.6*r.glow+.12*Math.sin(t*2+r.ph));
    if(r.model){if(r.grow<1){r.grow=Math.min(1,r.grow+dt/1.2);const k=1-Math.pow(1-r.grow,3);const s=r.model.userData.s0||(r.model.userData.s0=r.model.scale.x*1000);r.model.scale.setScalar(s*k);}
