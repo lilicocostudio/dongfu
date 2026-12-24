@@ -40,16 +40,16 @@ export function buildEnv(renderer){
  const pm=new THREE.PMREMGenerator(renderer);const t=pm.fromScene(s,.02).texture;pm.dispose();return t;}
 // sky dome (clouds + lightning)
 export function buildSky(){
- const u={t:{value:0},flash:{value:0}};
+ const u={t:{value:0},flash:{value:0},glow:{value:new THREE.Vector3()},bolt:{value:0}};   // glow、bolt：洞府燈陣當下的顏色和雷擊強度，雲底會被染色
  const m=new THREE.Mesh(new THREE.SphereGeometry(180,24,16),new THREE.ShaderMaterial({uniforms:u,side:THREE.BackSide,depthWrite:false,fog:false,
  vertexShader:'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
- fragmentShader:`varying vec3 p;uniform float t,flash;
+ fragmentShader:`varying vec3 p;uniform float t,flash,bolt;uniform vec3 glow;
  float h(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}
  float n(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
  float fb(vec2 q){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*n(q);q*=2.03;a*=.5;}return s;}
  void main(){vec3 d=normalize(p);float y=d.y;vec3 base=mix(vec3(.10,.07,.07),vec3(.02,.03,.07),smoothstep(-.05,.6,y));
   vec2 q=d.xz/(max(y,.05)+.35)*1.3+vec2(t*.01,0.);float c=fb(q*2.);base=mix(base,vec3(.015,.02,.04),smoothstep(.35,.75,c)*.8);
-  base+=vec3(.25,.32,.55)*flash*(.4+c);gl_FragColor=vec4(base,1.);}`}));
+  base+=vec3(.25,.32,.55)*flash*(.4+c);float low=1.-smoothstep(.0,.75,y);base+=glow*(.1+.55*c)*(.35+.65*low);base+=vec3(.55,.6,1.)*bolt*(.12+.5*c)*(.4+.6*low);gl_FragColor=vec4(base,1.);}`}));
  return {mesh:m,u};}
 // ---------- particles ----------
 export function makePoints(n,spread,color,size,yRange){

@@ -143,6 +143,95 @@ export function buildWorkshop(signTex){
   const cl=new THREE.PointLight(TEAL,90,30);cl.position.set(0,RY,0);RC.add(cl);const cl2=new THREE.PointLight(0x9dffe2,40,24);cl2.position.set(0,TOP-FY-3,6);RC.add(cl2);
   ticks.push((t,dt)=>{cl.intensity=80+18*Math.sin(t*3.1)+10*Math.sin(t*7.7);const hy=art.position.y+art.userData.uH.value;for(let i=0;i<NSP;i++){const s=sv[i];s[3]+=dt;if(s[3]>.7){s[0]=(Math.random()-.5)*3;s[1]=.5+Math.random()*2.5;s[2]=(Math.random()-.5)*3;s[3]=Math.random()*.3;sp[i*3]=0;sp[i*3+1]=hy;sp[i*3+2]=0;}s[1]-=6*dt;sp[i*3]+=s[0]*dt;sp[i*3+1]+=s[1]*dt;sp[i*3+2]+=s[2]*dt;}sg.attributes.position.needsUpdate=true;});}
 
+ // ================= 外觀加料：管線束、波紋管、機械層次、屋頂（照里子的參考圖抽造型語言；品牌字、型號都不抄）=================
+ const ext=new THREE.Group();ext.name='ext';add(ext);
+ {const er=rng(123),RT=TOP+.5,V=q=>new THREE.Vector3(q[0],q[1],q[2]);
+  // 把很多條管子合成一個網格（一種材質一個 draw call）
+  const merge=gs=>{let nv=0,ni=0;for(const q of gs){nv+=q.attributes.position.count;ni+=q.index.count;}const P=new Float32Array(nv*3),Nn=new Float32Array(nv*3),U=new Float32Array(nv*2),I=new Uint32Array(ni);let vo=0,io=0;
+   for(const q of gs){P.set(q.attributes.position.array,vo*3);Nn.set(q.attributes.normal.array,vo*3);U.set(q.attributes.uv.array,vo*2);const ix=q.index.array;for(let i=0;i<ix.length;i++)I[io+i]=ix[i]+vo;vo+=q.attributes.position.count;io+=ix.length;q.dispose();}
+   const o=new THREE.BufferGeometry();o.setAttribute('position',new THREE.BufferAttribute(P,3));o.setAttribute('normal',new THREE.BufferAttribute(Nn,3));o.setAttribute('uv',new THREE.BufferAttribute(U,2));o.setIndex(new THREE.BufferAttribute(I,1));return o;};
+  // 一條管：ribs＝波紋管（每隔一圈縮一點）；uv.x 換成實際長度，流光才會等速
+  const TG=(pts,rad,seg=6,ribs=false)=>{const c=new THREE.CatmullRomCurve3(pts.map(V)),len=c.getLength(),n=Math.max(8,Math.round(len*(ribs?7:2.2))),q=new THREE.TubeGeometry(c,n,rad,seg),P=q.attributes.position,Nm=q.attributes.normal,U=q.attributes.uv;
+   for(let i=0;i<P.count;i++){U.setX(i,U.getX(i)*len);if(ribs&&Math.floor(i/(seg+1))%2)P.setXYZ(i,P.getX(i)-Nm.getX(i)*rad*.3,P.getY(i)-Nm.getY(i)*rad*.3,P.getZ(i)-Nm.getZ(i)*rad*.3);}return q;};
+  const dark=[],bra=[],rib=[],gT=[],gA=[],collar=[],valve=[];
+  // 一束管：同一條路徑，每條偏一點、粗細不一
+  const bundle=(path,n,r0,r1,spread,arr=dark)=>{for(let k=0;k<n;k++){const o=[(er()-.5)*spread,(er()-.5)*spread,(er()-.5)*spread*.6];arr.push(TG(path.map((q,i)=>[q[0]+o[0]+(er()-.5)*spread*.25,q[1]+o[1]+(er()-.5)*spread*.25,q[2]+o[2]+(i&&i<path.length-1?(er()-.5)*spread*.3:0)]),r0+er()*(r1-r0),5));}};
+  for(const sx of [-1,1]){
+   // 鋼纜束：從屋頂翻過簷口，沿立面外緣垂下來，貼著小房間屋頂鑽進去
+   const A=[[sx*5.9,RT+.9,-6.2],[sx*5.9,RT+1,-4.2],[sx*6,FT-.4,-3.1],[sx*6.15,12.5,-3.05],[sx*6.2,9,-3],[sx*5.9,6.7,-2.85],[sx*4.7,6.05,-2.4],[sx*4.6,5.9,-.6]];
+   bundle(A,8,.05,.1,.42);gT.push(TG(A.map(q=>[q[0]-sx*.3,q[1],q[2]+.16]),.035,5));gA.push(TG(A.map(q=>[q[0]+sx*.12,q[1]+.05,q[2]+.2]),.03,5));
+   collar.push([sx*6.15,12.5,-3.05,1,1,1,0,1.5708],[sx*6.2,9,-3,1,1,1,0,1.5708],[sx*6.05,FT-2,-3.08,.9,.9,.9,0,1.5708]);
+   // 第二束：塔柱和徽環之間垂成一個 U，再翻回屋頂
+   const B=[[sx*6.7,FT+.2,-3.9],[sx*6.5,FT-.9,-3.2],[sx*5.2,FT-2.2,-2.95],[sx*3.7,FT-1.9,-3.05],[sx*2.9,FT-.6,-3.3],[sx*2.7,FT+.5,-4.3]];bundle(B,5,.045,.08,.3);gA.push(TG(B.map(q=>[q[0],q[1]-.2,q[2]+.14]),.03,5));
+   // 塔柱外側：粗銅管沿著大廠房前牆走，再上屋頂
+   bra.push(TG([[sx*8.5,FT+1,-3.75],[sx*8.5,11.4,-3.75],[sx*9.3,9.9,-3.8],[sx*11.2,9.8,-3.8],[sx*11.5,12,-3.8],[sx*11.5,RT+.3,-3.9],[sx*10.6,RT+.3,-6]],.2,7));
+   dark.push(TG([[sx*8.5,FT+.4,-3.45],[sx*8.5,12,-3.45],[sx*9.4,10.5,-3.6],[sx*11,10.4,-3.65],[sx*11.2,RT+.2,-3.7]],.11,6));gT.push(TG([[sx*8.42,FT+.2,-3.3],[sx*8.42,12.3,-3.3],[sx*9.5,10.9,-3.5],[sx*10.8,10.9,-3.55]],.04,5));
+   valve.push([sx*9.3,9.9,-3.55],[sx*11.5,12,-3.55]);
+   // 小房間屋頂、側牆：波紋管繞下去
+   rib.push(TG([[sx*4.6,5.95,-.6],[sx*5,6.1,.6],[sx*4.7,6.1,1.5]],.14,7,true));
+   rib.push(TG([[sx*5.4,6,1.9],[sx*5.9,5.9,3],[sx*5.98,5,4],[sx*5.9,3,4.32],[sx*5.9,1.1,4.34]],.1,7,true));gT.push(TG([[sx*5.3,6.1,2.2],[sx*5.75,5.95,3.4],[sx*5.76,5.75,4.45],[sx*5.7,3,4.5],[sx*5.7,1.05,4.5]],.035,5));
+   rib.push(TG([[sx*5.95,5.6,-2.6],[sx*6.3,4.4,-1.8],[sx*6.2,2.8,-.8],[sx*6.1,1.6,.4],[sx*6,1.1,1.6]],.13,7,true));}
+  // 波紋管糾結：從徽環往兩邊塔柱爬出去，中段鼓出來互相交疊
+  for(let i=0;i<10;i++){const sx=i%2?1:-1,a=(-.95+Math.floor(i/2)*.47)+(er()-.5)*.12,cy=12.3,ca=Math.cos(a),sa=Math.sin(a),b=(er()-.5)*1.6;
+   rib.push(TG([[sx*ca*2,cy+sa*2,-3.4],[sx*ca*2.9,cy+sa*2.7-.2,-2.75-er()*.25],[sx*4.3,cy+sa*3.4+b*.5,-2.8-er()*.2],[sx*5.6,cy+sa*3.9+b,-2.95],[sx*6.85,cy+sa*4.2+b,-3.2]],.13+er()*.09,7,true));}
+  ext.add(new THREE.Mesh(merge(dark),S(0x20252b,.9,.42)),new THREE.Mesh(merge(bra),brass),new THREE.Mesh(merge(rib),S(0x343a42,.88,.36)));
+  // 管裡的流光：一段亮帶順著管子跑
+  const flowU={t:{value:0}},flowM=c=>new THREE.ShaderMaterial({uniforms:{t:flowU.t,c:{value:new THREE.Color(c)}},fog:false,vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+   fragmentShader:'varying vec2 v;uniform float t;uniform vec3 c;void main(){float d=fract(v.x*.22-t*.3);float p=smoothstep(0.,.12,d)*smoothstep(.55,.12,d);gl_FragColor=vec4(c*(.3+1.25*p),1.);}'});
+  ext.add(new THREE.Mesh(merge(gT),flowM(TEAL)),new THREE.Mesh(merge(gA),flowM(AMBER)));ticks.push(t=>{flowU.t.value=t;});
+  inst(new THREE.TorusGeometry(.5,.09,6,16),trim,collar,ext);
+  inst(new THREE.TorusGeometry(.3,.045,6,14),S(0x7a2b1c,.7,.5),valve.map(q=>[q[0],q[1],q[2]]),ext);inst(new THREE.CylinderGeometry(.05,.05,.3,6),trim,valve.map(q=>[q[0],q[1],q[2]-.12,1,1,1,0,1.5708]),ext);
+  // 檢修平台（徽環下方）＋爬梯
+  {const Y=9.35,post=[],bar=[];box(4.6,.1,.95,0,Y,-3.2,grate,ext);box(4.6,.05,.05,0,Y+.06,-2.74,teal,ext);for(let x=-2.3;x<=2.31;x+=.575)post.push([x,Y+.52,-2.76,.05,1,.05]);post.push([-2.3,Y+.52,-3.2,.05,1,.05],[2.3,Y+.52,-3.2,.05,1,.05]);
+   bar.push([0,Y+1.02,-2.76,4.65,.05,.05],[0,Y+.55,-2.76,4.65,.035,.035],[-2.3,Y+1.02,-3.2,.05,.05,.9],[2.3,Y+1.02,-3.2,.05,.05,.9]);for(const x of [-1.7,1.7])bar.push([x,Y-.3,-3.3,.08,.5,.7,0,.6]);
+   for(const x of [-2.02,-1.58])bar.push([x,7.5,-2.72,.05,3.7,.05]);for(let y=5.9;y<Y;y+=.34)post.push([-1.8,y,-2.72,.44,.035,.035]);inst(UB,trim,post,ext);inst(UB,trim,bar,ext);}
+  // 外露齒輪＋橘光管（立面右下）
+  {const gear=(R,n,th)=>{const s=new THREE.Shape();for(let i=0;i<n*4;i++){const a=i/(n*4)*6.2832,rr=(i%4<2)?R*1.13:R*.96;s[i?'lineTo':'moveTo'](Math.cos(a)*rr,Math.sin(a)*rr);}s.closePath();const h=new THREE.Path();h.absarc(0,0,R*.3,0,6.2832,true);s.holes.push(h);
+     for(let k=0;k<5;k++){const a=k/5*6.2832,p=new THREE.Path();p.absarc(Math.cos(a)*R*.62,Math.sin(a)*R*.62,R*.16,0,6.2832,true);s.holes.push(p);}return new THREE.ExtrudeGeometry(s,{depth:th,bevelEnabled:false,curveSegments:10});};
+   const gm=S(0x9aa3ad,.95,.25),G=new THREE.Group();G.position.set(4.1,7.5,-3.6);ext.add(G);box(4.2,3.2,.12,0,0,-.02,plate,G);
+   const g1=add(new THREE.Mesh(gear(1.05,22,.2),gm),G),g2=add(new THREE.Mesh(gear(.6,13,.2),gm),G),g3=add(new THREE.Mesh(gear(.42,9,.26),S(0x6b5a2a,.95,.3)),G);g1.position.set(-.35,-.1,.1);g2.position.set(1.33,.42,.1);g3.position.set(1.02,-.98,.06);
+   cyl(.2,.2,.5,-.35,-.1,.3,trim,G,12).rotation.x=1.5708;cyl(.12,.12,.5,1.33,.42,.3,trim,G,10).rotation.x=1.5708;
+   const arcs=[];for(const [R,a0,a1,cx,cy] of [[1.42,1.9,4.6,-.35,-.1],[1.62,2.2,4.1,-.35,-.1],[.95,-.7,1.5,1.33,.42]]){const pts=[];for(let i=0;i<=10;i++){const a=a0+(a1-a0)*i/10;pts.push([cx+Math.cos(a)*R,cy+Math.sin(a)*R,.22]);}arcs.push(TG(pts,.07,6));}
+   G.add(new THREE.Mesh(merge(arcs),flowM(0xff7a1a)));const gl=new THREE.PointLight(0xff8a2a,9,7);gl.position.set(0,0,1.2);G.add(gl);
+   ticks.push(t=>{g1.rotation.z=t*.25;g2.rotation.z=-t*.25*22/13+.14;g3.rotation.z=-t*.25*22/9;});}
+  // 星型排列的汽缸組（立面左下）：中心軸、七支汽缸、每支接一條波紋排氣管到集氣環
+  {const E=new THREE.Group();E.position.set(-4.1,7.5,-3.55);ext.add(E);box(4.2,3.2,.12,0,0,-.07,plate,E);cyl(.5,.56,.5,0,0,.25,trim,E,16).rotation.x=1.5708;cyl(.22,.22,.3,0,0,.6,brass,E,12).rotation.x=1.5708;
+   const cy=[],hd=[],ex=[];for(let i=0;i<7;i++){const a=i/7*6.2832+.2,c=Math.cos(a),s=Math.sin(a);cy.push([c*.92,s*.92,.25,1,1,1,0,0,a-1.5708]);hd.push([c*1.36,s*1.36,.25,1,1,1,0,0,a-1.5708]);
+     const a2=a+.5;ex.push(TG([[c*1.4,s*1.4,.42],[c*1.55,s*1.55,.7],[Math.cos(a2)*1.2,Math.sin(a2)*1.2,.82],[Math.cos(a2+.4)*.62,Math.sin(a2+.4)*.62,.8]],.075,6,true));}
+   inst(new THREE.CylinderGeometry(.2,.24,.78,10),hull2,cy,E);inst(new THREE.CylinderGeometry(.25,.25,.16,10),trim,hd,E);E.add(new THREE.Mesh(merge(ex),S(0x343a42,.88,.36)));add(new THREE.Mesh(new THREE.TorusGeometry(.62,.07,6,24),brass),E).position.z=.8;
+   const pc=add(new THREE.Mesh(new THREE.CircleGeometry(.16,12),N(TEAL)),E);pc.position.z=.76;ticks.push(t=>{pc.scale.setScalar(.8+.4*Math.abs(Math.sin(t*2.6)));});}
+  // 綠液培養槽 ×2（小房間屋頂、招牌兩側）：玻璃筒、發光的靈液、裡面浮著一塊法寶胚
+  for(const sx of [-1,1]){const T=new THREE.Group();T.position.set(sx*4.6,5.7,1.9);ext.add(T);cyl(.95,1.05,.35,0,.17,0,trim,T,20);cyl(.95,.85,.4,0,3.3,0,trim,T,20);cyl(.3,.3,.5,0,3.7,0,hull2,T,10);
+   const liq=cyl(.72,.72,2.5,0,1.75,0,new THREE.MeshBasicMaterial({color:0x27d99a,transparent:true,opacity:.42,depthWrite:false,fog:false}),T,20);cyl(.8,.8,2.8,0,1.75,0,new THREE.MeshStandardMaterial({color:0xbff5e6,metalness:.1,roughness:.08,transparent:true,opacity:.16,depthWrite:false}),T,20);
+   const emb=add(new THREE.Mesh(new THREE.OctahedronGeometry(.34,0),S(0x10161a,.9,.3,0x0c5a46,1)),T);emb.scale.y=1.7;for(const a of [0,2.09,4.19])box(.07,2.9,.07,Math.cos(a)*.86,1.75,Math.sin(a)*.86,trim,T);box(.05,2.4,.05,0,1.75,.84,teal,T);
+   ticks.push(t=>{emb.position.y=1.75+Math.sin(t*.8+sx)*.3;emb.rotation.y=t*.4*sx;liq.material.opacity=.36+.1*Math.sin(t*1.4+sx*2);});}
+  // 大廠房前牆上緣：散熱鰭片、儀表燈
+  {const fins=[],dots=[],dots2=[];for(const sx of [-1,1]){for(let i=0;i<13;i++)for(const y of [11.9,14.1])fins.push([sx*(8.9+i*.21),y,-3.78,.06,1.7,.46]);box(3,.12,.5,sx*10.2,13,-3.8,hull2,ext);box(3,.12,.5,sx*10.2,10.95,-3.8,hull2,ext);box(3,.12,.5,sx*10.2,15,-3.8,hull2,ext);
+     for(let i=0;i<7;i++)(i%3?dots:dots2).push([sx*(9+i*.4),13,-3.52,.09,.06,.04]);for(let i=0;i<5;i++)(i%2?dots:dots2).push([sx*7.6,7+i*1.9,FZ+.98,.12,.12,.05]);}
+   for(let i=0;i<9;i++)(i%4?dots:dots2).push([-2+i*.5,9.2,-2.72,.1,.05,.04]);inst(UB,S(0x2b3138,.9,.35),fins,ext);inst(UB,N(0x7dffd6),dots,ext);const d2=inst(UB,new THREE.MeshBasicMaterial({color:AMBER,fog:false}),dots2,ext);ticks.push(t=>{d2.material.color.setHex(Math.sin(t*3.1)>-.2?AMBER:0x3a2208);});}
+  // 屋頂：高低錯落的機房、冷卻塔、天線、從山裡露出一角的巨環
+  {const blocks=[],lines=[];for(const [x,z,w,h,d] of [[7.6,-7.6,6.4,3.2,5.2],[9.3,-8.4,2.6,5.4,2.6],[-9.4,-15,4.6,1.4,7],[4.2,-21,6,2.2,4],[-3.5,-5.6,3,1.3,1.6],[2.6,-5.4,1.6,2.1,1.4],[-10.6,-5.6,1.8,2.6,1.6],[11,-13.5,1.6,1.8,5]]){blocks.push([x,RT+h/2,z,w,h,d]);lines.push([x,RT+h-.12,z+d/2+.02,w,.05,.04]);}
+   inst(UB,hull2,blocks,ext);inst(UB,teal,lines,ext);inst(UB,S(0x2b3138,.9,.35),Array.from({length:16},(_,i)=>[-11.3+i*.25,RT+1.9,-15,.06,1,6.4]),ext);
+   box(HX*2+1,.3,.5,0,RT+.15,Z0+.1,trim,ext);box(HX*2+1,.06,.06,0,RT+.34,Z0+.38,tealD,ext);
+   // 冷卻塔（雙曲線外形）
+   const prof=[];for(let i=0;i<=10;i++){const u=i/10;prof.push(new THREE.Vector2(1.05+.75*(u-.62)*(u-.62)*2.6,u*4));}const ctG=new THREE.LatheGeometry(prof,24),ctM=S(0x262c33,.7,.55);ctM.side=2;
+   for(const [x,z,s] of [[-7.4,-8.6,1],[-4.3,-10.8,.72]]){const m=add(new THREE.Mesh(ctG,ctM),ext);m.position.set(x,RT,z);m.scale.setScalar(s);const ri=add(new THREE.Mesh(new THREE.TorusGeometry(1.43*s,.05,6,32),teal),ext);ri.rotation.x=1.5708;ri.position.set(x,RT+4*s,z);const r2=add(new THREE.Mesh(new THREE.TorusGeometry(1.08*s,.07,6,32),trim),ext);r2.rotation.x=1.5708;r2.position.set(x,RT+2.4*s,z);}
+   bra.length=0;const rp=[TG([[-7.4,RT+.3,-7],[-7.4,RT+.3,-5.4],[-7,RT+.5,-4.4]],.22,7),TG([[-4.3,RT+.3,-9.8],[-2,RT+.3,-9],[2.5,RT+.3,-9.6],[4.4,RT+.4,-8.2]],.16,7),TG([[-5.9,RT+.25,-9.6],[-6.6,RT+.25,-9]],.2,7),TG([[4.4,RT+.3,-11],[2,RT+.3,-13],[1,RT+.6,-15.5]],.24,7),TG([[10.9,RT+.3,-10.3],[10.9,RT+.3,-16],[8.5,RT+.3,-19],[7.2,RT+.5,-20]],.18,7)];ext.add(new THREE.Mesh(merge(rp),brass));
+   // 天線
+   const mast=[];for(const [x,z,h] of [[9.3,-8.4,6.5],[10.1,-7.6,3.6],[8.5,-9.1,4.4],[-10.6,-5.6,3.2]]){const y0=RT+(x>0?5.4:2.6);mast.push([x,y0+h/2,z,.07,h,.07]);for(let k=1;k<4;k++)mast.push([x,y0+h*k/4,z,.9-k*.2,.04,.04]);}inst(UB,trim,mast,ext);
+   const tipM=new THREE.MeshBasicMaterial({color:0xff5a3a,fog:false}),tips=inst(new THREE.SphereGeometry(.1,8,6),tipM,[[9.3,RT+11.95,-8.4],[10.1,RT+9.05,-7.6],[8.5,RT+9.85,-9.1],[-10.6,RT+5.85,-5.6]],ext);ticks.push(t=>{tipM.color.setHex((t%1.6)<.25?0xff5a3a:0x3a0e08);});
+   const dish=add(new THREE.Mesh(new THREE.SphereGeometry(1,16,8,0,6.2832,0,.9),hull2),ext);dish.material=S(0x39424c,.9,.32);dish.material.side=2;dish.position.set(6,RT+4.3,-6.4);dish.rotation.set(2.3,0,.3);cyl(.08,.08,1.2,6,RT+3.7,-6.6,trim,ext,8);
+   // 巨環的一角：大半埋在廠房裡，上面一段弧從屋頂冒出來，外圈是一塊塊護板，縫裡透青綠光
+   const BR=new THREE.Group();BR.position.set(-1.5,RT-3.4,-16.5);BR.rotation.y=.42;ext.add(BR);const R0=8.2;add(new THREE.Mesh(new THREE.TorusGeometry(R0,1.05,10,48,2.2),S(0x101418,.85,.5)),BR).rotation.z=.47;
+   const pan=[],seam=[],bolt=[];for(let i=0;i<13;i++){const a=.55+i*.157,c=Math.cos(a),s=Math.sin(a);pan.push([c*(R0+.75),s*(R0+.75),0,1.12,.5,2.5,0,0,a+1.5708]);pan.push([c*(R0-.2),s*(R0-.2),1.02,1.05,1.3,.3,0,0,a+1.5708]);pan.push([c*(R0-.2),s*(R0-.2),-1.02,1.05,1.3,.3,0,0,a+1.5708]);
+     const a2=a+.078,c2=Math.cos(a2),s2=Math.sin(a2);seam.push([c2*(R0+.78),s2*(R0+.78),0,.05,.3,2.2,0,0,a2+1.5708]);seam.push([c2*(R0-.2),s2*(R0-.2),1.1,.05,1.1,.06,0,0,a2+1.5708]);bolt.push([c*(R0+1.05),s*(R0+1.05),.9,.5,.16,.3,0,0,a+1.5708]);}
+   inst(UB,S(0x8a929b,.55,.48),pan,BR);inst(UB,teal,seam,BR);inst(UB,S(0x8a6a2a,.95,.3),bolt,BR);const bl=new THREE.PointLight(TEAL,22,16);bl.position.set(1,R0+1,3);BR.add(bl);}
+  // 排氣口的白汽
+  {const em=[[-7.4,RT+4,-8.6,1.2],[-4.3,RT+2.9,-10.8,.8],[7.6,FT+2,FZ+.2,.4],[-7.6,FT+2,FZ+.2,.4],[5.9,6.2,3.2,.3]],NP=60,pp=new Float32Array(NP*3),st=[];for(let i=0;i<NP;i++){st.push({e:i%em.length,a:er()*3,l:2.4+er()*2});pp[i*3+1]=-99;}
+   const sc=document.createElement('canvas');sc.width=sc.height=64;const sx2=sc.getContext('2d'),gr=sx2.createRadialGradient(32,32,2,32,32,32);gr.addColorStop(0,'rgba(255,255,255,.55)');gr.addColorStop(1,'rgba(255,255,255,0)');sx2.fillStyle=gr;sx2.fillRect(0,0,64,64);
+   const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.BufferAttribute(pp,3));const sp=add(new THREE.Points(sg,new THREE.PointsMaterial({map:new THREE.CanvasTexture(sc),color:0xcfe8e2,size:2.6,transparent:true,opacity:.2,depthWrite:false,sizeAttenuation:true})),ext);sp.frustumCulled=false;
+   ticks.push((t,dt)=>{for(let i=0;i<NP;i++){const s=st[i],e=em[s.e];s.a+=dt;if(s.a>s.l){s.a=0;pp[i*3]=e[0]+(Math.random()-.5)*e[3];pp[i*3+1]=e[1];pp[i*3+2]=e[2]+(Math.random()-.5)*e[3];}else if(pp[i*3+1]>-50){pp[i*3]+=(.35+.2*Math.sin(i))*dt;pp[i*3+1]+=(1.1+.4*Math.cos(i*1.7))*dt;}}sg.attributes.position.needsUpdate=true;});}}
+
  // ================= 全息 LILICOCO 招牌（維持 COCO 藍）、門口光門 =================
  const im=signTex.image,sw=4.6,sh=sw*im.height/im.width,kc=document.createElement('canvas');kc.width=im.width;kc.height=im.height;const kx=kc.getContext('2d');kx.drawImage(im,0,0);const kd=kx.getImageData(0,0,kc.width,kc.height),q=kd.data;
  for(let i=0;i<q.length;i+=4){const l=Math.max(q[i],q[i+1],q[i+2]);q[i+3]=l<70?0:Math.min(255,(l-70)*6);}kx.putImageData(kd,0,0);const kt=new THREE.CanvasTexture(kc);kt.colorSpace=THREE.SRGBColorSpace;kt.anisotropy=4;

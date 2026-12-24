@@ -66,7 +66,7 @@ export function createRelics(ctx){
    if(it.power)setupPower(r,m);r.model=m;r.baseY=m.position.y;m.scale.multiplyScalar(.001);r.grow=0;r.g.add(m);r.state='ready';
   }catch(e){console.warn('relic',it.id,e);r.state='idle';r.failed=true;}}
  // ---- 原地飛昇細看：法寶從原位升起、慢慢自轉，腳下一圈光陣；鏡頭以它為中心 ----
- const ins={on:false,r:null,t:0,k:0,dir:0,dist:6,dMin:2,dMax:20,spin:0,tilt:0,center:new THREE.Vector3(),ex:null,play:null,circle:null,lift:0,shot:null,fo:new THREE.Vector3()};
+ const ins={on:false,r:null,t:0,k:0,dir:0,dist:6,dMin:2,dMax:20,spin:0,tilt:0,center:new THREE.Vector3(),ex:null,play:null,circle:null,lift:0,shot:null,fo:new THREE.Vector3(),pv:new THREE.Vector3()};
  // 啟動時的近拍：鏡頭照順序推近幾個重點，再退回全景。每一格 [秒, 模型上的點或 'rim'（環的近側）, 距離（乘法寶大小）]。拖曳、滾輪、捏合就中斷
  const SHOTS={tok:[[0,[-.655,.06,.02],.34],[3.4,[-.655,.06,.02],.26],[4.4,[-.2,.02,-.45],.26],[5.9,[.22,-.12,.2],.3],[7.6,[.84,-.08,.18],.3],[10.4,[.84,-.08,.18],.36],[11.6,null,0]],
   stel:[[0,'rim',.34],[3,'rim',.26],[7.2,'rim',.3],[8.4,null,0]],cock:[[0,'core',.3],[2.6,'core',.3],[4.2,'cyan',.62],[6,'hud',.3],[8.2,'hud',.3],[9.2,null,0]]};
@@ -84,7 +84,7 @@ export function createRelics(ctx){
  const cl=x=>Math.max(0,Math.min(1,x));
  function units(o){let u=o;while(u.children.length===1&&!u.isMesh)u=u.children[0];return u.isMesh?[u]:u.children.slice();}
  async function inspect(i){const r=list[i];if(ins.on||!r)return;if(r.state!=='ready'){await load(r);if(r.state!=='ready')return;}if(ins.on)return;
-  const it=r.it,m=r.model,inner=m.children[0];if(r.grow<1){const s0=m.userData.s0||(m.userData.s0=m.scale.x*1000);m.scale.setScalar(s0);r.grow=1;}ins.on=true;ins.r=r;ins.t=0;ins.k=0;ins.dir=1;ins.spin=0;ins.tilt=0;
+  const it=r.it,m=r.model,inner=m.children[0];if(r.grow<1){const s0=m.userData.s0||(m.userData.s0=m.scale.x*1000);m.scale.setScalar(s0);r.grow=1;}ins.on=true;ins.r=r;ins.t=0;ins.k=0;ins.dir=1;ins.spin=0;ins.tilt=0;ins.pv.set(0,0,0);
   ins.lift=it.small?.3:(it.float?0.6:1.7)+(it.sink||0);if(it.creature){const inner=m.children[0];inner.rotation.set(0,0,0);inner.scale.set(1,1,1);if(r.iy0!==undefined)inner.position.y=r.iy0;if(r.legs)r.legs.forEach(l=>{l.p.rotation.z=0;l.p.position.y=l.y0;});if(r.legs2)r.legs2.forEach(l=>{l.hg.rotation.z=0;l.kg.rotation.z=0;});restLegs3(r);}const s=it.size;ins.dist=it.small?1.5:s*1.25+3.2;ins.dMin=it.small?.6:s*.55+1;ins.dMax=it.small?3.2:s*2.6+6;
   // 光陣
   const cr=it.small?it.size*.7:Math.max(2.4,s*.5),cg=new THREE.Group();
@@ -297,13 +297,15 @@ export function createRelics(ctx){
   move(e){if(!drag||!ins.on)return;ins.spinTo=null;const dx=e.clientX-last[0],dy=e.clientY-last[1];ins.spin+=dx*.009;ins.tilt=Math.max(-.9,Math.min(.9,ins.tilt+dy*.006));last=[e.clientX,e.clientY];moved+=Math.abs(dx)+Math.abs(dy);},
   up(e){if(e.button===2||e.button===1){drag=false;return;}const was=drag;drag=false;if(was&&moved<6&&ins.t>=1){pt.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(pt,camera);const MG=ins.r.mem;if(MG&&MG.g){const h=ray.intersectObjects(MG.btn.map(b=>b.d),false)[0];if(h){const b=MG.btn.find(q=>q.d===h.object);memPress(MG,b.j*4+b.i);return;}}const bb=new THREE.Box3().setFromObject(ins.r.model);if(!ray.ray.intersectsBox(bb))release();}},
   key(e){if(e.key==='Escape'||e.key==='Enter'){release();return true;}if(e.key==='e'||e.key==='E'){ui.setEx(explode());return true;}if(e.key==='p'||e.key==='P'){if(ins.r.mem&&ins.r.mem.g)game();play();return true;}if((e.key==='g'||e.key==='G')&&ins.r.mem){const on=game();ui.setGame&&ui.setGame(on);return true;}if(e.key==='q'||e.key==='Q'){orbNext();return true;}if(e.key==='r'||e.key==='R'){const on=power();if(on!==null&&ui.setPow)ui.setPow(on);return true;}if(e.key==='ArrowLeft'){ins.spin-=.25;return true;}if(e.key==='ArrowRight'){ins.spin+=.25;return true;}return false;},
-  wheel(e){shotEnd();ins.dist=Math.min(ins.dMax,Math.max(ins.dMin,ins.dist*(e.deltaY>0?1.1:.91)));},pinch(k){shotEnd();ins.dist=Math.min(ins.dMax,Math.max(ins.dMin,ins.dist/k));}};
+  wheel(e){shotEnd();ins.dist=Math.min(ins.dMax,Math.max(ins.dMin,ins.dist*(e.deltaY>0?1.1:.91)));},pinch(k){shotEnd();ins.dist=Math.min(ins.dMax,Math.max(ins.dMin,ins.dist/k));},
+  twist(a){if(!ins.on)return;shotEnd();ins.spinTo=null;ins.spin+=a;},   /* 雙指旋轉：轉法寶 */
+  pan(dx,dy){if(!ins.on||!ins.r)return;shotEnd();const e=camera.matrixWorld.elements,k=ins.dist*.0016,m=ins.r.it.size*(ins.r.it.small?.5:.45);ins.pv.x+=(-e[0]*dx+e[4]*dy)*k;ins.pv.y+=(-e[1]*dx+e[5]*dy)*k;ins.pv.z+=(-e[2]*dx+e[6]*dy)*k;if(ins.pv.length()>m)ins.pv.setLength(m);}};   /* 雙指平移：挪動取景 */
  let nearIdx=-1;const v=new THREE.Vector3(),fw=new THREE.Vector3(),tc=new THREE.Color();
  function update(dt,t,hoverIdx){
   let best=-1,bd=1e9;const high=ctx.high&&ctx.high();
   list.forEach((r,i)=>{const it=r.it;r.g.getWorldPosition(v);const d=Math.hypot(v.x-camera.position.x,v.z-camera.position.z);
    if(r.state==='idle'&&!r.failed&&(d<(it.small?16:32)||(high&&!it.small)))load(r);
-   const reach=it.small?4.2:it.size*.7+7;camera.getWorldDirection(fw);const front=((v.x-camera.position.x)*fw.x+(v.z-camera.position.z)*fw.z)/(d||1);if(!high&&d<reach&&d<bd&&(front>.55||d<2.5)&&!(it.small&&!ctx.inside())){bd=d;best=i;}
+   const reach=it.small?4.2:it.size*.7+7;camera.getWorldDirection(fw);const front=((v.x-camera.position.x)*fw.x+(v.z-camera.position.z)*fw.z)/(d||1);if(!high&&d<reach&&d<bd&&(front>.55||d<2.5)&&!(it.small&&!ctx.inside())&&!(!it.small&&ctx.inside())){bd=d;best=i;}
    const tgt=(i===nearIdx||i===hoverIdx||(ins.on&&ins.r===r))?1:0;r.glow+=(tgt-r.glow)*Math.min(1,dt*3);
    if(r.g.userData.ring)r.g.userData.ring.material.color.copy(r.tone).multiplyScalar(.45+1.6*r.glow+.12*Math.sin(t*2+r.ph));
    if(r.model){if(r.grow<1){r.grow=Math.min(1,r.grow+dt/1.2);const k=1-Math.pow(1-r.grow,3);const s=r.model.userData.s0||(r.model.userData.s0=r.model.scale.x*1000);r.model.scale.setScalar(s*k);}
@@ -326,7 +328,7 @@ export function createRelics(ctx){
    if(ins.r.mem&&ins.r.mem.g){if(ins.dir>0)memGame(ins.r.mem,dt);else{ins.r.mem.g=null;memStep(ins.r.mem,-1);ui.setGame&&ui.setGame(false);}}
    if(ins.dir<0){ins.spinTo=null;ins.spin*=Math.pow(.03,dt);ins.tilt*=Math.pow(.03,dt);}
    if(!it.float||true){m.rotation.y=(it.float?m.rotation.y*(1-k):0)+ins.spin;m.rotation.x=ins.tilt;}
-   r.g.updateMatrixWorld(true);m.getWorldPosition(ins.center);shotStep(dt);ins.raw=(ins.raw||new THREE.Vector3()).copy(ins.center);ins.center.add(ins.fo);
+   r.g.updateMatrixWorld(true);m.getWorldPosition(ins.center);shotStep(dt);ins.raw=(ins.raw||new THREE.Vector3()).copy(ins.center);ins.center.add(ins.fo).add(ins.pv);
    {const exOn=ins.ex&&ins.ex.dir>0;ins.exl+=((exOn?ins.ex.lx:0)-ins.exl)*Math.min(1,dt*3);const cd=camera.position.distanceTo(ins.center);ins.shade.position.copy(ins.center);ins.shade.scale.setScalar(Math.max(cd,ins.dist)*1.25+(exOn?ins.ex.R:0)+2);ins.shade.material.opacity=.5*k;
     if(k>.25&&ins.dir>0){const rad=(exOn?ins.ex.R:(it.small?it.size*.55:it.size*.5))+.35;for(const o of ins.occ){if(o.h)continue;const near=it.small&&o.tag==='ws';for(let s2=1;s2<=(near?5:8);s2++){v.lerpVectors(camera.position,ins.center,s2/8);if(o.bx.distanceToPoint(v)<(near?rad*(s2/8)*.7+.12:rad*(s2/8)+.3)){o.h=true;o.o.visible=false;ins.hid.push(o.o);break;}}}}}
    ins.circle.children.forEach((c,j)=>{c.material.opacity=k*(j===3?.35:.75);if(j<3)c.rotation.z=t*(.3+j*.2)*(j%2?-1:1);});ins.circle.scale.setScalar(.4+.6*k);
