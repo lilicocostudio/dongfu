@@ -9,7 +9,7 @@
   ],
   "size": 8.5,
   "rotY": -0.35,
-  "year": "待里子補",
+  "year": "2025",
   "material": "待里子補",
   "note": "守殿法寶，升級完成的整組：鋰（高音號角手臂）、烯（12 吋號角 ×2）、惡（kick 三叉戟號角）、魔（雙 21 吋 sub 直立）。",
   "specs": "高度約 3.2 m　／　雙 21 吋低音・15 吋 kick・12 吋中音 ×2・高音號角（詳細數字照鋰烯網站，待里子核對）",
@@ -156,16 +156,17 @@
   "en": "ICE DRAGON THRONE",
   "year": "2025",
   "material": "待里子補",
-  "note": "為《寒霜啟示錄》製作的王座：金色的龍盤在椅背上，兩側是冰翅膀和冰柱。依遊戲美術重建 3D 模型、標出實際尺寸，再分件雕刻與上色。模型原高約 2 公尺。",
+  "note": "為《寒霜啟示錄》製作的王座：金色的龍盤在椅背上，兩側是冰翅膀和冰柱。依遊戲美術重建 3D 模型、標出實際尺寸，再分件雕刻與上色。這裡是分件製作用的最終版模型，模型原高約 2 公尺。",
   "glb": "models/throne.glb",
   "tone": "#8fd0ff",
   "pos": [
-   -0.5,
-   11.5
+   4,
+   13.5
   ],
   "size": 7,
   "pending": false,
-  "env": 1.6
+  "env": 1.6,
+  "emis": 0.5
  },
  {
   "id": "dragon",
@@ -177,8 +178,8 @@
   "glb": "models/dragon.glb",
   "tone": "#9ad8ff",
   "pos": [
-   7.4,
-   -8.2
+   -3.5,
+   -9
   ],
   "size": 11.5,
   "pending": false,
@@ -242,14 +243,14 @@
   "glb": "models/kexing.glb",
   "tone": "#d9b98a",
   "pos": [
-   9,
-   8.2
+   6,
+   -3
   ],
   "size": 5.5,
   "pending": false,
   "play": "walk",
   "creature": "step",
-  "roam": 2.5,
+  "roam": 1.5,
   "speed": 0.5
  },
  {
@@ -280,9 +281,9 @@
   "small": true,
   "name": "人頭燭台",
   "en": "HEAD CANDELABRUM",
-  "year": "待里子補",
+  "year": "2022",
   "material": "待里子補",
-  "note": "為「陳七殺」製作的影視道具：人臉蠟燭燭台。3D 建模、分段列印白模、塗裝做舊，燭台有燭光電路。",
+  "note": "為《陳七殺》製作的影視道具：人臉蠟燭燭台。3D 建模、分段列印白模、塗裝做舊，燭台有燭光電路。",
   "tone": "#ffb060",
   "local": [
    0.6,
@@ -299,7 +300,7 @@
   "id": "asura",
   "name": "黑液鐮刀",
   "en": "BLACK ICHOR SCYTHE",
-  "year": "待里子補",
+  "year": "2023",
   "material": "待里子補",
   "note": "為《叫我驅魔男神》製作。原型完成後開矽膠模翻製多把，再做金屬質感塗裝與做舊。",
   "tone": "#9aa4c0",
@@ -307,20 +308,27 @@
   "pending": false,
   "glb": "models/scythe.glb",
   "pos": [
-   12.75,
-   0.4
+   11.45,
+   1.63
   ],
-  "float": 0.3
+  "rot": -1.446,
+  "wrack": {
+   "hx": 0.108,
+   "hw": 1.008,
+   "hr": 0.13,
+   "top": 2.6
+  },
+  "gy": 0.35
  },
  {
   "id": "armor",
   "small": true,
   "name": "廢土盔甲",
   "en": "WASTELAND ARMOR",
-  "year": "待里子補",
+  "year": "2023",
   "material": "待里子補",
   "note": "演員穿著的胸甲與護肩：人台打版、泡棉成形、鉚釘織帶、多層做舊。這件是照實物和設計稿復刻的 3D 版本。",
-  "tone": "#ffb060",
+  "tone": "#b0623a",
   "local": [
    3.8,
    2.75,
@@ -330,7 +338,8 @@
   "size": 1.3,
   "pending": false,
   "glb": "models/armor.glb",
-  "env": 1
+  "env": 1,
+  "rusty": true
  },
  {
   "id": "badge",
@@ -377,7 +386,7 @@
  },
  {
   "small": true,
-  "year": "待里子補",
+  "year": "2024",
   "material": "待里子補",
   "tone": "#7fe0c8",
   "pending": false,
@@ -436,14 +445,14 @@
  },
  {
   "small": true,
-  "year": "待里子補",
+  "year": "2022",
   "material": "待里子補",
   "tone": "#7fd0b0",
   "pending": false,
   "id": "censer",
   "name": "檀香爐",
   "en": "INCENSE BURNER",
-  "note": "為「陳七殺」製作的影視道具：玉質檀香爐，實物約 6 × 6 × 15 公分。3D 建模、列印、塗裝做舊。",
+  "note": "為《陳七殺》製作的影視道具：玉質檀香爐，實物約 6 × 6 × 15 公分。3D 建模、列印、塗裝做舊。",
   "glb": "models/censer.glb",
   "local": [
    3.8,
@@ -457,7 +466,7 @@
   "id": "memory",
   "name": "亮燈記憶挑戰",
   "en": "MEMORY LIGHTS · INTERACTIVE",
-  "year": "待里子補",
+  "year": "2026",
   "material": "待里子補",
   "note": "原創互動裝置。燈依序亮起，玩家照順序按；2×2、3×3、4×4 三關，按錯亮紅燈，過關亮綠燈。按「挑戰」可以直接玩。目前是照概念圖做的示意模型。",
   "proc": "memory",
@@ -540,7 +549,7 @@
  },
  {
   "small": true,
-  "year": "待里子補",
+  "year": "2024",
   "material": "待里子補",
   "tone": "#ffb060",
   "pending": false,
@@ -561,14 +570,14 @@
  },
  {
   "small": true,
-  "year": "待里子補",
+  "year": "2022",
   "material": "待里子補",
   "tone": "#b8c0d0",
   "pending": false,
   "id": "token",
   "name": "黑令牌",
   "en": "BLACK TOKEN",
-  "note": "為「陳七殺」製作的影視道具：黑令牌，石頭質感浮雕。",
+  "note": "為《陳七殺》製作的影視道具：黑令牌。黑色石頭質感的浮雕，「令」字填紅漆，框線和火焰紋描金。",
   "glb": "models/token.glb",
   "local": [
    4.86,
@@ -586,18 +595,19 @@
    0,
    1,
    0
-  ]
+  ],
+  "mask": "img/token_mask.png"
  },
  {
   "small": true,
-  "year": "待里子補",
+  "year": "2022",
   "material": "待里子補",
   "tone": "#b8c0d0",
   "pending": false,
   "id": "dagger",
   "name": "陳七殺匕首",
   "en": "DAGGER",
-  "note": "為「陳七殺」製作的影視道具：蛇形匕首，握把雕鱗片。",
+  "note": "為《陳七殺》製作的影視道具：蛇形匕首。亮黑的握柄和護手，深藍的蛇纏在護手上，波浪形的刀身是亮面鋼。",
   "glb": "models/dagger.glb",
   "local": [
    4.86,
@@ -615,33 +625,57 @@
    0,
    1,
    0
-  ]
+  ],
+  "zone": {
+   "y": [
+    0.415,
+    1.01
+   ],
+   "color": "#dfe4ea",
+   "axis": "z",
+   "only": "dagger"
+  },
+  "env": 2.4
  },
  {
-  "year": "待里子補",
+  "year": "2023",
   "material": "待里子補",
   "pending": false,
   "id": "flame",
   "name": "火焰刀",
   "en": "FLAME BLADE",
-  "note": "為《叫我驅魔男神》製作：刀身做成一道道火舌。",
+  "note": "為《叫我驅魔男神》製作：刀身做成一道道火舌，護手是古銅金。",
   "glb": "models/flame.glb",
   "tone": "#ff9a4a",
   "pos": [
-   13,
-   2.4
+   11.7,
+   3.63
   ],
   "size": 4.2,
-  "float": 0.3
+  "rot": -1.446,
+  "wrack": {
+   "hx": 0,
+   "hw": 1.008,
+   "hr": 0.11,
+   "top": 2.6
+  },
+  "gy": 0.35,
+  "zone": {
+   "y": [
+    0.215,
+    0.33
+   ],
+   "color": "#c9963c"
+  }
  },
  {
-  "year": "待里子補",
+  "year": "2022",
   "material": "待里子補",
   "pending": false,
   "id": "pestle",
   "name": "魔杵",
   "en": "DEMON PESTLE",
-  "note": "為「陳七殺」製作的影視道具：魔杵。暗色的舊銀，只有稜線、刃緣和骷髏凸起的地方擦出銀光，凹處壓黑。這裡放大展示，看得到雕刻的細節。",
+  "note": "為《陳七殺》製作的影視道具：魔杵。暗色的舊銀，只有稜線、刃緣和骷髏凸起的地方擦出銀光，凹處壓黑。這裡放大展示，看得到雕刻的細節。",
   "glb": "models/pestle.glb",
   "tone": "#9aa3b5",
   "pos": [
@@ -655,7 +689,7 @@
    0,
    0
   ],
-  "env": 2.2,
+  "env": 2.6,
   "aged": true
  },
  {
@@ -675,12 +709,15 @@
   "size": 4.4,
   "env": 1.6,
   "gain": {
-   "*": 0.7
+   "*": 0.7,
+   "s_molly_fur.001": 0.45,
+   "s_molly_hair.001": 0.6
   },
-  "emis": 0.3
+  "emis": 0.3,
+  "rough": 0.95
  },
  {
-  "year": "待里子補",
+  "year": "2024",
   "material": "待里子補",
   "pending": false,
   "id": "beacon",
@@ -690,8 +727,8 @@
   "glb": "models/beacon.glb",
   "tone": "#cfd8e6",
   "pos": [
-   4.3,
-   14.6
+   9.5,
+   10.5
   ],
   "size": 8,
   "env": 1.5,
