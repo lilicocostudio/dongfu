@@ -135,20 +135,6 @@ html.pjOn #seal{display:none}
 <div id="fade"></div>
 <div id="nogl"><div><h2 class="brand">里子洞府</h2><p style="margin:14px 0 22px">這台裝置跑不動 3D，請直接選擇：</p><a class="btn" href="https://lithiumsoundsystem.github.io/">鋰烯</a> <a class="btn" href="https://lilicocostudio.github.io/">鋰鋰釦釦</a></div></div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/jsm/"}}</script>
-<script>
-/* 防卡（指揮官windows 12/24 緊急修）：沒有 3D 或 main.js 出錯時，破禁靈力補滿，破完改顯示 2D 備援頁 */
-(function(){var c=document.createElement('canvas'),gl=null;try{gl=c.getContext('webgl2')||c.getContext('webgl');}catch(e){}
-window.__dfNoGL=!gl;
-function fb(){if(document.getElementById('dfFallback'))return;var d=document.createElement('div');d.id='dfFallback';
-d.style.cssText='position:fixed;inset:0;z-index:99;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center;background:#07080d;color:#e9e4d6;font-family:NotoSerifTC,serif;line-height:1.8';
-d.innerHTML='<h1 style="font-family:GenWan,serif;font-weight:600;font-size:28px;margin:0">里子洞府</h1><p style="margin:0;max-width:30em">這個瀏覽器沒有開啟 3D（WebGL），洞府打不開。<br>請開啟瀏覽器的「硬體加速」，或換一個瀏覽器再來。</p><p style="margin:0;font-family:NotoSansTC,sans-serif;font-size:14px"><a style="color:#d8c58e" href="https://soundcloud.com/li2co3_3oc2il" target="_blank" rel="noopener">放送：Li2CO3 SoundCloud</a>　<a style="color:#d8c58e" href="https://lilicocostudio.github.io/">鋰鋰釦釦</a>　<a style="color:#d8c58e;font-family:GenWan,serif;letter-spacing:.2em;white-space:nowrap" href="https://lithiumsoundsystem.github.io/">LITHIUM SOUNDSYSTEM</a></p>';
-document.body.appendChild(d);}
-window.__dfFallback=fb;var broken=window.__dfNoGL;
-function bad(){broken=true;if(window.PoJin&&PoJin.fail)PoJin.fail();}
-window.addEventListener('error',function(e){if(e.target===window||!e.target||!e.target.tagName)bad();},true);
-window.addEventListener('unhandledrejection',bad);
-if(window.PoJin){PoJin.onDone=function(){fb();};if(broken)PoJin.fail();}else if(broken)document.addEventListener('DOMContentLoaded',fb);
-setInterval(function(){if(broken&&window.PoJin&&PoJin.onDone&&!PoJin.__fbWrapped){var f=PoJin.onDone;PoJin.__fbWrapped=1;PoJin.onDone=function(){try{f();}catch(e){}fb();};}},500);
-})();
-</script>
-<script type="module" src="main.js"></script></body></html>
+<script src="fallback.js"></script>
+<script type="module">/* main.js 和它 import 的任何一個檔載入失敗、或初始化丟出例外，都會到 catch：破禁補滿，破完顯示 2D 備援頁 */
+if(window.__dfNoGL)window.__dfFail('沒有 WebGL');else import('./main.js').catch(e=>{console.error(e);window.__dfFail(e);});</script></body></html>

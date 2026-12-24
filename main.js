@@ -20,7 +20,7 @@ const QS=new URLSearchParams(location.search);
 const UNSEALED=false;
 const gltfL=new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath('./vendor/draco/'));
 const cv=$('c');let renderer;
-try{renderer=new THREE.WebGLRenderer({canvas:cv,antialias:false,powerPreference:'high-performance'});}catch(e){$('nogl').style.display='grid';$('seal').style.display='none';throw e;}
+try{renderer=new THREE.WebGLRenderer({canvas:cv,antialias:false,powerPreference:'high-performance'});}catch(e){throw new Error('WebGL 起不來：'+(e&&e.message||e));}   /* index.html 的 import().catch 會接住，改顯示 2D 備援頁（fallback.js） */
 const mobile=matchMedia('(pointer:coarse)').matches||innerWidth<760;
 renderer.setPixelRatio(Math.min(devicePixelRatio,mobile?1.25:1.5));renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;
 const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(60,1,.1,420);
@@ -31,6 +31,7 @@ for(let i=0;i<7;i++){const r=40+i*24,c=document.createElementNS('http://www.w3.o
 for(let i=0;i<12;i++){const a=i/12*6.283,p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d',`M${Math.cos(a)*40} ${Math.sin(a)*40}L${Math.cos(a)*184} ${Math.sin(a)*184}`);p.setAttribute('stroke-dasharray',150);p.setAttribute('stroke-dashoffset',150);p.style.opacity=.7;svg.append(p);rings_.push(p);}
 const setProg=f=>{const n=rings_.length;rings_.forEach((c,i)=>{const k=Math.min(1,Math.max(0,f*(n+4)-i));const len=+c.getAttribute('stroke-dasharray');c.setAttribute('stroke-dashoffset',len*(1-k));});};
 const PJ=window.PoJin&&document.getElementById('pj')?window.PoJin:null;   // 破禁載入頁（pojin/）；沒有它就用原本的結界
+THREE.DefaultLoadingManager.onError=u=>{console.warn('載入失敗',u);if(PJ&&PJ.setProgress)PJ.setProgress(0);};/* 單一檔失敗也算有進度回報，破禁的 20 秒計時不會因此誤判；必要檔失敗會讓初始化 reject，由備援頁接手 */
 const setProg0=setProg,setProgAll=f=>{setProg0(f);if(PJ)PJ.setProgress(f);};
 setProgAll(0);
 // ---- UI ----
@@ -300,7 +301,7 @@ const oldSnd=()=>{if(!SYNTH)return;if(!ac){ac=new (window.AudioContext||window.w
 function boom47(){if(!SYNTH||!ac||!soundOn||(party&&party.on))return;const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=47;o.type='sine';g.gain.setValueAtTime(0,ac.currentTime);g.gain.linearRampToValueAtTime(.5,ac.currentTime+.05);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+3);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+3.2);}
 // ---- 破禁 ----
 let sealOn=true,breakT=-1,pjDone=false;$('sealTxt').classList.add('on');
-if(PJ){PJ.onDone=()=>{pjDone=true;breakSeal('pj');};window.addEventListener('keydown',e=>{if(e.code==='Escape'&&!pjDone){pjDone=true;const el=document.getElementById('pj');if(el)el.style.display='none';breakSeal('pj');}});}
+if(PJ){if(window.__pjOver)pjDone=true;/* 網路慢：破禁已經先演完，改由原本的結界接手 */PJ.onDone=()=>{pjDone=true;window.__pjOver=1;if(window.__dfFailed&&window.__dfFallback)window.__dfFallback();else breakSeal('pj');};window.addEventListener('keydown',e=>{if(e.code==='Escape'&&!pjDone){pjDone=true;const el=document.getElementById('pj');if(el)el.style.display='none';breakSeal('pj');}});}
 function breakSeal(quick){if(!sealOn)return;if(PJ&&!pjDone&&quick!=='pj'&&quick!==true)return;if(quick==='pj')quick=undefined;sealOn=false;try{sessionStorage.setItem('df_open','1');}catch(e){}if(quick===true){$('seal').style.transition='none';$('seal').classList.add('gone');breakT=1.8;}else{$('seal').classList.add('gone');boom47();breakT=0;}ui.hint(HINT0);if(quick!==true)setTimeout(showTip,quick===undefined&&!PJ?1900:300);setTimeout(()=>{if(inMode==='explore')$('hint').classList.add('fade');},6500);
  texL.loadAsync('img/xiaolixi_sil.webp').then(t=>{attachSilhouette(palace,t);}).catch(()=>{});}
 $('seal').addEventListener('pointerdown',()=>breakSeal());
