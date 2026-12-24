@@ -68,7 +68,10 @@ export function createRelics(ctx){
    if(it.power)setupPower(r,m);r.prog=.95;
    /* 先在背景把這件法寶的 shader 編好再放進場景，第一次看到或點到它時才不會卡住畫面 */
    if(ctx.compileFor)await ctx.compileFor(m);
-   r.prog=1;r.model=m;r.baseY=m.position.y;m.scale.multiplyScalar(.001);r.grow=0;r.g.add(m);if(r.olHost&&r.orb)r.olHost.add(r.orb.ol);r.state='ready';
+   r.prog=1;r.model=m;r.baseY=m.position.y;m.scale.multiplyScalar(.001);r.grow=0;r.g.add(m);if(r.olHost&&r.orb)r.olHost.add(r.orb.ol);
+   /* 遠看用的省略清單：比整件小很多的零件（螺絲、線、小燈），離遠了看不出來，先藏起來少畫幾次 */
+   if(!it.small&&!it.photo){const lim=(m.userData.h||it.size)*.045,bx=new THREE.Box3(),sv=new THREE.Vector3();r.detail=[];m.updateMatrixWorld(true);m.traverse(x=>{if(x.isMesh&&x.visible&&!x.isInstancedMesh){bx.setFromObject(x);if(!bx.isEmpty()&&bx.getSize(sv).length()*1000<lim)r.detail.push(x);}});}
+   r.state='ready';
   }catch(e){console.warn('relic',it.id,e);r.state='idle';r.failed=true;}}
  // ---- 原地飛昇細看：法寶從原位升起、慢慢自轉，腳下一圈光陣；鏡頭以它為中心 ----
  const ins={want:-1,on:false,r:null,t:0,k:0,dir:0,dist:6,dMin:2,dMax:20,spin:0,tilt:0,center:new THREE.Vector3(),ex:null,play:null,circle:null,lift:0,shot:null,fo:new THREE.Vector3(),pv:new THREE.Vector3()};
@@ -92,6 +95,7 @@ export function createRelics(ctx){
   /* 還在顯形就被點到：記住這一下（ins.want），馬上顯示「顯形中，請稍候」和進度，載完自動打開；中途改點別件就以最後點的為準 */
   if(r.state!=='ready'){if(r.failed){ui.hint('這件法寶顯形失敗，請重新整理再試');return;}ins.want=i;ui.showMini(r.it,true);wantHint();await load(r);if(ins.want!==i)return;ins.want=-1;ui.hint('');if(r.state!=='ready'){ui.hint('這件法寶顯形失敗，請重新整理再試');return;}}else if(ins.want>=0){ins.want=-1;ui.hint('');}
   if(ins.on)return;
+  if(r.lod&&r.detail){r.lod=false;for(const x of r.detail)x.visible=true;}
   const it=r.it,m=r.model,inner=m.children[0];if(r.grow<1){const s0=m.userData.s0||(m.userData.s0=m.scale.x*1000);m.scale.setScalar(s0);r.grow=1;}ins.on=true;ins.r=r;ins.t=0;ins.k=0;ins.dir=1;ins.spin=0;ins.tilt=0;ins.pv.set(0,0,0);
   ins.lift=it.small?.3:(it.float?0.6:1.7)+(it.sink||0);if(it.creature){const inner=m.children[0];inner.rotation.set(0,0,0);inner.scale.set(1,1,1);if(r.iy0!==undefined)inner.position.y=r.iy0;if(r.legs)r.legs.forEach(l=>{l.p.rotation.z=0;l.p.position.y=l.y0;});if(r.legs2)r.legs2.forEach(l=>{l.hg.rotation.z=0;l.kg.rotation.z=0;});restLegs3(r);}const s=it.size;ins.dist=it.small?1.5:s*1.25+3.2;ins.dMin=it.small?.6:s*.55+1;ins.dMax=it.small?3.2:s*2.6+6;
   // 光陣
@@ -309,9 +313,10 @@ export function createRelics(ctx){
   wheel(e){shotEnd();ins.dist=Math.min(ins.dMax,Math.max(ins.dMin,ins.dist*(e.deltaY>0?1.1:.91)));},pinch(k){shotEnd();ins.dist=Math.min(ins.dMax,Math.max(ins.dMin,ins.dist/k));},
   twist(a){if(!ins.on)return;shotEnd();ins.spinTo=null;ins.spin+=a;},   /* 雙指旋轉：轉法寶 */
   pan(dx,dy){if(!ins.on||!ins.r)return;shotEnd();const e=camera.matrixWorld.elements,k=ins.dist*.0016,m=ins.r.it.size*(ins.r.it.small?.5:.45);ins.pv.x+=(-e[0]*dx+e[4]*dy)*k;ins.pv.y+=(-e[1]*dx+e[5]*dy)*k;ins.pv.z+=(-e[2]*dx+e[6]*dy)*k;if(ins.pv.length()>m)ins.pv.setLength(m);}};   /* 雙指平移：挪動取景 */
+ const fr=new THREE.Frustum(),frM=new THREE.Matrix4(),sph=new THREE.Sphere(),stat={seen:0,lod:0};
  let nearIdx=-1;const v=new THREE.Vector3(),fw=new THREE.Vector3(),tc=new THREE.Color();
  function update(dt,t,hoverIdx){
-  let best=-1,bd=1e9,qi=-1,qd=1e9,pi=-1,pd=1e9;const high=ctx.high&&ctx.high();
+  let best=-1,bd=1e9,qi=-1,qd=1e9,pi=-1,pd=1e9;const high=ctx.high&&ctx.high();frM.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);fr.setFromProjectionMatrix(frM);stat.seen=0;stat.lod=0;
   list.forEach((r,i)=>{const it=r.it;r.g.getWorldPosition(v);const d=Math.hypot(v.x-camera.position.x,v.z-camera.position.z);
    if(r.state==='idle'&&!r.failed&&!r.p){if(d<(it.small?16:32)||(high&&!it.small)){if(d<qd){qd=d;qi=i;}}else if(!it.small&&d<pd){pd=d;pi=i;}}else if(r.state==='loading'&&r.prog<.85)r.prog+=(.85-r.prog)*Math.min(1,dt*.1);   /* 伺服器沒給檔案大小時，進度照時間慢慢走 */
    const reach=it.small?4.2:it.size*.7+7;camera.getWorldDirection(fw);const front=((v.x-camera.position.x)*fw.x+(v.z-camera.position.z)*fw.z)/(d||1);if(!high&&d<reach&&d<bd&&(front>.55||d<2.5)&&!(it.small&&!ctx.inside())&&!(!it.small&&ctx.inside())){bd=d;best=i;}
@@ -319,13 +324,16 @@ export function createRelics(ctx){
    if(r.g.userData.ring)r.g.userData.ring.material.color.copy(r.tone).multiplyScalar(.45+1.6*r.glow+.12*Math.sin(t*2+r.ph));
    if(r.model){if(r.grow<1){r.grow=Math.min(1,r.grow+dt/1.2);const k=1-Math.pow(1-r.grow,3);const s=r.model.userData.s0||(r.model.userData.s0=r.model.scale.x*1000);r.model.scale.setScalar(s*k);}
     const mine=ins.on&&ins.r===r,up=mine?ins.k*ins.lift+(ins.exl||0):0;
+    /* 畫面外或很遠的法寶：走路、擺動、自轉先停，回到畫面裡再接著動。遠處再把小零件藏起來（細看時一定全部顯示） */
+    r.model.getWorldPosition(sph.center);sph.center.y+=(it.float||0)*0+it.size*.3;sph.radius=it.size*1.3;const seen=mine||(d<75&&fr.intersectsSphere(sph));r.seen=seen;if(seen)stat.seen++;
+    if(r.detail&&r.detail.length){const lod=!mine&&!(ins.on&&ins.dir!==0)&&r.grow>=1&&d>(ctx.lite?20:34)+(r.lod?0:4);if(lod!==!!r.lod){r.lod=lod;for(const x of r.detail)x.visible=!lod;}if(r.lod)stat.lod++;}
     if(r.orb){const o=r.orb;if(!mine&&o.idx!==0)o.idx=0;const on=o.idx<5?1:0;if(on)o.col.lerp(tc.set(ORB[o.idx]),Math.min(1,dt*6));o.k+=(on-o.k)*Math.min(1,dt*5);o.u.c.value.copy(o.col);o.u.t.value=t;const br=mine?1:.55+.3*Math.sin(t*1.1);o.u.k.value=o.k*br;o.ol.color.copy(o.col);o.ol.intensity=o.k*br*(mine?7:5);if(r.halos)r.halos.forEach(h=>h.material.opacity=.5*o.k*br);}
     if(r.pw){const w=r.pw;if(!mine&&w.dir>0&&!w.linked&&!w.keep)w.dir=-1;if(w.dir){w.p=Math.max(0,Math.min(1,w.p+w.dir*dt/w.T*(w.dir<0?2.2:1)));if(w.p<=0)w.dir=0;}w.u.p.value=w.p;w.u.t.value=t;if(w.tick)w.tick(t);if(w.fade){const f=Math.min(1,w.p/.1);for(const [mt,o0,o1] of w.fade)mt.opacity=o0+(o1-o0)*f;}
      w.steam.forEach(sp=>{const f=(t*.2+sp.userData.o)%1,k=Math.max(0,Math.min(1,(w.p-.5)/.25));sp.position.set(sp.userData.x+f*.06,.16+f*.5,sp.userData.z);sp.scale.setScalar(.1+f*.32);sp.material.opacity=k*.42*Math.sin(f*Math.PI);});}
-    if(it.creature&&!mine&&r.grow>=1)roamStep(r,dt,t);
-    if(it.creature&&!mine&&r.grow>=1){const inner=r.model.children[0];if((r.legs&&r.legs.length)||r.legs2||r.l3){}else if(it.creature==='breath'){const b=Math.sin(t*.9+r.ph);inner.scale.set(1+.006*b,1+.014*b,1+.01*b);}
+     if(it.creature&&!mine&&r.grow>=1&&seen)roamStep(r,dt,t);
+    if(it.creature&&!mine&&r.grow>=1&&seen){const inner=r.model.children[0];if((r.legs&&r.legs.length)||r.legs2||r.l3){}else if(it.creature==='breath'){const b=Math.sin(t*.9+r.ph);inner.scale.set(1+.006*b,1+.014*b,1+.01*b);}
      else{const cyc=(t*.5+r.ph)%9,st=cyc<1.6?Math.sin(cyc/1.6*Math.PI):0,sw=Math.sin(t*.35+r.ph)*.012;inner.rotation.z=sw+Math.sin(cyc*7.85)*.03*st;inner.rotation.x=Math.sin(cyc*3.9)*.012*st;r.model.position.y=r.baseY+Math.abs(Math.sin(cyc*7.85))*.05*st;}}
-    if(it.float){r.model.position.y=r.baseY+up+Math.sin(t*.7+r.ph)*.35;if(!mine){r.model.rotation.y=t*.12;r.model.rotation.x=.25*Math.sin(t*.2);}}else if(mine)r.model.position.y=r.baseY+up+Math.sin(t*1.1)*.06*ins.k;}
+    if(it.float){r.model.position.y=r.baseY+up+Math.sin(t*.7+r.ph)*.35;if(!mine&&seen){r.model.rotation.y=t*.12;r.model.rotation.x=.25*Math.sin(t*.2);}}else if(mine)r.model.position.y=r.baseY+up+Math.sin(t*1.1)*.06*ins.k;}
   });
   /* 載入排隊：近的先載、同時最多三件（一進場全部一起解碼會卡）；被點到的那件不排隊。附近都載完後，閒置時再把遠處的大件一件一件預載 */
   if(qi>=0){if(active<3)load(list[qi]);}else if(pi>=0&&active===0&&!ins.on&&!idleReq&&!ctx.lite){   /* 手機和記憶體小的電腦不預載遠處的，走近才載 */idleReq=true;const far=list[pi];(window.requestIdleCallback||(f=>setTimeout(f,300)))(()=>{idleReq=false;if(active===0)load(far);},{timeout:3000});}
@@ -354,5 +362,5 @@ export function createRelics(ctx){
     if(done)P.t=-1;}
    if(ins.dir<0&&ins.t<=0){m.rotation.set(0,0,0);if(!it.float)m.position.y=r.baseY;r.g.remove(ins.circle);if(ins.play&&ins.play.g)ins.play.c.remove(ins.play.g);ins.hid.forEach(o=>o.visible=true);ins.hid=[];ins.occ=[];if(ins.shade)ins.shade.visible=false;ins.on=false;ins.r=null;ins.circle=null;ins.ex=null;ins.play=null;ctx.onMode('explore');}}
  }
- return {list,hits,update,inspect,release,explode,play,game,orbNext,power,input,get inspecting(){return ins.on;},get near(){return nearIdx;},ins};
+ return {stat,list,hits,update,inspect,release,explode,play,game,orbNext,power,input,get inspecting(){return ins.on;},get near(){return nearIdx;},ins};
 }

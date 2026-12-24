@@ -20,7 +20,7 @@ function show(){if(shown)return;shown=true;
  nav.appendChild(link('https://lithiumsoundsystem.github.io/','LITHIUM SOUNDSYSTEM',GW+'letter-spacing:.2em;white-space:nowrap;'));
  nav.appendChild(link('https://lilicocostudio.github.io/','鋰鋰釦釦'));w.appendChild(nav);
  var s1=el('div','text-align:left');s1.id='dfFbCast';w.appendChild(s1);var s2=el('div','text-align:left');s2.id='dfFbMix';w.appendChild(s2);var s3=el('div','text-align:left');s3.id='dfFbWorks';w.appendChild(s3);
- document.body.appendChild(d);document.documentElement.classList.remove('pjOn');document.body.style.overflow='hidden';
+ document.body.appendChild(d);document.documentElement.classList.remove('pjOn','pjLive');document.body.style.overflow='hidden';
  var row='display:flex;align-items:center;gap:12px;width:100%;padding:9px 4px;border:0;border-bottom:1px solid rgba(233,228,214,.12);background:none;color:#e9e4d6;font-size:15px;text-align:left;cursor:pointer;'+SERIF;
  /* 放送：跨年 12 首，點了才下載，用 <audio> 邊下邊播 */
  fetch('./audio/ny/list.json').then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(j){
@@ -45,7 +45,7 @@ function fail(why){if(failed)return;failed=true;window.__dfFailed=true;try{conso
  if(pjOn()){try{PoJin.fail&&PoJin.fail();}catch(e){}var f=PoJin.onDone;PoJin.onDone=function(){window.__pjOver=1;show();};}else show();}
 window.__dfFail=fail;window.__dfFallback=show;
 /* 破禁先演完、main.js 還沒接手時記下來（網路慢時），main.js 接手後就知道不用再等破禁 */
-if(window.PoJin&&!PoJin.onDone)PoJin.onDone=function(){window.__pjOver=1;if(failed)show();};
+if(window.PoJin&&!PoJin.onDone)PoJin.onDone=function(){window.__pjOver=1;document.documentElement.classList.remove('pjLive');if(failed)show();};
 addEventListener('keydown',function(e){if(e.code==='Escape'&&failed&&!shown)show();});
 if(window.__dfNoGL){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){fail('沒有 WebGL');});else fail('沒有 WebGL');}
 })();

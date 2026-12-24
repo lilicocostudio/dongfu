@@ -10,7 +10,8 @@ const root=document.getElementById('pj'),cv=document.getElementById('pjc');
 const sndBtn=document.getElementById('pjs'),brandEl=document.querySelector('#pj .brand'),ming=document.getElementById('pjm'),ttl=document.getElementById('pjt'),pct=document.getElementById('pjp'),bar=document.getElementById('pjb');
 const gl=cv.getContext('webgl2',{antialias:false,alpha:true,premultipliedAlpha:true,powerPreference:'high-performance'});
 const MOBILE=matchMedia('(pointer:coarse)').matches||Math.min(innerWidth,innerHeight)<700;
-let dprMax=Math.min(devicePixelRatio||1,MOBILE?1.25:1.5);
+const LITE=/[?&](lite|pjlite)=1/.test(location.search);
+let dprMax=(MOBILE||LITE)?.75:Math.min(devicePixelRatio||1,1.5);
 let qScale=1;
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let SEEN=false;try{SEEN=localStorage.getItem('pj_seen')==='1';localStorage.setItem('pj_seen','1');}catch(e){}

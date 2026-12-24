@@ -119,7 +119,7 @@ setProgAll(.92);
 const FX=QS.get('fx')!=='0';let composer=null,bokeh=null,bloom=null;
 if(FX){composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));
  if(!mobile&&QS.get('dof')!=='0'){bokeh=new BokehPass(scene,camera,{focus:14,aperture:.00009,maxblur:.0065});composer.addPass(bokeh);}
- bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth/2,innerHeight/2),mobile?.45:.5,.6,.82);composer.addPass(bloom);composer.addPass(new OutputPass());}
+ bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth/2,innerHeight/2),mobile?.45:.5,.6,.82);if(mobile)bloom.nMips=1;/* 手機只留半解析度那一層光暈（原本五層） */composer.addPass(bloom);composer.addPass(new OutputPass());}
 // ---- input：WASD 移動、游標移動直接轉向（不鎖定滑鼠）、滾輪沿視線拉伸 ----
 const ptrs=new Map();let drag=null,pinch=0,joy=null,fovZoom=1;const locked=false;const ray=new THREE.Raycaster(),mv=new THREE.Vector2(),vel={x:0,z:0};
 const hot=[];palace.traverse(o=>{if(o.userData.id==='palace')hot.push(o)});ws.traverse(o=>{if(o.userData.id)hot.push(o)});hot.push(talHit,...relics.hits);
@@ -189,7 +189,7 @@ function blocked(h,slack){const o=ray.ray.origin,d=ray.ray.direction,D=Math.max(
 function pickAt(nx,ny){mv.set(nx,ny);ray.setFromCamera(mv,camera);const inside=isInside();
  const r=ray.intersectObjects(hot,false).filter(h=>{const u=h.object.userData;if(u.id==='workshop')return !inside;if(u.id==='site')return inside;if(u.id==='sign')return !inside;if(u.id==='relic'){const it=relics.list[u.idx].it;if(it.small)return inside;return !inside&&h.distance<it.size*1.2+26+nav.alt*2&&!blocked(h,Math.max(1.5,it.size*.5));}if(inside)return false;   /* 在煉器坊裡只能點室內的東西 */
   if(u.id==='party')return !blocked(h,1.5);return true;});
- if(r.length>1&&r[0].object.userData.soft){const q=r.find(h=>h.object.userData.id==='relic');if(q)return q.object;}   /* 光柱後面有法寶（滑鼠壓在它的點擊範圍裡）就讓給法寶 */
+ if(r.length>1&&r[0].object.userData.soft){const q=r.find(h=>{if(h.object.userData.id!=='relic')return false;const md=relics.list[h.object.userData.idx].model;return !md||ray.intersectObject(md,true).length>0;});if(q)return q.object;}   /* 要真的壓在法寶的模型上才讓：只是落在它隱形的點擊範圍裡（例如殼行者剛好走到光柱後面）不算 */   /* 光柱後面有法寶（滑鼠壓在它的點擊範圍裡）就讓給法寶 */
  // 兩件法寶的點擊範圍前後重疊時（例如仿星器浮在座艙正上方），看滑鼠實際壓在哪一件的模型上，不是看誰的隱形範圍比較近
  if(r.length>1&&r[0].object.userData.id==='relic'){const cs=r.filter(h=>h.object.userData.id==='relic'&&!relics.list[h.object.userData.idx].it.small);if(cs.length>1&&cs.every(h=>relics.list[h.object.userData.idx].model)){/* 有哪一件還沒顯形就不比模型，照點擊範圍誰近算誰（不然會跳過近的那件、選到後面已經載好的） */let best=null,bd=1e9;for(const h of cs){const m=relics.list[h.object.userData.idx].model;if(!m)continue;const x=ray.intersectObject(m,true)[0];if(x&&x.distance<bd){bd=x.distance;best=h;}}if(best)return best.object;const bx=new THREE.Box3(),tv=new THREE.Vector3();for(const h of cs){const m=relics.list[h.object.userData.idx].model;if(m&&ray.ray.intersectBox(bx.setFromObject(m),tv))return h.object;}}}
  if(r.length&&r[0].object.userData.id==='workshop'){const s=r.find(h=>h.object.userData.id==='sign');if(s)return s.object;}
@@ -317,7 +317,7 @@ function setHud(on){const B=document.body;B.classList.toggle('hudOff',!on);if(on
 $('hudBack').onclick=e=>{e.stopPropagation();setHud(true);};
 // ---- 破禁 ----
 let sealOn=true,breakT=-1,pjDone=false;$('sealTxt').classList.add('on');
-if(PJ){if(window.__pjOver)pjDone=true;/* 網路慢：破禁已經先演完，改由原本的結界接手 */PJ.onDone=()=>{pjDone=true;window.__pjOver=1;if(window.__dfFailed&&window.__dfFallback)window.__dfFallback();else breakSeal('pj');};window.addEventListener('keydown',e=>{if(e.code==='Escape'&&!pjDone){pjDone=true;const el=document.getElementById('pj');if(el)el.style.display='none';breakSeal('pj');}});}
+if(PJ){if(window.__pjOver){pjDone=true;document.documentElement.classList.remove('pjLive');}/* 網路慢：破禁已經先演完，改由原本的結界接手 */PJ.onDone=()=>{pjDone=true;window.__pjOver=1;document.documentElement.classList.remove('pjLive');if(window.__dfFailed&&window.__dfFallback)window.__dfFallback();else breakSeal('pj');};window.addEventListener('keydown',e=>{if(e.code==='Escape'&&!pjDone){pjDone=true;document.documentElement.classList.remove('pjLive');const el=document.getElementById('pj');if(el)el.style.display='none';breakSeal('pj');}});}
 function breakSeal(quick){if(!sealOn)return;if(PJ&&!pjDone&&quick!=='pj'&&quick!==true)return;if(quick==='pj')quick=undefined;sealOn=false;try{sessionStorage.setItem('df_open','1');}catch(e){}if(quick===true){$('seal').style.transition='none';$('seal').classList.add('gone');breakT=1.8;}else{$('seal').classList.add('gone');boom47();breakT=0;}ui.hint(HINT0);if(quick!==true)setTimeout(showTip,quick===undefined&&!PJ?1900:300);setTimeout(()=>{if(inMode==='explore')$('hint').classList.add('fade');},6500);
  texL.loadAsync('img/xiaolixi_sil.webp').then(t=>{attachSilhouette(palace,t);}).catch(()=>{});}
 $('seal').addEventListener('pointerdown',()=>breakSeal());
@@ -410,10 +410,17 @@ function frame(dt,t){if(!(dt>0)||!isFinite(dt))dt=.016;for(const k of ['x','z','
   pv.project(camera);if(pv.z<1&&nm){label.style.left=(pv.x*.5+.5)*innerWidth+'px';label.style.top=Math.max(120,(-pv.y*.5+.5)*innerHeight)+'px';label.firstElementChild.textContent=nm[0];label.lastElementChild.textContent=nm[1];shown=true;}}
  label.style.opacity=shown?1:0;label.style.pointerEvents=shown?'auto':'none';
  if(bokeh){const tf=inMode==='inspect'?insCam.dist:(isInside()?5:15+nav.alt);focus+=(tf-focus)*Math.min(1,dt*3);bokeh.uniforms.focus.value=focus;bokeh.uniforms.aperture.value=inMode==='inspect'?.00014:.00009*Math.max(0,1-nav.alt/12);}
- {const te=(inMode==='inspect'?.82:1-.4*near+.25*Math.min(1,nav.alt/30))*(1-.5*(party?party.k:0));renderer.toneMappingExposure+=(te-renderer.toneMappingExposure)*Math.min(1,dt*2);if(bloom)bloom.strength=(mobile?.45:.5)*(1-.45*near);}
+ {const te=(inMode==='inspect'?.82:1-.4*near+.25*Math.min(1,nav.alt/30))*(1-.5*(party?party.k:0));renderer.toneMappingExposure+=(te-renderer.toneMappingExposure)*Math.min(1,dt*2);if(bloom)bloom.strength=(mobile?.95:.5)*(1-.45*near);}
  if(window.__df&&__df.camFix)__df.camFix(camera);   /* 測試截圖用：覆寫鏡頭 */
  if(composer)composer.render(dt);else renderer.render(scene,camera);}
-try{await compileFor(scene);}catch(e){}   /* 破禁還在演的時候，先把整個場景的 shader 編好；進場第一格才不會卡住 */
+/* 破禁還在演的時候做完這兩件事，而且拆成很多小步，每一步之間讓出一格，破禁動畫才不會一頓一頓：
+   一、shader 分批編（場景最上層一組一批）；二、模型和貼圖分批送進顯示卡（每格只畫幾樣東西，照上一格花的時間調整份量） */
+const nextFrame=()=>new Promise(r=>{const t=setTimeout(r,80);requestAnimationFrame(()=>{clearTimeout(t);r();});});
+try{const ps=[];for(const c of scene.children.slice()){let has=false;c.traverse(o=>{if(o.material)has=true;});if(!has)continue;ps.push(compileFor(c));setProgAll(.92+.03*ps.length/scene.children.length);await nextFrame();}await Promise.all(ps);}catch(e){console.warn('compile',e);}
+try{const objs=[];scene.traverseVisible(o=>{if((o.isMesh||o.isPoints||o.isLine||o.isSprite)&&o.material&&o.material.visible!==false)objs.push(o);});const fc=objs.map(o=>o.frustumCulled),t0=performance.now();for(const o of objs)o.visible=false;
+ const tgt=composer?composer.renderTarget1:null;let i=0,k=1;while(i<objs.length&&performance.now()-t0<12000){const a=i,t=performance.now();for(;i<a+k&&i<objs.length;i++){objs[i].visible=true;objs[i].frustumCulled=false;}
+  try{renderer.setRenderTarget(tgt);renderer.render(scene,camera);}catch(e){}renderer.setRenderTarget(null);const d=performance.now()-t;for(let j=a;j<i;j++){objs[j].visible=false;objs[j].frustumCulled=fc[j];}k=Math.max(1,Math.min(40,Math.round(k*Math.min(2,14/Math.max(d,1)))));/* 每格目標 14 毫秒：上一格太久就少放幾樣，很快就多放幾樣 */setProgAll(.95+.05*i/objs.length);await nextFrame();}
+ objs.forEach((o,j)=>{o.visible=true;o.frustumCulled=fc[j];});window.__dfWarm={n:objs.length,ms:Math.round(performance.now()-t0)};}catch(e){console.warn('warm',e);}
 setProgAll(1);
 loop();
 window.__df={perf:PERF,renderer,setHud,get towers(){return FIELD.towers;},why:(nx,ny)=>{mv.set(nx,ny);ray.setFromCamera(mv,camera);return ray.intersectObjects(hot,false).map(h=>{const u=h.object.userData,it=u.id==='relic'?relics.list[u.idx].it:null;return [it?it.id:u.id,+h.distance.toFixed(1),it?blocked(h,Math.max(1.5,it.size*.5)):blocked(h,1.5),it?+(it.size*1.2+26+nav.alt*2).toFixed(1):0];});},zip,music,plates,ear,toggleEar,get earB(){return earB;},get party(){return party;},toggleParty,loadParty,PARTY,cast,scene,ws,pick:(x,y)=>{const o=pickAt(x,y);return o&&o.userData.id;},sealed:()=>sealOn,manual:v=>{manual=v;},step:(dt)=>{mt+=dt;frame(dt,mt);},info:()=>({...renderer.info.render,geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures}),snap:()=>{nav.y=groundY(nav.x,nav.z)+1.7;syncLook();},look,nav,relics,camera,scene,renderer,endBreak:()=>{breakT=99;},act,setHover:o=>{hover=o;},breakSeal,wsWorld,WS,THREE};
