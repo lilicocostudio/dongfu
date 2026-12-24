@@ -121,10 +121,10 @@
    "rail"
   ],
   "roofPlant": [
-   -0.2,
-   20.2,
-   -9.2,
-   6.5
+   0,
+   5.7,
+   -0.7,
+   4.4
   ],
   "size": 4.6,
   "pending": false,
@@ -160,19 +160,19 @@
   "glb": "models/throne.glb",
   "tone": "#8fd0ff",
   "pos": [
-   10.5,
-   5.5
+   -0.5,
+   11.5
   ],
   "size": 7,
   "pending": false
  },
  {
   "id": "dragon",
-  "name": "冰龍",
+  "name": "霜龍",
   "en": "ICE DRAGON",
   "year": "2025",
   "material": "待里子補",
-  "note": "與王座同一案的冰龍，模型原高約 1.8 公尺。",
+  "note": "為《寒霜啟示錄》製作的霜龍：分件雕刻，全身鱗片。模型原高約 1.8 公尺。",
   "glb": "models/dragon.glb",
   "tone": "#9ad8ff",
   "pos": [
@@ -233,14 +233,14 @@
   "glb": "models/kexing.glb",
   "tone": "#d9b98a",
   "pos": [
-   5,
-   11
+   9,
+   8.2
   ],
   "size": 5.5,
   "pending": false,
   "play": "walk",
   "creature": "step",
-  "roam": 6,
+  "roam": 2.5,
   "speed": 0.5
  },
  {
@@ -283,7 +283,8 @@
   ],
   "size": 1.45,
   "pending": false,
-  "glb": "models/candle.glb"
+  "glb": "models/candle.glb",
+  "env": 0.5
  },
  {
   "id": "asura",
@@ -309,17 +310,18 @@
   "en": "WASTELAND ARMOR",
   "year": "待里子補",
   "material": "待里子補",
-  "note": "演員穿著的胸甲與護肩：人台打版、泡棉成形、鉚釘織帶、多層做舊。（照片，3D 檔待補）",
-  "photo": "img/armor.webp",
+  "note": "演員穿著的胸甲與護肩：人台打版、泡棉成形、鉚釘織帶、多層做舊。這件是照實物和設計稿復刻的 3D 版本。",
   "tone": "#ffb060",
   "local": [
    3.8,
-   2.9,
-   -3.42,
+   2.75,
+   -3.25,
    0
   ],
-  "size": 1.25,
-  "pending": false
+  "size": 1.3,
+  "pending": false,
+  "glb": "models/armor.glb",
+  "env": 1
  },
  {
   "id": "badge",
@@ -338,7 +340,12 @@
   ],
   "size": 0.85,
   "pending": false,
-  "glb": "models/badge.glb"
+  "glb": "models/badge.glb",
+  "face": [
+   0,
+   0,
+   1
+  ]
  },
  {
   "id": "clip",
@@ -368,7 +375,7 @@
   "id": "case",
   "name": "牙套收納盒與透明牙套",
   "en": "ALIGNER CASE",
-  "note": "為 zenyum 製作：牙套收納盒（上蓋、下蓋、插銷、四腳）打開，透明牙套放在盒裡。3D 列印原型。",
+  "note": "為 zenyum 製作：牙套收納盒，上下蓋用插銷連著開合，透明牙套放在盒裡。3D 列印原型。按啟動可以開合。",
   "glb": "models/case.glb",
   "local": [
    0.6,
@@ -377,7 +384,25 @@
    0
   ],
   "size": 0.95,
-  "explode": true
+  "power": "hinge",
+  "hinge": {
+   "parts": [
+    "box"
+   ],
+   "pivot": [
+    0,
+    3.46,
+    39.08
+   ],
+   "rest": -0.9,
+   "open": -2.1
+  },
+  "pose": [
+   3.1416,
+   0,
+   0
+  ],
+  "env": 1
  },
  {
   "small": true,
@@ -521,7 +546,8 @@
    0
   ],
   "size": 1.25,
-  "explode": true
+  "explode": true,
+  "env": 0.9
  },
  {
   "small": true,
@@ -544,6 +570,11 @@
   "pose": [
    1.5708,
    0,
+   0
+  ],
+  "face": [
+   0,
+   1,
    0
   ]
  },
@@ -568,6 +599,11 @@
   "pose": [
    1.5708,
    0,
+   0
+  ],
+  "face": [
+   0,
+   1,
    0
   ]
  },
@@ -597,13 +633,19 @@
   "en": "DEMON PESTLE",
   "note": "為「陳七殺」製作的影視道具：魔杵。這裡放大展示，看得到雕刻的細節。",
   "glb": "models/pestle.glb",
-  "tone": "#e8c860",
+  "tone": "#9fb4c4",
   "pos": [
    -8,
    -8
   ],
   "size": 9,
-  "float": 0.5
+  "float": 0.5,
+  "pose": [
+   3.1416,
+   0,
+   0
+  ],
+  "env": 1.2
  },
  {
   "year": "2025",
@@ -620,5 +662,21 @@
    14.5
   ],
   "size": 4.4
+ },
+ {
+  "year": "待里子補",
+  "material": "待里子補",
+  "pending": false,
+  "id": "beacon",
+  "name": "信標塔",
+  "en": "BEACON TOWER",
+  "note": "為《鳴潮》製作的信標塔，實體高 3.5 公尺。",
+  "glb": "models/beacon.glb",
+  "tone": "#cfd8e6",
+  "pos": [
+   4.3,
+   14.6
+  ],
+  "size": 8
  }
 ]

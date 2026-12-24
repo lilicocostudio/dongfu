@@ -104,7 +104,7 @@ export function createRelics(ctx){
   if(r.state!=='ready'){if(r.failed){ui.hint('這件法寶顯形失敗，請重新整理再試');return;}ins.want=i;ui.showMini(r.it,true);wantHint();await load(r);if(ins.want!==i)return;ins.want=-1;ui.hint('');if(r.state!=='ready'){ui.hint('這件法寶顯形失敗，請重新整理再試');return;}}else if(ins.want>=0){ins.want=-1;ui.hint('');}
   if(ins.on)return;
   if(r.lod&&r.detail){r.lod=false;for(const x of r.detail)x.visible=true;}
-  const it=r.it,m=r.model,inner=m.children[0];if(r.grow<1){const s0=m.userData.s0||(m.userData.s0=m.scale.x*1000);m.scale.setScalar(s0);r.grow=1;}ins.on=true;ins.r=r;ins.t=0;ins.k=0;ins.dir=1;ins.spin=0;ins.tilt=0;ins.pv.set(0,0,0);
+  const it=r.it,m=r.model,inner=m.children[0];if(r.grow<1){const s0=m.userData.s0||(m.userData.s0=m.scale.x*1000);m.scale.setScalar(s0);r.grow=1;}ins.on=true;ins.r=r;ins.t=0;ins.faced=false;ins.k=0;ins.dir=1;ins.spin=0;ins.tilt=0;ins.pv.set(0,0,0);
   ins.lift=it.still?0:it.small?.3:(it.float?0.6:1.7)+(it.sink||0);if(it.creature){const inner=m.children[0];inner.rotation.set(0,0,0);inner.scale.set(1,1,1);if(r.iy0!==undefined)inner.position.y=r.iy0;if(r.legs)r.legs.forEach(l=>{l.p.rotation.z=0;l.p.position.y=l.y0;});if(r.legs2)r.legs2.forEach(l=>{l.hg.rotation.z=0;l.kg.rotation.z=0;});restLegs3(r);}const s=it.size;ins.dist=it.small?1.5:it.still?s+1.6:s*1.25+3.2;ins.dMin=it.small?.6:s*.55+1;ins.dMax=it.small?3.2:s*2.6+6;
   // 光陣
   const cr=it.small?it.size*.7:Math.max(2.4,s*.5),cg=new THREE.Group();
@@ -231,7 +231,9 @@ export function createRelics(ctx){
   const bar=(z,y,w,t,l)=>{const b=new THREE.Mesh(new THREE.BoxGeometry(l*k,t*k,w*k),mat);b.position.set(0,y*k,(z-.595)*k);G.add(b);return b;};
   bar(.03,.03,.06,.05,.44);bar(1.16,.03,.06,.05,.44);bar(.19,1.3,.05,.03,.37);bar(.2,.9,.03,.03,.37);bar(.72,.63,.04,.04,.37);bar(.55,.1,.03,.03,.37);
   r.g.add(G);r.rack=G;m.position.set(0,.06*k+h/2,(1.1-.595)*k-d/2);if(r.g.userData.beam)r.g.userData.beam.visible=false;}
- function setupPower(r,m){const u={p:{value:0},t:{value:0}},it=r.it;r.pw={u,p:0,dir:0,T:it.power==='tok'?11:7,steam:[]};const by={};m.traverse(n=>{if(n.isMesh){by[n.name]=n;n.material=n.material.clone();}});if(it.power==='sword'){setupSword(r,m,u);return;}if(it.power==='cock'){r.pw.keep=true;setupCockpit(r,m,u);return;}
+ function setupPower(r,m){const u={p:{value:0},t:{value:0}},it=r.it;r.pw={u,p:0,dir:0,T:it.power==='tok'?11:7,steam:[]};const by={};m.traverse(n=>{if(n.isMesh){by[n.name]=n;n.material=n.material.clone();}});if(it.power==='sword'){setupSword(r,m,u);return;}
+  /* 鉸鏈（牙套盒）：it.hinge={parts:[名字],pivot:[x,y,z],rest,open}，盒蓋繞插銷的軸（模型的 x 軸）轉。平常半開；按啟動先蓋上再整個掀開，按停止回到半開 */
+  if(it.power==='hinge'){const h=it.hinge,G=new THREE.Group();r.pw.T=2.6;r.pw.keep=true;let par=null;for(const k of h.parts)if(by[k]){par=par||by[k].parent;by[k].position.sub(new THREE.Vector3(...h.pivot));G.add(by[k]);}if(par){G.position.set(...h.pivot);par.add(G);}const ang=p=>p<.4?h.rest*(1-p/.4):h.open*Math.min(1,(p-.4)/.5);G.rotation.x=ang(0);r.pw.tick=()=>{const p=r.pw.p,s=p*p*(3-2*p);G.rotation.x=ang(s);};return;}if(it.power==='cock'){r.pw.keep=true;setupCockpit(r,m,u);return;}
   r.pw.keep=true;   // 機器啟動之後，把它送回原位也繼續運轉；要再招來按 R 才停
   // 照示意影片調：托卡馬克是銅色線圈一個一個亮起來 → 電漿從暗紫色的環變成白粉色、亮到滿出來 → 熱管發橘光 → 變電、資料中心的機櫃亮藍光 → 冷卻塔冒蒸氣
   if(it.power==='tok'){for(const k of ['hall','glass','tok'])if(by[k]){by[k].material.transparent=true;by[k].material.depthWrite=false;(r.pw.fade||(r.pw.fade=[])).push([by[k].material,k==='hall'?.3:k==='tok'?.45:by[k].material.opacity,k==='hall'?.08:k==='tok'?.13:.2]);by[k].material.opacity=k==='hall'?.3:k==='tok'?.45:by[k].material.opacity;}   // 待機時廠房外殼就是半透明，看得到裡面的線圈和暗紫色的電漿環
@@ -367,6 +369,7 @@ export function createRelics(ctx){
    if(ins.spinTo!=null&&ins.dir>0){ins.spin+=(ins.spinTo-ins.spin)*Math.min(1,dt*5);if(!(ins.ex&&ins.ex.dir>0)&&Math.abs(ins.spinTo-ins.spin)<.01)ins.spinTo=null;}
    if(ins.r.mem&&ins.r.mem.g){if(ins.dir>0)memGame(ins.r.mem,dt);else{ins.r.mem.g=null;memStep(ins.r.mem,-1);ui.setGame&&ui.setGame(false);}}
    if(ins.dir<0){ins.spinTo=null;ins.spin*=Math.pow(.03,dt);ins.tilt*=Math.pow(.03,dt);}
+   if(it.face&&!ins.faced&&ins.k>.97){ins.faced=true;/* 扁的小件（令牌、匕首、胸章）：招到面前後把正面轉向鏡頭。face 是模型自己座標裡正面的法線 */const inner=m.children[0],n=new THREE.Vector3(...it.face).applyQuaternion(inner.getWorldQuaternion(new THREE.Quaternion())),p=m.getWorldPosition(new THREE.Vector3()),c=ctx.camera.position;let d=Math.atan2(c.x-p.x,c.z-p.z)-Math.atan2(n.x,n.z);d=((d+Math.PI)%6.2832+6.2832)%6.2832-Math.PI;ins.spinTo=ins.spin+d;}
    if(it.still){ins.spin=0;ins.tilt=0;m.rotation.set(0,0,0);}else if(!it.float||true){m.rotation.y=(it.float?m.rotation.y*(1-k):0)+ins.spin;m.rotation.x=ins.tilt;}
    r.g.updateMatrixWorld(true);if(it.still)r.g.localToWorld(ins.center.set(0,0,-(m.userData.h||0)*.3));/* 嵌牆的：模型重新置中過，原點不在正中間，鏡頭改對準洞口中心往裡一點 */else m.getWorldPosition(ins.center);shotStep(dt);ins.raw=(ins.raw||new THREE.Vector3()).copy(ins.center);ins.center.add(ins.fo).add(ins.pv);
    {const exOn=ins.ex&&ins.ex.dir>0;ins.exl+=((exOn?ins.ex.lx:0)-ins.exl)*Math.min(1,dt*3);const cd=camera.position.distanceTo(ins.center);ins.shade.position.copy(ins.center);ins.shade.scale.setScalar(Math.max(cd,ins.dist)*1.25+(exOn?ins.ex.R:0)+2);ins.shade.material.opacity=.5*k;
