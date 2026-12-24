@@ -1,5 +1,5 @@
 {
- "name": "派對清單_跨年_無人聲",
+ "name": "派對清單_跨年",
  "tracks": [
   {
    "title": "彩虹的軌道",
@@ -9,8 +9,8 @@
    "duration": 235.7,
    "bpm": 152,
    "source": "04 彩虹的軌道 - Li2CO3.aiff",
-   "vocals": false,
-   "version_note": "無人聲：自己的分軌重混（拿掉人聲與來源待確認的 chaos、decon），間奏補自製主奏",
+   "vocals": true,
+   "version_note": "有人聲：里子自己混的版本（里子 12/24：「中文歌都可以放中文人聲我混的 不要再只有配樂了」）",
    "lufs": -14.1,
    "true_peak_dbfs": -1.1
   },
@@ -32,11 +32,11 @@
    "note": "周杰倫 162 拼貼 remix",
    "artist": "Li2CO3",
    "file": "03_愛在西元前.ogg",
-   "duration": 181,
+   "duration": 180.9,
    "bpm": 162,
    "source": "16 愛在西元前 - Li2CO3（周杰倫 162 拼貼 remix）.aiff",
-   "vocals": false,
-   "version_note": "無人聲：原程式重跑拿掉人聲",
+   "vocals": true,
+   "version_note": "有人聲：里子自己混的版本（里子 12/24：「中文歌都可以放中文人聲我混的 不要再只有配樂了」）",
    "lufs": -14,
    "true_peak_dbfs": -5.3
   },
@@ -48,8 +48,8 @@
    "duration": 256.4,
    "bpm": null,
    "source": "17 晴天 - Li2CO3（周杰倫 吉他 breakcore remix）.aiff",
-   "vocals": false,
-   "version_note": "無人聲：原程式重跑拿掉人聲（含 rap、hook 切片）",
+   "vocals": true,
+   "version_note": "有人聲：里子自己混的版本（里子 12/24：「中文歌都可以放中文人聲我混的 不要再只有配樂了」）",
    "lufs": -14,
    "true_peak_dbfs": -6.7
   },
@@ -61,8 +61,8 @@
    "duration": 314.8,
    "bpm": null,
    "source": "18 我想对你说 Baby（補高頻・新前奏）.aiff",
-   "vocals": false,
-   "version_note": "無人聲：demucs 分離",
+   "vocals": true,
+   "version_note": "有人聲：里子自己混的版本（里子 12/24：「中文歌都可以放中文人聲我混的 不要再只有配樂了」）",
    "lufs": -14,
    "true_peak_dbfs": -3.4
   },
@@ -74,8 +74,8 @@
    "duration": 231.2,
    "bpm": null,
    "source": "19 末日之恋 D - D33（別人的歌）鼓加料 v11.aiff",
-   "vocals": false,
-   "version_note": "無人聲：原程式重跑拿掉人聲，前奏補自製主奏",
+   "vocals": true,
+   "version_note": "有人聲：里子自己混的版本（里子 12/24：「中文歌都可以放中文人聲我混的 不要再只有配樂了」）",
    "lufs": -14.5,
    "true_peak_dbfs": -1.1
   },
@@ -87,14 +87,14 @@
    "duration": 215.1,
    "bpm": null,
    "source": "20 花心大蘿蔔 - C.Holly, DJ SODA（Li2CO3 女神版 v6）.aiff",
-   "vocals": false,
-   "version_note": "無人聲：原程式重跑拿掉人聲",
+   "vocals": true,
+   "version_note": "有人聲：里子自己混的版本（里子 12/24：「中文歌都可以放中文人聲我混的 不要再只有配樂了」）",
    "lufs": -14,
    "true_peak_dbfs": -2.7
   },
   {
    "title": "Sharing Strawberry Milk",
-   "note": "Li2CO3 兇版",
+   "note": "Li2CO3 兇版（配樂版）",
    "artist": "Li2CO3",
    "file": "08_Sharing Strawberry Milk.ogg",
    "duration": 169.3,
@@ -126,8 +126,8 @@
    "duration": 209.7,
    "bpm": 190,
    "source": "22b 青春修炼手册 - Li2CO3（TFBOYS MAO式 190 remix）.aiff",
-   "vocals": false,
-   "version_note": "無人聲：分軌相減後照原母帶鏈",
+   "vocals": true,
+   "version_note": "有人聲：里子自己混的版本（里子 12/24：「中文歌都可以放中文人聲我混的 不要再只有配樂了」）",
    "lufs": -14,
    "true_peak_dbfs": -4
   },
@@ -139,8 +139,8 @@
    "duration": 164.9,
    "bpm": null,
    "source": "23 戀愛元氣彈 - Li2CO3（小未來 404式 hyperpop remix）.aiff",
-   "vocals": false,
-   "version_note": "無人聲：demucs 分離",
+   "vocals": true,
+   "version_note": "有人聲：里子自己混的版本（里子 12/24：「中文歌都可以放中文人聲我混的 不要再只有配樂了」）",
    "lufs": -14,
    "true_peak_dbfs": -4.6
   },
@@ -149,11 +149,11 @@
    "note": "李英宏 dubstep → hyper trance remix",
    "artist": "Li2CO3",
    "file": "12_慢慢阿流.ogg",
-   "duration": 316,
+   "duration": 364.5,
    "bpm": null,
    "source": "24 慢慢阿流 - Li2CO3（李英宏 dubstep → hyper trance remix）.aiff",
-   "vocals": false,
-   "version_note": "無人聲：拿掉人聲分軌，前奏補自製主奏，結尾對白剪掉",
+   "vocals": true,
+   "version_note": "有人聲：跨年現場用的人聲版（里子 12/24：「慢慢阿流現在沒有人聲 要把跨年人聲那板加回來」）",
    "lufs": -15.8,
    "true_peak_dbfs": -1.2
   }
@@ -163,5 +163,5 @@
   "暗示"
  ],
  "loudness": "約 −14 LUFS（靜止 −15.4、慢慢阿流 −15.8：動態大或母帶已很滿，為了讓 ogg 真峰值 ≤ −1 dBFS 沒有再推）",
- "note": "12/24 里子「不然就抽人聲阿」→ 10 首無人聲，靜止、想和你看五月的晚霞保留人聲。抽掉人聲只是拿掉原唱錄音，原曲旋律與和弦還在，版權風險是降低不是歸零。ogg 128k，每首 ogg 都用 ffmpeg ebur128 peak=true 驗過真峰值。"
+ "note": "12/24 起中文歌改放里子自己混的人聲版；〈Sharing Strawberry Milk〉是配樂版。"
 }

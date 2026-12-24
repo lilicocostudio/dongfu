@@ -32,8 +32,8 @@
   "glb": "models/stellarator.glb",
   "tone": "#d98a4e",
   "pos": [
-   -4.5,
-   4
+   -3.8,
+   3.6
   ],
   "size": 6,
   "float": 8.2,
@@ -56,8 +56,8 @@
   "glb": "models/cockpit.glb",
   "tone": "#6fa8c9",
   "pos": [
-   -4.5,
-   4
+   -3.8,
+   3.6
   ],
   "size": 6.5,
   "pending": false,
@@ -76,8 +76,8 @@
   "glb": "models/pipewall.glb",
   "tone": "#58d6c8",
   "pos": [
-   -14,
-   12.5
+   -12.5,
+   11
   ],
   "size": 6,
   "pending": false,
@@ -95,9 +95,10 @@
   "glb": "models/zipline.glb",
   "tone": "#8fe0d0",
   "pos": [
-   -17.5,
-   7.5
+   -12.5,
+   1
   ],
+  "rot": 1.57,
   "size": 6,
   "pending": false,
   "stand": 1.5,
@@ -136,14 +137,14 @@
   "glb": "models/lieji.glb",
   "tone": "#c06a5a",
   "pos": [
-   -13,
-   -3
+   -13.5,
+   -7
   ],
   "size": 6.5,
   "pending": false,
   "play": "walk",
   "creature": "walk4",
-  "roam": 5,
+  "roam": 3.6,
   "speed": 1,
   "gait": 3,
   "kneeLift": 0.55
@@ -158,8 +159,8 @@
   "proc": "memory",
   "tone": "#9fe8b0",
   "pos": [
-   16,
-   7
+   15,
+   7.5
   ],
   "size": 5.2,
   "rot": -1.1,
@@ -199,8 +200,8 @@
   "glb": "models/sword_b.glb",
   "tone": "#ffb347",
   "pos": [
-   13.2,
-   -7.4
+   12.2,
+   -6.9
   ],
   "size": 6.5,
   "rot": -0.8,
