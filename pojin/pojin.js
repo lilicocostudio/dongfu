@@ -25,7 +25,9 @@ const SHAKE=[.6,.9,.8,.7,1,.5,.8,1.9,.7];
 let theme=THEME[0].slice(),unl=0,breakT=-1;
 
 /* ---------- fallback (no WebGL2) ---------- */
-if(!gl){ cv.style.background='radial-gradient(circle,#2a1650 0,#03040a 70%)';const fb=document.createElement('div');fb.innerHTML='<i></i><i></i><i></i>';fb.className='fbr';root.insertBefore(fb,root.children[1]);}
+let fbrEl=null;function showFbr(){if(fbrEl)return;cv.style.background='radial-gradient(circle,#2a1650 0,#03040a 70%)';fbrEl=document.createElement('div');fbrEl.innerHTML='<i></i><i></i><i></i>';fbrEl.className='fbr';root.insertBefore(fbrEl,root.children[1]);}
+function hideFbr(){if(!fbrEl)return;fbrEl.remove();fbrEl=null;cv.style.background='';}
+if(!gl)showFbr();
 
 /* ---------- GLSL ---------- */
 const VS_FS=`#version 300 es
@@ -407,9 +409,12 @@ void main(){
 /* ---------- GL helpers ---------- */
 let P={},vao,quad,shardBufs=[],partBuf,logoTex,logoTex2,fb={},isHalf=false;
 function sh(t,s){const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(x)+'\n'+s.split('\n').map((l,i)=>(i+1)+': '+l).join('\n'));return x;}
-function prog(vs,fs,attribs){const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,vs));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,fs));
- (attribs||['aPos']).forEach((a,i)=>gl.bindAttribLocation(p,i,a));gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));
- const u={};const n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);for(let i=0;i<n;i++){const inf=gl.getActiveUniform(p,i);u[inf.name]=gl.getUniformLocation(p,inf.name);}return {p,u};}
+function shQ(t,s){const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);return x;}
+function progStart(vs,fs,attribs){const p=gl.createProgram(),a=shQ(gl.VERTEX_SHADER,vs),b=shQ(gl.FRAGMENT_SHADER,fs);gl.attachShader(p,a);gl.attachShader(p,b);
+ (attribs||['aPos']).forEach((n,i)=>gl.bindAttribLocation(p,i,n));gl.linkProgram(p);return {p,u:null,sh:[a,b],src:fs};}
+function progDone(o){return !PSC||gl.getProgramParameter(o.p,PSC.COMPLETION_STATUS_KHR);}
+function progFinish(o){const p=o.p;if(!gl.getProgramParameter(p,gl.LINK_STATUS)){const e=o.sh.map(x=>gl.getShaderInfoLog(x)).join('\n');throw new Error(gl.getProgramInfoLog(p)+'\n'+e);}
+ const u={};const n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);for(let i=0;i<n;i++){const inf=gl.getActiveUniform(p,i);u[inf.name]=gl.getUniformLocation(p,inf.name);}o.u=u;return o;}
 function mkFB(w,h){const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
  gl.texImage2D(gl.TEXTURE_2D,0,isHalf?gl.RGBA16F:gl.RGBA8,w,h,0,gl.RGBA,isHalf?gl.HALF_FLOAT:gl.UNSIGNED_BYTE,null);
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
@@ -425,10 +430,15 @@ function resize(){
  let w2=W>>1,h2=H>>1;const lv=MOBILE?3:4;fb.d=[];fb.u=[];
  for(let i=0;i<lv;i++){fb.d.push(mkFB(Math.max(1,w2),Math.max(1,h2)));fb.u.push(mkFB(Math.max(1,w2),Math.max(1,h2)));w2>>=1;h2>>=1;}
 }
+let PSC=null,glReady=false,glBad=false,waitF=0;
+function glFinishAll(){for(const k in P)progFinish(P[k]);glReady=true;hideFbr();}
+function glPoll(){waitF++;if(PSC){for(const k in P)if(!progDone(P[k]))return;glFinishAll();}else if(waitF>2)glFinishAll();}
 function init(){
  isHalf=!!gl.getExtension('EXT_color_buffer_float')||!!gl.getExtension('EXT_color_buffer_half_float');
- P.scene=prog(VS_FS,FS_SCENE);P.pre=prog(VS_FS,FS_PRE);P.down=prog(VS_FS,FS_DOWN);P.up=prog(VS_FS,FS_UP);P.comp=prog(VS_FS,FS_COMP);
- P.shard=prog(VS_SHARD,FS_SHARD,['aS']);P.part=prog(VS_PART,FS_PART,['aP']);
+ PSC=gl.getExtension('KHR_parallel_shader_compile');
+ P.pre=progStart(VS_FS,FS_PRE);P.down=progStart(VS_FS,FS_DOWN);P.up=progStart(VS_FS,FS_UP);P.shard=progStart(VS_SHARD,FS_SHARD,['aS']);P.part=progStart(VS_PART,FS_PART,['aP']);
+ P.comp=progStart(VS_FS,FS_COMP);P.scene=progStart(VS_FS,FS_SCENE);
+ if(CAPTURE)glFinishAll();else showFbr();
  quad=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,quad);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
  const pd=new Float32Array(NPART*4);for(let i=0;i<NPART;i++){pd[i*4]=Math.random();pd[i*4+1]=Math.random();pd[i*4+2]=Math.pow(Math.random(),.8);pd[i*4+3]=Math.random()<.5?1:-1;}
  partBuf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,partBuf);gl.bufferData(gl.ARRAY_BUFFER,pd,gl.STATIC_DRAW);
@@ -446,7 +456,7 @@ function init(){
  resize();
 }
 function spawnShards(type){
- if(!gl||type!==1)return;
+ if(!gl||!glReady||type!==1)return;
  let slot=shardBufs.reduce((a,b)=>a.t0<b.t0?a:b);slot.type=2;
  const n=MOBILE?110:180;const d=new Float32Array(n*4);
  for(let i=0;i<n;i++){const r=Math.sqrt(Math.random())*1.6,a=Math.random()*Math.PI*2;d[i*4]=Math.cos(a)*r*(innerWidth>innerHeight?innerWidth/innerHeight:1);d[i*4+1]=Math.sin(a)*r*(innerHeight>innerWidth?innerHeight/innerWidth:1);
@@ -684,7 +694,7 @@ function adapt(dt){acc+=dt;cnt++;cool-=dt;if(acc>1.2){const avg=acc/cnt;acc=0;cn
 let last=0;
 function frame(ts){
  const dt=Math.min(.05,last?(ts-last)/1000:.016);last=ts;
- step(dt);if(gl){adapt(dt);draw();}
+ step(dt);if(gl){if(!glReady&&!glBad){try{glPoll();}catch(e){glBad=true;console.error(e);}}if(glReady){adapt(dt);draw();}}
  if(!(done&&!DEMO&&fade<=0))requestAnimationFrame(frame);
  else root.style.display='none';
 }
