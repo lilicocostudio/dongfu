@@ -545,7 +545,8 @@ window.__renderAudio=async function(dur){const c=new OfflineAudioContext(2,Math.
 let T=0,target=0,shown=0,broken=0,crack=0,phase='idle',phT=0,shockT=-1,tapT=-1,flash=0,shake=0,kick=0,zoom=1,fade=1,fin=0,done=false,finT=0;
 let rs=0,p1=0,rb=0,p2=0,rc=0,logoAng=0;let tapPos=[0,0],mouse=[0,0],mouseS=[0,0];
 const Rs=.285,Rp1=.04,RbI=.365,RbO=.515,Rp2=.05,RcI=.615;
-let onDone=null,progAcc=0,pend=0,idleT=0,lowT=-1;
+let onDone=null,progAcc=0,pend=0,idleT=0,lowT=-1,lastSet=0,errT=-1;
+addEventListener('error',()=>{if(errT<0)errT=0;});addEventListener('unhandledrejection',()=>{if(errT<0)errT=0;});
 const AUTO=DEMO?1.1:SEEN?2.2:6;
 let ttlPend=-1;
 function setTitle(now){
@@ -580,6 +581,8 @@ const ease={inC:x=>x*x*x,outC:x=>1-Math.pow(1-x,3),inExpo:x=>x<=0?0:Math.pow(2,1
 function step(dt){
  T+=dt;
  if(DEMO){while(plan.length&&plan[0][0]<=T){target=plan.shift()[1];}}
+ if(!DEMO&&target<1){if(errT>=0){errT+=dt;if(errT>2.5&&T-lastSet>2.5)target=1;}
+  if(T-lastSet>20)target=Math.min(1,target+dt*.1);}
  shown+=(target-shown)*Math.min(1,dt*2.5);if(target>=1&&shown>.995)shown=1;
  const can=phase==='idle'&&broken<allowed();
  if(can){idleT+=dt;if(idleT>AUTO)pend=1;}else if(phase==='idle')idleT=0;
@@ -686,7 +689,7 @@ function frame(ts){
 }
 
 sndBtn.addEventListener('click',e=>{e.stopPropagation();if(!AU.G){audioOn();return;}AU.muted=!AU.muted;AU.G.master.gain.setTargetAtTime(AU.muted?0:.6,AU.G.ctx.currentTime,.05);sndBtn.classList.toggle('on',!AU.muted);});
-window.PoJin={setProgress:v=>{target=Math.max(target,Math.min(1,+v||0));},set onDone(f){onDone=f;},strike,get ready(){return phase==='idle'&&broken<allowed();},get onDone(){return onDone;},reset};
+window.PoJin={setProgress:v=>{lastSet=T;target=Math.max(target,Math.min(1,+v||0));},fail:()=>{target=1;},set onDone(f){onDone=f;},strike,get ready(){return phase==='idle'&&broken<allowed();},get onDone(){return onDone;},reset};
 if(gl)init();
 setTitle(true);
 if(DEMO)demoPlan();
