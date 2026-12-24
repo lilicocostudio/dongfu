@@ -16,7 +16,7 @@ export function createRelics(ctx){
   if(it.small){const p=new THREE.Vector3(it.local[0],it.local[1],it.local[2]).applyMatrix4(wsMatrix);g.position.copy(p);
    const q=new THREE.Quaternion().setFromRotationMatrix(wsMatrix);g.quaternion.copy(q).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),it.local[3]||0));
    hit=new THREE.Mesh(new THREE.BoxGeometry(it.size*1.15,it.size*1.15,.5),new THREE.MeshBasicMaterial({visible:false}));
-  }else{const [x,z]=it.pos,y=H(x,z);g.position.set(x,y,z);g.rotation.y=(it.rot!==undefined?it.rot:Math.atan2(0-x,10-z))+(it.turn||0);
+  }else{let [x,z]=it.pos,y=H(x,z);if(it.roof){const p=new THREE.Vector3(it.roof[0],it.roof[1],it.roof[2]).applyMatrix4(wsMatrix);x=p.x;y=p.y;z=p.z;it.pos=[x,z];}   /* 放在煉器坊屋頂的大件：roof 是煉器坊自己座標裡的位置 */g.position.set(x,y,z);g.rotation.y=(it.rot!==undefined?it.rot:Math.atan2(0-x,10-z))+(it.turn||0);
    const r=Math.max(2.2,it.size*.36);
    if(it.stand){   // 金屬台座：把桌上型的展品架高，前面有階梯，檯面邊緣一圈青光
     const h=it.stand,w=it.size*1.16,d=it.size*.74,met=new THREE.MeshStandardMaterial({color:0x2a3038,metalness:.85,roughness:.38,envMap:env,envMapIntensity:1.6}),dk=new THREE.MeshStandardMaterial({color:0x101318,metalness:.7,roughness:.55}),lit=new THREE.MeshBasicMaterial({color:tone.clone().multiplyScalar(1.5),fog:false});
@@ -25,8 +25,8 @@ export function createRelics(ctx){
     for(const sx of[-1,1])for(const sz of[-1,1]){const x=sx*(w/2-.45),z=sz*(d/2-.4);B(x,(h+.3)/2,z,.34,h+.3,.34,met);B(x,.09,z,.9,.18,.9,dk);const br=B(x-sx*.75,h*.55,z,1.9,.12,.12,dk);br.rotation.z=sx*.75;}
     B(0,h*.5,-d/2+.4,w-1.2,.14,.14,dk);B(0,h*.5,d/2-.4,w-1.2,.14,.14,dk);B(0,.5,0,1.5,1,1.1,dk);B(0,1.02,0,1.1,.05,.8,lit);for(let i=0;i<3;i++)B(-.45+i*.45,(h+.3)/2+.5,0,.09,h-.75,.09,met);
     const n=Math.ceil((h+.6)/.3);for(let i=0;i<n;i++)B(0,(i+.5)*(h+.6)/n-.02,d/2+.35+(n-1-i)*.36,2.2,(h+.6)/n,.38,i%2?met:dk);for(const sx of[-1,1]){const rl=B(sx*1.16,(h+.6)/2+.95,d/2+.35+(n-1)*.18,.07,.07,n*.36+.3,met);rl.rotation.x=Math.atan2(h+.6,n*.36);for(const k of[0,n-1])B(sx*1.16,(k+1)*(h+.6)/n+.45,d/2+.35+(n-1-k)*.36,.07,.95,.07,met);}
-   }else if(!it.creature&&!it.float){const pl=new THREE.Mesh(new THREE.CylinderGeometry(r,r*1.15,.7,10),stone);pl.position.y=.25;g.add(pl);}
-   const ring=new THREE.Mesh(new THREE.TorusGeometry(r*1.02,.05,6,48),new THREE.MeshBasicMaterial({color:tone.clone().multiplyScalar(.5)}));ring.rotation.x=Math.PI/2;ring.position.y=.62;if(!it.creature&&!it.float&&!it.stand){g.add(ring);g.userData.ring=ring;}
+   }else if(!it.creature&&!it.float&&!it.roof){const pl=new THREE.Mesh(new THREE.CylinderGeometry(r,r*1.15,.7,10),stone);pl.position.y=.25;g.add(pl);}
+   const ring=new THREE.Mesh(new THREE.TorusGeometry(r*1.02,.05,6,48),new THREE.MeshBasicMaterial({color:tone.clone().multiplyScalar(.5)}));ring.rotation.x=Math.PI/2;ring.position.y=.62;if(!it.creature&&!it.float&&!it.stand&&!it.roof){g.add(ring);g.userData.ring=ring;}
    // 未載入前：一道微光柱佔位
    const beam=new THREE.Mesh(new THREE.CylinderGeometry(r*.25,r*.5,it.size,12,1,true),new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:2,blending:THREE.AdditiveBlending,uniforms:{c:{value:tone}},
     vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 v;uniform vec3 c;void main(){gl_FragColor=vec4(c,.16*(1.-v.y)*(1.-v.y));}'}));
@@ -66,6 +66,7 @@ export function createRelics(ctx){
       sp.position.copy(c);sp.name='晶球';n.add(sp);n.worldToLocal(sp.position.applyMatrix4(inner.matrixWorld));sp.scale.setScalar(1/n.getWorldScale(new THREE.Vector3()).x*inner.getWorldScale(new THREE.Vector3()).x);orbs.push(sp);const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:u.c.value,transparent:true,opacity:.5,blending:THREE.AdditiveBlending,depthWrite:false}));halo.scale.setScalar(rad*5.5);sp.add(halo);(r.halos||(r.halos=[])).push(halo);}});
     const ol=ctx.takeLight?ctx.takeLight(ORB[0],it.size*.9):new THREE.PointLight(ORB[0],0,it.size*.9);r.olHost=orbs[0];/* 燈等模型進場景那一刻才掛上去：先掛的話，模型還沒進場景的這段時間場景會少一盞燈，shader 又要重編 */r.orb={u,ol,idx:0,k:1,col:new THREE.Color(ORB[0])};}
    if(it.power)setupPower(r,m);r.prog=.95;
+   if(it.bare){const gone=[];m.traverse(n=>{if(n.isMesh&&it.bare.includes(n.name))gone.push(n);});gone.forEach(n=>n.parent.remove(n));}   /* 裸裝：模型裡的外殼、牆壁不要（里子 12/24：托卡馬克上屋頂「裸裝即可」） */
    /* 先在背景把這件法寶的 shader 編好再放進場景，第一次看到或點到它時才不會卡住畫面 */
    if(ctx.compileFor)await ctx.compileFor(m);
    r.prog=1;r.model=m;r.baseY=m.position.y;m.scale.multiplyScalar(.001);r.grow=0;r.g.add(m);if(r.olHost&&r.orb)r.olHost.add(r.orb.ol);

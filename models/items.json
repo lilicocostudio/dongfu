@@ -32,5 +32,39 @@
    3
   ],
   "pending": false
+ },
+ {
+  "id": "sword",
+  "name": "大劍",
+  "en": "GREATSWORD",
+  "year": "2026",
+  "material": "待里子補",
+  "note": "客戶案大劍（待確認可公開）的詢價用拆件：CNC 劍身兩片、3D 列印護手/劍根/握把/晶球框，已依座標拼回原位。",
+  "glb": "models/sword.glb",
+  "thumb": "models/thumb_sword.png",
+  "tone": "#c9b26f",
+  "cam": [
+   1.6,
+   0.8,
+   3.4
+  ],
+  "pending": true
+ },
+ {
+  "id": "tokamak",
+  "name": "托卡馬克核融合 AI 資料中心",
+  "en": "TOKAMAK FUSION · AI DATA CENTER",
+  "year": "2026",
+  "material": "待里子補",
+  "note": "展場產線模型（10/29 定稿）：反應爐廠房、托卡馬克與線圈、發電區、變電儲能、AI 資料中心與地景。實物約 50.6 × 30.6 × 28.3 cm。",
+  "glb": "models/tokamak.glb",
+  "thumb": "models/thumb_tokamak.png",
+  "tone": "#4aa8ff",
+  "cam": [
+   3,
+   2.2,
+   3.4
+  ],
+  "pending": true
  }
 ]

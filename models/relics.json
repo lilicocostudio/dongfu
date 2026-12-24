@@ -47,6 +47,57 @@
   ]
  },
  {
+  "id": "sword",
+  "name": "大劍",
+  "en": "GREATSWORD",
+  "year": "2026",
+  "material": "待里子補",
+  "note": "展場用大劍。晶球 C 級：內藏圓形螢幕，五色切換。",
+  "glb": "models/sword2.glb",
+  "tone": "#cfd8e6",
+  "pos": [
+   -8,
+   -8
+  ],
+  "size": 13,
+  "flip": false,
+  "sink": 0,
+  "boost": false,
+  "pending": false,
+  "explode": true,
+  "orbs": true,
+  "float": 0.5,
+  "worn": true
+ },
+ {
+  "id": "tokamak",
+  "name": "托卡馬克核融合 AI 資料中心",
+  "en": "TOKAMAK FUSION · AI DATA CENTER",
+  "year": "2026",
+  "material": "待里子補",
+  "note": "展場產線模型（10/29 定稿）：反應爐廠房、托卡馬克與線圈、發電區、變電儲能、AI 資料中心與地景。實物約 50.6 × 30.6 × 28.3 cm。",
+  "glb": "models/tokamak.glb",
+  "tone": "#4aa8ff",
+  "pos": [
+   32,
+   -5
+  ],
+  "roof": [
+   -0.6,
+   21,
+   -10.7
+  ],
+  "sink": 0.55,
+  "bare": [
+   "hall",
+   "glass"
+  ],
+  "size": 11.5,
+  "pending": false,
+  "power": "tok",
+  "snd": "tok"
+ },
+ {
   "id": "cockpit",
   "name": "原創科幻座艙",
   "en": "ORIGINAL COCKPIT",
@@ -64,6 +115,22 @@
   "power": "cock",
   "explode": true,
   "turn": 3.141592653589793
+ },
+ {
+  "id": "dragon",
+  "name": "冰龍",
+  "en": "ICE DRAGON",
+  "year": "2025",
+  "material": "待里子補",
+  "note": "與王座同一案的冰龍，模型原高約 1.8 公尺。",
+  "glb": "models/dragon.glb",
+  "tone": "#9ad8ff",
+  "pos": [
+   8,
+   -9
+  ],
+  "size": 8.5,
+  "pending": false
  },
  {
   "id": "pipewall",
@@ -150,6 +217,161 @@
   "kneeLift": 0.55
  },
  {
+  "id": "ritual",
+  "small": true,
+  "name": "燭台與法器",
+  "en": "RITUAL PROPS",
+  "year": "待里子補",
+  "material": "待里子補",
+  "note": "影視用法器道具：骷髏蠟燭燭台等。3D 建模、列印白模、塗裝做舊，燭台有燭光電路。（照片，3D 檔待補）",
+  "photo": "img/ritual.webp",
+  "tone": "#ffb060",
+  "local": [
+   0.6,
+   2.9,
+   -3.42,
+   0
+  ],
+  "size": 1.25,
+  "pending": false
+ },
+ {
+  "id": "asura",
+  "small": true,
+  "name": "鐮刀與鋸齒劍",
+  "en": "SCYTHE & SAW SWORD",
+  "year": "待里子補",
+  "material": "待里子補",
+  "note": "原型完成後開矽膠模翻製多把，再做金屬質感塗裝與做舊。（照片，3D 檔待補）",
+  "photo": "img/asura.webp",
+  "tone": "#ffb060",
+  "local": [
+   2.2,
+   2.9,
+   -3.42,
+   0
+  ],
+  "size": 1.25,
+  "pending": false
+ },
+ {
+  "id": "armor",
+  "small": true,
+  "name": "廢土盔甲",
+  "en": "WASTELAND ARMOR",
+  "year": "待里子補",
+  "material": "待里子補",
+  "note": "演員穿著的胸甲與護肩：人台打版、泡棉成形、鉚釘織帶、多層做舊。（照片，3D 檔待補）",
+  "photo": "img/armor.webp",
+  "tone": "#ffb060",
+  "local": [
+   3.8,
+   2.9,
+   -3.42,
+   0
+  ],
+  "size": 1.25,
+  "pending": false
+ },
+ {
+  "id": "badge",
+  "small": true,
+  "name": "胸章",
+  "en": "BADGE",
+  "year": "2025",
+  "material": "待里子補",
+  "note": "依遊戲角色服裝配件還原成有實際尺寸的 3D 模型。（建模截圖）",
+  "photo": "img/badge.webp",
+  "tone": "#ffb060",
+  "local": [
+   4.92,
+   2.9,
+   0.6,
+   -1.5708
+  ],
+  "size": 1.25,
+  "pending": false
+ },
+ {
+  "id": "clip",
+  "small": true,
+  "name": "領口夾",
+  "en": "COLLAR CLIP",
+  "year": "2025",
+  "material": "待里子補",
+  "note": "與胸章同一案的領口夾草模（STL 轉檔）。",
+  "glb": "models/clip.glb",
+  "tone": "#e8c860",
+  "local": [
+   2.6,
+   2.35,
+   0.4,
+   0
+  ],
+  "size": 0.8,
+  "gold": true,
+  "pending": false
+ },
+ {
+  "small": true,
+  "year": "待里子補",
+  "material": "待里子補",
+  "tone": "#ffb060",
+  "pending": false,
+  "id": "case",
+  "name": "收納盒",
+  "en": "CASE · 3D PRINT",
+  "note": "商品收納盒：上蓋、下蓋、插銷、四腳，3D 列印原型。",
+  "glb": "models/case.glb",
+  "local": [
+   0.6,
+   1.75,
+   -3.3,
+   0
+  ],
+  "size": 0.75,
+  "explode": true
+ },
+ {
+  "small": true,
+  "year": "待里子補",
+  "material": "待里子補",
+  "tone": "#ffb060",
+  "pending": false,
+  "id": "claw",
+  "name": "伸縮爪",
+  "en": "TELESCOPIC CLAW",
+  "note": "影視用機關道具：伸縮爪的零件組，依工程圖列印。",
+  "glb": "models/claw.glb",
+  "local": [
+   2.2,
+   1.85,
+   -3.3,
+   0
+  ],
+  "size": 0.95,
+  "explode": true
+ },
+ {
+  "small": true,
+  "year": "待里子補",
+  "material": "待里子補",
+  "tone": "#ffb060",
+  "pending": false,
+  "id": "censer",
+  "name": "檀香爐",
+  "en": "INCENSE BURNER",
+  "note": "影視用檀香爐：3D 建模、列印、塗裝做舊。",
+  "glb": "models/censer.glb",
+  "local": [
+   3.8,
+   1.75,
+   -3.3,
+   0
+  ],
+  "size": 0.75
+ },
+ {
   "id": "memory",
   "name": "亮燈記憶挑戰",
   "en": "MEMORY LIGHTS · INTERACTIVE",
@@ -159,8 +381,8 @@
   "proc": "memory",
   "tone": "#9fe8b0",
   "pos": [
-   15,
-   7.5
+   14.3,
+   8.9
   ],
   "size": 5.2,
   "rot": -1.1,

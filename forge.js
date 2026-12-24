@@ -3,7 +3,8 @@
 import * as THREE from 'three';
 import {rng} from './world.js';
 export const HALL={x:12,z0:-4.4,z1:-25.6,h:14,ring:[0,-14.5],dais:5.3,gate:[-4.9,-.7]};   // 大廠房在煉器坊自己座標裡的範圍（main.js 的行走、地形也用這份）
-export function buildWorkshop(signTex){
+export const ROOF={px:-.6,pz:-10.7,py:HALL.h+.9+.5+5.6};   // 屋頂架高平台（放托卡馬克）在煉器坊自己座標裡的位置：平台面中心
+export function buildWorkshop(signTex,opt={}){
  const g=new THREE.Group(),ticks=[],r=rng(77),TEAL=0x3dffc8,AMBER=0xffa63a,COCO=0x35c8ff;
  const S=(c,m=.75,ro=.5,e,ei=1)=>new THREE.MeshStandardMaterial({color:c,metalness:m,roughness:ro,...(e?{emissive:e,emissiveIntensity:ei}:{})});
  const hull=S(0x14181d,.85,.42),hull2=S(0x1d232a,.8,.5),plate=S(0x0c0f13,.7,.6),trim=S(0x39424c,.9,.32),brass=S(0x8a6a2a,.95,.3),grate=S(0x0a0c0f,.6,.75);
@@ -201,7 +202,7 @@ export function buildWorkshop(signTex){
    inst(new THREE.CylinderGeometry(.2,.24,.78,10),hull2,cy,E);inst(new THREE.CylinderGeometry(.25,.25,.16,10),trim,hd,E);E.add(new THREE.Mesh(merge(ex),S(0x343a42,.88,.36)));add(new THREE.Mesh(new THREE.TorusGeometry(.62,.07,6,24),brass),E).position.z=.8;
    const pc=add(new THREE.Mesh(new THREE.CircleGeometry(.16,12),N(TEAL)),E);pc.position.z=.76;ticks.push(t=>{pc.scale.setScalar(.8+.4*Math.abs(Math.sin(t*2.6)));});}
   // 綠液培養槽 ×2（小房間屋頂、招牌兩側）：玻璃筒、發光的靈液、裡面浮著一塊法寶胚
-  for(const sx of [-1,1]){const T=new THREE.Group();T.position.set(sx*4.6,5.7,1.9);ext.add(T);cyl(.95,1.05,.35,0,.17,0,trim,T,20);cyl(.95,.85,.4,0,3.3,0,trim,T,20);cyl(.3,.3,.5,0,3.7,0,hull2,T,10);
+  const GT=[7.3,.62,3.4];for(const sx of [-1,1]){const T=new THREE.Group();T.position.set(sx*GT[0],GT[1],GT[2]);ext.add(T);cyl(1.35,1.6,.62,0,-.3,0,hull2,T,20);cyl(1.45,1.45,.06,0,-.02,0,teal,T,24);/* 底座：接地，不懸空 */cyl(.95,1.05,.35,0,.17,0,trim,T,20);cyl(.95,.85,.4,0,3.3,0,trim,T,20);cyl(.3,.3,.5,0,3.7,0,hull2,T,10);
    const liq=cyl(.72,.72,2.5,0,1.75,0,new THREE.MeshBasicMaterial({color:0x27d99a,transparent:true,opacity:.42,depthWrite:false,fog:false}),T,20);cyl(.8,.8,2.8,0,1.75,0,new THREE.MeshStandardMaterial({color:0xbff5e6,metalness:.1,roughness:.08,transparent:true,opacity:.16,depthWrite:false}),T,20);
    const emb=add(new THREE.Mesh(new THREE.OctahedronGeometry(.34,0),S(0x10161a,.9,.3,0x0c5a46,1)),T);emb.scale.y=1.7;for(const a of [0,2.09,4.19])box(.07,2.9,.07,Math.cos(a)*.86,1.75,Math.sin(a)*.86,trim,T);box(.05,2.4,.05,0,1.75,.84,teal,T);
    ticks.push(t=>{emb.position.y=1.75+Math.sin(t*.8+sx)*.3;emb.rotation.y=t*.4*sx;liq.material.opacity=.36+.1*Math.sin(t*1.4+sx*2);});}
@@ -215,8 +216,8 @@ export function buildWorkshop(signTex){
    box(HX*2+1,.3,.5,0,RT+.15,Z0+.1,trim,ext);box(HX*2+1,.06,.06,0,RT+.34,Z0+.38,tealD,ext);
    // 冷卻塔（雙曲線外形）
    const prof=[];for(let i=0;i<=10;i++){const u=i/10;prof.push(new THREE.Vector2(1.05+.75*(u-.62)*(u-.62)*2.6,u*4));}const ctG=new THREE.LatheGeometry(prof,24),ctM=S(0x262c33,.7,.55);ctM.side=2;
-   for(const [x,z,s] of [[-7.4,-8.6,1],[-4.3,-10.8,.72]]){const m=add(new THREE.Mesh(ctG,ctM),ext);m.position.set(x,RT,z);m.scale.setScalar(s);const ri=add(new THREE.Mesh(new THREE.TorusGeometry(1.43*s,.05,6,32),teal),ext);ri.rotation.x=1.5708;ri.position.set(x,RT+4*s,z);const r2=add(new THREE.Mesh(new THREE.TorusGeometry(1.08*s,.07,6,32),trim),ext);r2.rotation.x=1.5708;r2.position.set(x,RT+2.4*s,z);}
-   bra.length=0;const rp=[TG([[-7.4,RT+.3,-7],[-7.4,RT+.3,-5.4],[-7,RT+.5,-4.4]],.22,7),TG([[-4.3,RT+.3,-9.8],[-2,RT+.3,-9],[2.5,RT+.3,-9.6],[4.4,RT+.4,-8.2]],.16,7),TG([[-5.9,RT+.25,-9.6],[-6.6,RT+.25,-9]],.2,7),TG([[4.4,RT+.3,-11],[2,RT+.3,-13],[1,RT+.6,-15.5]],.24,7),TG([[10.9,RT+.3,-10.3],[10.9,RT+.3,-16],[8.5,RT+.3,-19],[7.2,RT+.5,-20]],.18,7)];ext.add(new THREE.Mesh(merge(rp),brass));
+   for(const [x,z,s] of [[-7.4,-8.6,1],[-10,-10,.72],[8.2,-14.2,.85]]){const m=add(new THREE.Mesh(ctG,ctM),ext);m.position.set(x,RT,z);m.scale.setScalar(s);const ri=add(new THREE.Mesh(new THREE.TorusGeometry(1.43*s,.05,6,32),teal),ext);ri.rotation.x=1.5708;ri.position.set(x,RT+4*s,z);const r2=add(new THREE.Mesh(new THREE.TorusGeometry(1.08*s,.07,6,32),trim),ext);r2.rotation.x=1.5708;r2.position.set(x,RT+2.4*s,z);}
+   bra.length=0;const rp=[TG([[-7.4,RT+.3,-7],[-7.4,RT+.3,-5.4],[-7,RT+.5,-4.4]],.22,7),TG([[-9.2,RT+.3,-10.4],[-6.4,RT+.3,-11.6],[-2,RT+.3,-12.6],[2.5,RT+.3,-12.4],[4.4,RT+.4,-8.2]],.16,7),TG([[-9.3,RT+.25,-9.6],[-8.5,RT+.25,-9.1]],.2,7),TG([[4.4,RT+.3,-11],[2,RT+.3,-13],[1,RT+.6,-15.5]],.24,7),TG([[10.9,RT+.3,-10.3],[10.9,RT+.3,-16],[8.5,RT+.3,-19],[7.2,RT+.5,-20]],.18,7)];ext.add(new THREE.Mesh(merge(rp),brass));
    // 天線
    const mast=[];for(const [x,z,h] of [[9.3,-8.4,6.5],[10.1,-7.6,3.6],[8.5,-9.1,4.4],[-10.6,-5.6,3.2]]){const y0=RT+(x>0?5.4:2.6);mast.push([x,y0+h/2,z,.07,h,.07]);for(let k=1;k<4;k++)mast.push([x,y0+h*k/4,z,.9-k*.2,.04,.04]);}inst(UB,trim,mast,ext);
    const tipM=new THREE.MeshBasicMaterial({color:0xff5a3a,fog:false}),tips=inst(new THREE.SphereGeometry(.1,8,6),tipM,[[9.3,RT+11.95,-8.4],[10.1,RT+9.05,-7.6],[8.5,RT+9.85,-9.1],[-10.6,RT+5.85,-5.6]],ext);ticks.push(t=>{tipM.color.setHex((t%1.6)<.25?0xff5a3a:0x3a0e08);});
@@ -227,11 +228,54 @@ export function buildWorkshop(signTex){
      const a2=a+.078,c2=Math.cos(a2),s2=Math.sin(a2);seam.push([c2*(R0+.78),s2*(R0+.78),0,.05,.3,2.2,0,0,a2+1.5708]);seam.push([c2*(R0-.2),s2*(R0-.2),1.1,.05,1.1,.06,0,0,a2+1.5708]);bolt.push([c*(R0+1.05),s*(R0+1.05),.9,.5,.16,.3,0,0,a+1.5708]);}
    inst(UB,S(0x8a929b,.55,.48),pan,BR);inst(UB,teal,seam,BR);inst(UB,S(0x8a6a2a,.95,.3),bolt,BR);const bl=new THREE.PointLight(TEAL,22,16);bl.position.set(1,R0+1,3);BR.add(bl);}
   // 排氣口的白汽
-  {const em=[[-7.4,RT+4,-8.6,1.2],[-4.3,RT+2.9,-10.8,.8],[7.6,FT+2,FZ+.2,.4],[-7.6,FT+2,FZ+.2,.4],[5.9,6.2,3.2,.3]],NP=60,pp=new Float32Array(NP*3),st=[];for(let i=0;i<NP;i++){st.push({e:i%em.length,a:er()*3,l:2.4+er()*2});pp[i*3+1]=-99;}
+  {const em=[[-7.4,RT+4,-8.6,1.2],[-10,RT+2.9,-10,.8],[8.2,RT+3.4,-14.2,.9],[7.6,FT+2,FZ+.2,.4],[-7.6,FT+2,FZ+.2,.4],[5.9,6.2,3.2,.3]],NP=60,pp=new Float32Array(NP*3),st=[];for(let i=0;i<NP;i++){st.push({e:i%em.length,a:er()*3,l:2.4+er()*2});pp[i*3+1]=-99;}
    const sc=document.createElement('canvas');sc.width=sc.height=64;const sx2=sc.getContext('2d'),gr=sx2.createRadialGradient(32,32,2,32,32,32);gr.addColorStop(0,'rgba(255,255,255,.55)');gr.addColorStop(1,'rgba(255,255,255,0)');sx2.fillStyle=gr;sx2.fillRect(0,0,64,64);
    const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.BufferAttribute(pp,3));const sp=add(new THREE.Points(sg,new THREE.PointsMaterial({map:new THREE.CanvasTexture(sc),color:0xcfe8e2,size:2.6,transparent:true,opacity:.2,depthWrite:false,sizeAttenuation:true})),ext);sp.frustumCulled=false;
-   ticks.push((t,dt)=>{for(let i=0;i<NP;i++){const s=st[i],e=em[s.e];s.a+=dt;if(s.a>s.l){s.a=0;pp[i*3]=e[0]+(Math.random()-.5)*e[3];pp[i*3+1]=e[1];pp[i*3+2]=e[2]+(Math.random()-.5)*e[3];}else if(pp[i*3+1]>-50){pp[i*3]+=(.35+.2*Math.sin(i))*dt;pp[i*3+1]+=(1.1+.4*Math.cos(i*1.7))*dt;}}sg.attributes.position.needsUpdate=true;});}}
+   ticks.push((t,dt)=>{for(let i=0;i<NP;i++){const s=st[i],e=em[s.e];s.a+=dt;if(s.a>s.l){s.a=0;pp[i*3]=e[0]+(Math.random()-.5)*e[3];pp[i*3+1]=e[1];pp[i*3+2]=e[2]+(Math.random()-.5)*e[3];}else if(pp[i*3+1]>-50){pp[i*3]+=(.35+.2*Math.sin(i))*dt;pp[i*3+1]+=(1.1+.4*Math.cos(i*1.7))*dt;}}sg.attributes.position.needsUpdate=true;});}
 
+
+ // ================= 屋頂主角：托卡馬克的架高平台，冷卻塔、天線、管線圍著它（里子 12/24：「煉器房屋頂啥東西都沒有太單調了」「把托卡瑪克核融合放在煉器房屋頂」）=================
+ // 平台要架高：屋頂前緣有一道比屋頂高的立面，東西放太低從谷地看不到。全部不加燈（場景燈數不能變），亮的地方都用自發光材質。
+ {const lite=!!opt.lite,PX=ROOF.px,PZ=ROOF.pz,PY=ROOF.py,PW=10.6,PD=9.4,roofLit=N(TEAL),warm=N(0xff8a3a),red=N(0xff5a3a),st=S(0x232a32,.85,.4),B=[],L=[],G=[];
+  // 平台：面板、邊梁、六根柱、斜撐
+  B.push([PX,PY-.16,PZ,PW,.32,PD],[PX,PY-.5,PZ-PD/2+.25,PW,.36,.3],[PX,PY-.5,PZ+PD/2-.25,PW,.36,.3],[PX-PW/2+.25,PY-.5,PZ,.3,.36,PD],[PX+PW/2-.25,PY-.5,PZ,.3,.36,PD],[PX,PY-.5,PZ,.3,.36,PD]);
+  for(const sx of [-1,0,1])for(const sz of [-1,1]){const x=PX+sx*(PW/2-.5),z=PZ+sz*(PD/2-.5);B.push([x,(RT+PY-.3)/2,z,.42,PY-.3-RT,.42],[x,RT+.12,z,.95,.24,.95]);}
+  if(!lite)for(const sz of [-1,1])for(const sx of [-1,1]){const h=PY-.6-RT,w=PW/2-.5;B.push([PX+sx*w/2,RT+h/2+.2,PZ+sz*(PD/2-.5),Math.hypot(w,h),.12,.12,0,0,sx*Math.atan2(h,w)]);B.push([PX+sx*(PW/2-.5),RT+h/2+.2,PZ,.12,.12,Math.hypot(PD-1,h),0,-Math.atan2(h,PD-1)*sz*sx,0]);}
+  // 平台邊的燈條（開陣時跟著亮）、底下一圈
+  L.push([PX,PY-.3,PZ+PD/2+.02,PW,.07,.05],[PX,PY-.3,PZ-PD/2-.02,PW,.07,.05],[PX-PW/2-.02,PY-.3,PZ,.05,.07,PD],[PX+PW/2+.02,PY-.3,PZ,.05,.07,PD]);
+  // 屋頂四邊勾邊
+  L.push([0,RT+.36,Z1+.3,HX*2-.6,.06,.06],[-HX+.3,RT+.36,(Z0+Z1)/2,.06,.06,Z0-Z1-.6],[HX-.3,RT+.36,(Z0+Z1)/2,.06,.06,Z0-Z1-.6]);
+  // 欄杆：平台四邊（左邊留樓梯口）
+  if(!lite){const rail=(x0,z0,x1,z1)=>{const len=Math.hypot(x1-x0,z1-z0),n=Math.max(1,Math.round(len/1.3)),ry=Math.atan2(-(z1-z0),x1-x0);for(let i=0;i<=n;i++)G.push([x0+(x1-x0)*i/n,PY+.5,z0+(z1-z0)*i/n,.06,1,.06]);for(const y of [.55,1])G.push([(x0+x1)/2,PY+y,(z0+z1)/2,len,.05,.05,ry]);};
+   rail(PX-PW/2+.1,PZ-PD/2+.1,PX+PW/2-.1,PZ-PD/2+.1);rail(PX-PW/2+.1,PZ+PD/2-.1,PX+PW/2-.1,PZ+PD/2-.1);rail(PX+PW/2-.1,PZ-PD/2+.1,PX+PW/2-.1,PZ-.9);rail(PX-PW/2+.1,PZ-PD/2+.1,PX-PW/2+.1,PZ+.6);
+   // 樓梯：屋頂左側走上平台
+   const n=18,sx0=PX-PW/2-.2;for(let i=0;i<n;i++)G.push([sx0-(n-1-i)*.34-.17,RT+(i+1)*(PY-RT)/n-.06,PZ+2.1,.36,.08,1.3]);for(const sz of [-1,1]){G.push([sx0-n*.17,RT+(PY-RT)/2+.9,PZ+2.1+sz*.68,Math.hypot(n*.34,PY-RT),.05,.05,0,0,Math.atan2(PY-RT,n*.34)]);for(const k of [0,n-1])G.push([sx0-(n-1-k)*.34-.17,RT+(k+1)*(PY-RT)/n+.45,PZ+2.1+sz*.68,.05,.95,.05]);}
+   // 右邊接到機房屋頂的兩階、機房屋頂前緣的欄杆
+   for(let y=RT+3.4;y<PY+.9;y+=.34)G.push([PX+PW/2+.12,y,PZ+1.6,.05,.05,.55]);for(const sz of [-1,1])G.push([PX+PW/2+.12,(RT+3.2+PY+1)/2,PZ+1.6+sz*.3,.05,PY+1-RT-3.2,.05]);   /* 爬梯：平台右邊下到機房屋頂 */for(let i=0;i<=4;i++)G.push([4.6+i*1.5,RT+3.7,-5.1,.06,1,.06]);G.push([7.6,RT+4.2,-5.1,6.2,.05,.05],[7.6,RT+3.75,-5.1,6.2,.05,.05]);
+   // 高塔正面的爬梯
+   for(let y=.4;y<5.3;y+=.36)G.push([9.3,RT+y,-7.05,.55,.05,.05]);for(const sx of [-1,1])G.push([9.3+sx*.3,RT+2.7,-7.05,.05,5.4,.05]);}
+  // 第二組散熱鰭片（右後方）
+  if(!lite)for(let i=0;i<14;i++)B.push([8.6+i*.22,RT+1.1,-22.6,.06,1.6,3.2]);B.push([10,RT+.2,-22.6,3.4,.4,3.6]);
+  inst(UB,st,B,ext);inst(UB,roofLit,L,ext);if(G.length)inst(UB,trim,G,ext);
+  // 天窗：一排玻璃頂，透出室內熔爐的橘光
+  {const fr=[],pn=[];for(let i=0;i<4;i++){const x=-9.4+i*2.1,z=-23.4;fr.push([x,RT+.18,z,2,.36,1.9]);pn.push([x,RT+.38,z,1.7,.04,1.6]);}inst(UB,hull2,fr,ext);inst(UB,warm,pn,ext);ticks.push(t=>{const f=.62+.2*Math.sin(t*1.7)+.1*Math.sin(t*7.3+1.2);warm.color.setRGB(1*f,.42*f,.12*f);});}
+  // 冷卻塔的扇葉（慢轉）
+  if(!lite){const fans=[];for(const [x,z,s] of [[-7.4,-8.6,1],[-10,-10,.72],[8.2,-14.2,.85]]){const f=new THREE.Group();f.position.set(x,RT+3.55*s,z);ext.add(f);for(let k=0;k<3;k++){const b=box(2.2*s,.05,.3*s,0,0,0,trim,f);b.rotation.y=k*Math.PI/3;b.rotation.x=.25;}cyl(.18*s,.18*s,.2,0,0,0,st,f,10);fans.push(f);}ticks.push(t=>{fans.forEach((f,i)=>f.rotation.y=t*(.9+i*.25));});}
+  // 雷達：後方機房頂上，橫桿天線加小碟，慢慢轉
+  {const rd=new THREE.Group();rd.position.set(4.2,RT+2.2,-21);ext.add(rd);cyl(.14,.2,1.8,4.2,RT+3.1,-21,st,ext,8);const hd=new THREE.Group();hd.position.y=1.9;rd.add(hd);box(3,.14,.5,0,0,0,trim,hd);box(3,.5,.06,0,.3,-.2,S(0x2b3138,.9,.35),hd);const d2=add(new THREE.Mesh(new THREE.SphereGeometry(.6,12,6,0,6.2832,0,.9),S(0x39424c,.9,.32)),hd);d2.material.side=2;d2.rotation.x=1.9;d2.position.set(0,.75,0);ticks.push(t=>{hd.rotation.y=t*.5;});}
+  // 避雷針：後方兩角，針尖紅燈閃
+  {const rods=[],tips=[];for(const sx of [-1,1]){rods.push([sx*(HX-.9),RT+4.5,Z1+.9,.09,9,.09],[sx*(HX-.9),RT+.25,Z1+.9,.6,.5,.6]);for(let k=1;k<4;k++)rods.push([sx*(HX-.9),RT+k*2.2,Z1+.9,.5,.04,.04]);tips.push([sx*(HX-.9),RT+9.1,Z1+.9]);}inst(UB,trim,rods,ext);inst(new THREE.SphereGeometry(.13,8,6),red,tips,ext);ticks.push(t=>{red.color.setHex(((t+.8)%2.2)<.3?0xff5a3a:0x4a1410);});}
+  // 小吊臂：平台右後角，吊鉤垂在機房上方
+  if(!lite){const cx=PX+PW/2-.5,cz=PZ-PD/2+.5;box(.3,3.4,.3,cx,PY+1.7,cz,st,ext);const jib=box(4.2,.22,.22,cx+1.6,PY+3.3,cz,st,ext);box(.7,.3,.4,cx-.6,PY+3.3,cz,hull2,ext);const br=box(2.4,.08,.08,cx+.9,PY+2.6,cz,trim,ext);br.rotation.z=.6;box(.03,1.5,.03,cx+3.4,PY+2.45,cz,trim,ext);box(.3,.3,.3,cx+3.4,PY+1.6,cz,brass,ext);}
+  // 管線：從平台底下接進廠房、接到三座冷卻塔；兩條發青光的冷卻液管
+  {const tp=[TG([[PX-3,PY-.4,PZ-2],[PX-3.4,RT+1.6,PZ-2.6],[-6,RT+.5,-10.6],[-7.4,RT+.5,-9.8]],.24,8),TG([[PX-4,PY-.4,PZ+1],[PX-5.4,RT+2,PZ+.6],[-8.2,RT+.5,-9.8],[-9.4,RT+.5,-9.9]],.2,8),TG([[PX+3.4,PY-.4,PZ-2.4],[PX+4,RT+1.8,PZ-3.6],[6.5,RT+.5,-13.8],[7.3,RT+.5,-14.1]],.24,8),
+    TG([[PX+1,PY-.4,PZ-2.2],[PX+1,RT+2,PZ-2.8],[PX+1,RT+.6,PZ-3],[PX+1,RT-.3,PZ-3]],.34,8),TG([[PX-1,PY-.4,PZ-2.2],[PX-1,RT+2,PZ-2.8],[PX-1,RT+.6,PZ-3],[PX-1,RT-.3,PZ-3]],.34,8),TG([[PX+2,PY-.4,PZ+2.6],[PX+2.2,RT+2.2,PZ+3.2],[PX+2.4,RT+.5,PZ+4.2],[PX+2.4,RT+.4,Z0+.9]],.2,8),TG([[PX-2,PY-.4,PZ+2.6],[PX-2.2,RT+2.2,PZ+3.2],[PX-2.4,RT+.5,PZ+4.2],[PX-2.4,RT+.4,Z0+.9]],.2,8)];
+   ext.add(new THREE.Mesh(merge(tp),brass));const cl=[TG([[PX-3.3,PY-.35,PZ-2],[PX-3.7,RT+1.6,PZ-2.6],[-6.2,RT+.8,-10.5],[-7.4,RT+.85,-9.6]],.06,5),TG([[PX+3.7,PY-.35,PZ-2.4],[PX+4.3,RT+1.8,PZ-3.6],[6.6,RT+.8,-13.6],[7.3,RT+.85,-13.9]],.06,5)];ext.add(new THREE.Mesh(merge(cl),roofLit));
+   // 管線進廠房的法蘭
+   for(const sx of [-1,1])cyl(.5,.5,.16,PX+sx,RT+.08,PZ-3,st,ext,12);}
+  // 燈條亮度：平常微亮，開陣時變亮、跟著脈動
+  ticks.push(t=>{const k=g.userData.partyK||0,f=.5+k*(.75+.35*Math.sin(t*5.2));roofLit.color.setRGB(.37*f,.94*f,.86*f);});}
+ }
  // ================= 全息 LILICOCO 招牌（維持 COCO 藍）、門口光門 =================
  const im=signTex.image,sw=4.6,sh=sw*im.height/im.width,kc=document.createElement('canvas');kc.width=im.width;kc.height=im.height;const kx=kc.getContext('2d');kx.drawImage(im,0,0);const kd=kx.getImageData(0,0,kc.width,kc.height),q=kd.data;
  for(let i=0;i<q.length;i+=4){const l=Math.max(q[i],q[i+1],q[i+2]);q[i+3]=l<70?0:Math.min(255,(l-70)*6);}kx.putImageData(kd,0,0);const kt=new THREE.CanvasTexture(kc);kt.colorSpace=THREE.SRGBColorSpace;kt.anisotropy=4;
@@ -242,4 +286,4 @@ export function buildWorkshop(signTex){
  const cone=add(new THREE.Mesh(new THREE.CylinderGeometry(2.3,.12,1.5,20,1,true),new THREE.MeshBasicMaterial({color:COCO,transparent:true,opacity:.07,side:2,depthWrite:false,blending:THREE.AdditiveBlending})));cone.position.set(.25,5.95,4.5);cone.scale.z=.12;cyl(.2,.26,.2,.25,5.75,4.5,trim);
  ticks.push(t=>{hu.t.value=t;holo.position.y=6.95+Math.sin(t*.8)*.06;});
  const hit=new THREE.Mesh(new THREE.BoxGeometry(12,8,9),new THREE.MeshBasicMaterial({visible:false}));hit.position.y=3.5;hit.userData.id='workshop';add(hit);
- g.userData={tick:(t,dt)=>{for(const f of ticks)f(t,dt);}};return g;}
+ g.userData={ext,partyK:0,tick:(t,dt)=>{for(const f of ticks)f(t,dt);}};return g;}
