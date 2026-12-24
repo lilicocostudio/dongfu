@@ -22,7 +22,9 @@ const gltfL=new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath('./
 const cv=$('c');let renderer;
 try{renderer=new THREE.WebGLRenderer({canvas:cv,antialias:false,powerPreference:'high-performance'});}catch(e){throw new Error('WebGL 起不來：'+(e&&e.message||e));}   /* index.html 的 import().catch 會接住，改顯示 2D 備援頁（fallback.js） */
 const mobile=matchMedia('(pointer:coarse)').matches||innerWidth<760;
-renderer.setPixelRatio(Math.min(devicePixelRatio,mobile?1.25:1.5));renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;
+/* 效能檔位：解析度上限桌機 1.25、手機 1；LITE（手機，或記憶體 ≤4 GB、核心 ≤4 的電腦）草、晶花、粒子、燈陣都用少的那一檔，遠處的法寶不預載。之後照實際幀率再動態調解析度（PERF） */
+const LITE=QS.get('lite')==='1'||(QS.get('lite')!=='0'&&(mobile||(navigator.deviceMemory||8)<=4||(navigator.hardwareConcurrency||8)<=4));
+const PR0=Math.min(devicePixelRatio,mobile?1:1.25);renderer.setPixelRatio(PR0);renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;
 const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(60,1,.1,420);
 const FOG=0x04070c;scene.fog=new THREE.FogExp2(FOG,.02);scene.background=new THREE.Color(FOG);
 // ---- 結界載入畫面 ----
@@ -56,7 +58,7 @@ setProgAll(.08);await tick();
 const env=W.buildEnv(renderer);scene.environment=env;scene.environmentIntensity=.22;setProgAll(.15);await tick();
 const sky=W.buildSky();scene.add(sky.mesh);
 const terrain=W.buildTerrain();scene.add(terrain);setProgAll(.35);await tick();
-const flora=W.buildFlora();scene.add(flora);setProgAll(.45);await tick();
+const flora=W.buildFlora();if(LITE)flora.traverse(o=>{if(o.isInstancedMesh&&o.count>300)o.count=Math.floor(o.count*.38);else if(o.isPoints&&o.geometry.attributes.position)o.geometry.setDrawRange(0,Math.floor(o.geometry.attributes.position.count*.5));});scene.add(flora);setProgAll(.45);await tick();
 const tree=W.buildTree(new THREE.Vector3(-14.5,0,7));scene.add(tree);
 const wf=W.buildWaterfall();scene.add(wf);const ZIP={A:{x:8,z:25.5},B:{x:-8.5,z:10}},zip=W.buildZipline(ZIP.A,ZIP.B,3,5);/* 出發塔在南邊高台（出生點旁），滑到滑索台旁邊的接收塔 */scene.add(zip);setProgAll(.55);await tick();
 const hemi=new THREE.HemisphereLight(0x5f7fb8,0x16121c,.55);scene.add(hemi);
@@ -106,8 +108,13 @@ function walk(dx,dz){const allowed=nav.alt>4?allowedAir:allowedG;if(allowed(nav.
 function applyNav(dt){let gy=groundY(nav.x,nav.z);if(nav.alt>4)gy=Math.min(gy,2.5);const ty=gy+1.7+nav.alt;nav.y+=(ty-nav.y)*Math.min(1,dt*6);camera.position.set(nav.x,nav.y,nav.z);camera.rotation.set(nav.pitch,nav.yaw,0,'YXZ');}
 const isInside=()=>{const l=wsLocal(nav.x,nav.z);return (Math.abs(l.x)<5&&l.z<4.4&&l.z>-3.6)||(Math.abs(l.x)<HALL.x+.2&&l.z<=-3.6&&l.z>HALL.z1-.2);};
 // ---- 鎮府法寶 ----
-const relics=createRelics({calm:()=>RMOTION||$('deskCalm').checked,scene,camera,items,ui,glowTex,env,wsMatrix:ws.matrixWorld,inside:isInside,high:()=>nav.alt>9,walkable:(x,z)=>Math.hypot(x,z-17)>4&&[[0,0],[2.4,0],[-2.4,0],[0,2.4],[0,-2.4]].every(o=>allowed(x+o[0],z+o[1])&&!inWs(x+o[0],z+o[1])),ground:(x,z)=>groundY(x,z),occluders:()=>[['zip',zip],['tree',{children:[tree]}],['palace',palace],['ws',ws],['waste',waste]],onMode:m=>{inMode=m;if(m==='inspect'){flyV=0;vel.x=vel.z=0;glide=null;const r=relics.ins.r;r.g.getWorldPosition(insCam.dir);const cy=insCam.dir.y+(r.it.small?0:r.it.size*.5);insCam.dir.set(nav.x-insCam.dir.x,0,nav.z-insCam.dir.z).normalize();insCam.dir.y=r.it.small?.25:.2;insCam.dir.normalize();insCam.dist=Math.hypot(nav.x-r.g.position.x,nav.z-r.g.position.z);if(document.pointerLockElement)document.exitPointerLock();$('hint').classList.remove('fade');}else{ui.hint('');stopEdge();syncLook();}}});
-setProgAll(1);
+/* 場景的點光源數量一變，所有材質的 shader 都要重編（畫面會卡好幾秒）。所以延後才用到的燈（燈陣殿前三盞、晶球的燈）開場就先放好、亮度 0，之後只是拿來用，燈數從頭到尾不變 */
+const LPOOL=[];for(let i=0;i<3+(items.some(it=>it.orbs)?1:0);i++){const l=new THREE.PointLight(0xffffff,0,1,1.6);l.position.set(0,-50,0);scene.add(l);LPOOL.push(l);}
+const takeLight=(color,dist,decay)=>{const l=LPOOL.pop()||new THREE.PointLight();l.color.set(color);l.intensity=0;l.distance=dist;l.decay=decay===undefined?2:decay;l.position.set(0,0,0);return l;};
+/* 背景編譯 shader：要用「實際畫的時候」同一個輸出（有後製時是後製的緩衝，不是畫面），不然編出來的是另一份，第一次畫到時還是會卡 */
+const compileFor=obj=>{if(!renderer.compileAsync)return Promise.resolve();const rt=renderer.getRenderTarget();let pr;try{renderer.setRenderTarget(composer?composer.renderTarget1:null);pr=obj===scene?renderer.compileAsync(scene,camera):renderer.compileAsync(obj,camera,scene);}catch(e){pr=Promise.resolve();}renderer.setRenderTarget(rt);return Promise.race([pr,new Promise(k=>setTimeout(k,obj===scene?20000:6000))]).catch(()=>{});};
+const relics=createRelics({lite:LITE,compileFor,takeLight,calm:()=>RMOTION||$('deskCalm').checked,scene,camera,items,ui,glowTex,env,wsMatrix:ws.matrixWorld,inside:isInside,high:()=>nav.alt>9,walkable:(x,z)=>Math.hypot(x,z-17)>4&&[[0,0],[2.4,0],[-2.4,0],[0,2.4],[0,-2.4]].every(o=>allowed(x+o[0],z+o[1])&&!inWs(x+o[0],z+o[1])),ground:(x,z)=>groundY(x,z),occluders:()=>[['zip',zip],['tree',{children:[tree]}],['palace',palace],['ws',ws],['waste',waste]],onMode:m=>{inMode=m;if(m==='inspect'){flyV=0;vel.x=vel.z=0;glide=null;const r=relics.ins.r;r.g.getWorldPosition(insCam.dir);const cy=insCam.dir.y+(r.it.small?0:r.it.size*.5);insCam.dir.set(nav.x-insCam.dir.x,0,nav.z-insCam.dir.z).normalize();insCam.dir.y=r.it.small?.25:.2;insCam.dir.normalize();insCam.dist=Math.hypot(nav.x-r.g.position.x,nav.z-r.g.position.z);if(document.pointerLockElement)document.exitPointerLock();$('hint').classList.remove('fade');}else{ui.hint('');stopEdge();syncLook();}}});
+setProgAll(.92);
 // ---- 後製：光暈、景深 ----
 const FX=QS.get('fx')!=='0';let composer=null,bokeh=null,bloom=null;
 if(FX){composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));
@@ -134,16 +141,16 @@ const partySound={kick(){if(!ac||!soundOn||ear.on)return;const o=ac.createOscill
  snare(){this.noise(.14,.16,1800);},hat(){this.noise(.04,.07,7000);}};
 const FIELD={c:{x:0,z:2},towers:[],beams:[],lights:[],gl:new THREE.Color(0,0,0),lum:0,bolt:0,cam:null};
 function loadParty(){return partyP||(partyP=Promise.all([import('./party.js'),import('./ledfield.js')]).then(([m,lf])=>{
-  const leds=lf.buildLedField({H:W.H,center:FIELD.c,groundY:0,mobile,skip:[[236,304],[328,18]]});party=m.createParty({scene,glowTex,center:FIELD.c,groundY:0,mobile,leds,sound:null});FIELD.towers=leds.towers;
+  const leds=lf.buildLedField({H:W.H,center:FIELD.c,groundY:0,mobile:LITE,skip:[[236,304],[328,18]]});party=m.createParty({scene,glowTex,center:FIELD.c,groundY:0,mobile,leds,sound:null});FIELD.towers=leds.towers;{const a=[],S=leds.scale;for(let i=0;i<leds.n;i+=5)a.push(leds.p[i*3]*S+FIELD.c.x,leds.p[i*3+1]*S,-leds.p[i*3+2]*S+FIELD.c.z);FIELD.strips=[a];}
   // 燈塔的塔身、塔頂之間的鋼索（深色，各一個 draw call）
   {const G=new THREE.Group(),pm=new THREE.MeshStandardMaterial({color:0x1b2028,metalness:.85,roughness:.45}),im=new THREE.InstancedMesh(new THREE.CylinderGeometry(.12,.3,1,6),pm,leds.towers.length),o=new THREE.Object3D(),up=new THREE.Vector3(0,1,0),d=new THREE.Vector3();
-   leds.towers.forEach((tw,i)=>{d.set(tw.top[0]-tw.x,tw.top[1]-tw.g,tw.top[2]-tw.z);const L=d.length();o.position.set((tw.x+tw.top[0])/2,(tw.g+tw.top[1])/2,(tw.z+tw.top[2])/2);o.quaternion.setFromUnitVectors(up,d.normalize());o.scale.set(1,L,1);o.updateMatrix();im.setMatrixAt(i,o.matrix);});G.add(im);
+   FIELD.im=im;leds.towers.forEach((tw,i)=>{d.set(tw.top[0]-tw.x,tw.top[1]-tw.g,tw.top[2]-tw.z);const L=d.length();o.position.set((tw.x+tw.top[0])/2,(tw.g+tw.top[1])/2,(tw.z+tw.top[2])/2);o.quaternion.setFromUnitVectors(up,d.normalize());o.scale.set(1,L,1);o.updateMatrix();im.setMatrixAt(i,o.matrix);});G.add(im);
    const cp=[];for(const ln of leds.cables)for(let i=0;i<ln.length-1;i++)cp.push(...ln[i],...ln[i+1]);const cg=new THREE.BufferGeometry();cg.setAttribute('position',new THREE.Float32BufferAttribute(cp,3));G.add(new THREE.LineSegments(cg,new THREE.LineBasicMaterial({color:0x2a3340})));
    // 塔頂的探照光束（四道，跟著燈陣的顏色、慢慢掃）
    const bg=new THREE.CylinderGeometry(7,.4,110,14,1,true);bg.translate(0,55,0);for(const ti of [0,3,6,8]){const tw=leds.towers[ti%leds.towers.length],u={c:{value:new THREE.Color(0,0,0)},k:{value:0}},bm=new THREE.Mesh(bg,new THREE.ShaderMaterial({uniforms:u,transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,fog:false,
       vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 v;uniform vec3 c;uniform float k;void main(){float a=pow(v.y,1.5)*.5*k;gl_FragColor=vec4(c*a,a);}'}));bm.position.set(tw.top[0],tw.top[1],tw.top[2]);bm.frustumCulled=false;bm.visible=false;G.add(bm);FIELD.beams.push({bm,u,ph:ti*1.7});}
    // 鋰烯殿前的染色燈（三盞，顏色跟著燈陣走）
-   for(const [x,y,z] of [[0,16,W.PALACE_Z+17],[-17,11,W.PALACE_Z+9],[17,11,W.PALACE_Z+9]]){const pl=new THREE.PointLight(0xffffff,0,70,1.6);pl.position.set(x,y,z);G.add(pl);FIELD.lights.push(pl);}scene.add(G);}
+   for(const [x,y,z] of [[0,16,W.PALACE_Z+17],[-17,11,W.PALACE_Z+9],[17,11,W.PALACE_Z+9]]){const pl=takeLight(0xffffff,70,1.6);pl.position.set(x,y,z);G.add(pl);FIELD.lights.push(pl);}scene.add(G);}
   buildDesk();return party;}).catch(e=>{partyP=null;console.error('party',e);return null;}));}
 const HEMI0=new THREE.Color(0x5f7fb8),tc0=new THREE.Color();
 // 天空、殿、地面跟著燈陣染色；開陣時鏡頭先拉到高處看整圈長出來
@@ -184,9 +191,14 @@ function pickAt(nx,ny){mv.set(nx,ny);ray.setFromCamera(mv,camera);const inside=i
   if(u.id==='party')return !blocked(h,1.5);return true;});
  if(r.length>1&&r[0].object.userData.soft){const q=r.find(h=>h.object.userData.id==='relic');if(q)return q.object;}   /* 光柱後面有法寶（滑鼠壓在它的點擊範圍裡）就讓給法寶 */
  // 兩件法寶的點擊範圍前後重疊時（例如仿星器浮在座艙正上方），看滑鼠實際壓在哪一件的模型上，不是看誰的隱形範圍比較近
- if(r.length>1&&r[0].object.userData.id==='relic'){const cs=r.filter(h=>h.object.userData.id==='relic'&&!relics.list[h.object.userData.idx].it.small);if(cs.length>1){let best=null,bd=1e9;for(const h of cs){const m=relics.list[h.object.userData.idx].model;if(!m)continue;const x=ray.intersectObject(m,true)[0];if(x&&x.distance<bd){bd=x.distance;best=h;}}if(best)return best.object;const bx=new THREE.Box3(),tv=new THREE.Vector3();for(const h of cs){const m=relics.list[h.object.userData.idx].model;if(m&&ray.ray.intersectBox(bx.setFromObject(m),tv))return h.object;}}}
+ if(r.length>1&&r[0].object.userData.id==='relic'){const cs=r.filter(h=>h.object.userData.id==='relic'&&!relics.list[h.object.userData.idx].it.small);if(cs.length>1&&cs.every(h=>relics.list[h.object.userData.idx].model)){/* 有哪一件還沒顯形就不比模型，照點擊範圍誰近算誰（不然會跳過近的那件、選到後面已經載好的） */let best=null,bd=1e9;for(const h of cs){const m=relics.list[h.object.userData.idx].model;if(!m)continue;const x=ray.intersectObject(m,true)[0];if(x&&x.distance<bd){bd=x.distance;best=h;}}if(best)return best.object;const bx=new THREE.Box3(),tv=new THREE.Vector3();for(const h of cs){const m=relics.list[h.object.userData.idx].model;if(m&&ray.ray.intersectBox(bx.setFromObject(m),tv))return h.object;}}}
  if(r.length&&r[0].object.userData.id==='workshop'){const s=r.find(h=>h.object.userData.id==='sign');if(s)return s.object;}
  return r.length?r[0].object:null;}
+/* 燈陣的燈塔、鋼索、燈條是舞台器材，不能點：滑鼠滑過去顯示一行小字，免得以為是壞掉的法寶 */
+function gearTip(e,free){const el=$('gear');let on=false;if(free&&FIELD.im&&party&&party.k>.05&&inMode==='explore'){mv.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(mv,camera);const h=ray.intersectObject(FIELD.im,false)[0];if(h&&h.distance<70)on=true;
+  else{/* 燈條：看滑鼠在螢幕上離哪一條燈最近（每條取頭尾和中點） */const S=FIELD.strips||[];for(let i=0;i<S.length&&!on;i++){const s=S[i];for(let j=0;j<s.length;j+=3){pvG.set(s[j],s[j+1],s[j+2]);const d3=pvG.distanceTo(camera.position);if(d3>45)continue;pvG.project(camera);if(pvG.z<1&&Math.hypot((pvG.x*.5+.5)*innerWidth-e.clientX,(-pvG.y*.5+.5)*innerHeight-e.clientY)<Math.max(14,260/d3)){on=true;break;}}}}}
+ if(on){el.style.transform='translate('+Math.min(innerWidth-170,e.clientX+16)+'px,'+(e.clientY+18)+'px)';}el.classList.toggle('on',on);}
+const pvG=new THREE.Vector3();
 const pickHot=e=>pickAt(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);
 const label=$('label'),joyEl=$('joy'),PMAX=1.396;let hover=null,hvx=0,hvy=0;
 {const B=document.body,desk=$('desk'),slip=$('slip'),cb=$('castBar'),bs=$('bSnd'),sync=()=>{const d=desk.classList.contains('on'),i=slip.classList.contains('on');B.classList.toggle('deskOn',d);B.classList.toggle('insOn',i);B.classList.toggle('castOn',cb.classList.contains('on'));
@@ -204,7 +216,7 @@ cv.addEventListener('contextmenu',e=>e.preventDefault());
 let mdrag=null;const endM=()=>{if(!mdrag)return;mdrag=null;cv.style.cursor='default';if(document.pointerLockElement===cv)document.exitPointerLock();};
 const stopEdge=()=>{endM();hover=null;};window.addEventListener('blur',endM);document.addEventListener('visibilitychange',endM);
 cv.addEventListener('mousemove',e=>{if(mdrag)return;if(inMode!=='explore'||sealOn){hover=null;return;}const nh=pickHot(e);if(!nh&&hover&&label.style.opacity==='1'){const q=label.getBoundingClientRect();if(e.clientX>Math.min(q.left,hvx)-70&&e.clientX<Math.max(q.right,hvx)+70&&e.clientY>Math.min(q.top,hvy)-70&&e.clientY<Math.max(q.bottom,hvy)+70)return;}if(nh){hvx=e.clientX;hvy=e.clientY;}   /* 滑鼠正要移到名牌上：先不要收起來 */
- hover=nh;cv.style.cursor=hover?'pointer':'default';});
+ hover=nh;cv.style.cursor=hover?'pointer':'default';gearTip(e,!nh);});
 cv.addEventListener('mouseleave',e=>{if(e.relatedTarget&&label.contains(e.relatedTarget))return;hover=null;});
 label.addEventListener('mouseleave',e=>{if(e.relatedTarget!==cv)hover=null;});label.addEventListener('click',e=>{e.stopPropagation();if(hover&&inMode==='explore'&&!sealOn)act(hover.userData);});label.addEventListener('pointerdown',e=>e.stopPropagation());cv.addEventListener('mousedown',e=>{if(e.button===1)e.preventDefault();});
 // ---- 觸控：左下按住的地方就是搖桿中心（移動）；其他地方單指拖曳轉頭、輕點選取；雙指撥開捏合是前進後退、雙指一起上下是升降 ----
@@ -249,7 +261,7 @@ cv.addEventListener('pointercancel',e=>{tch.delete(e.pointerId);ptrs.delete(e.po
 cv.addEventListener('wheel',e=>{e.preventDefault();FIELD.cam=null;if(sealOn){breakSeal();return;}if(inMode==='inspect'){relics.input.wheel(e);return;}flyV=Math.max(-46,Math.min(46,flyV+(e.deltaY>0?-1:1)*(7+nav.alt*.35)));glide=null;},{passive:false});
 $('insBack').onclick=()=>relics.release();
 // 第一次進場的操作提示：3 秒後自己關，點一下也關，之後不再出現
-function showTip(){let seen=false;try{seen=localStorage.getItem('df_tip')==='1';}catch(e){}if(seen||(navigator.webdriver&&QS.get('tip')!=='1'))return;const el=$('tip');el.classList.add('on',matchMedia('(pointer:coarse)').matches?'touch':'mouse');const off=()=>{el.classList.remove('on');try{localStorage.setItem('df_tip','1');}catch(e){}};el.onclick=off;setTimeout(off,QS.get('tip')==='1'?60000:3000);}
+function showTip(){let seen=false;try{seen=localStorage.getItem('df_tip')==='1';}catch(e){}if(seen||(navigator.webdriver&&QS.get('tip')!=='1'))return;const el=$('tip');el.classList.add('on',matchMedia('(pointer:coarse)').matches?'touch':'mouse');const off=()=>{el.classList.remove('on');try{localStorage.setItem('df_tip','1');}catch(e){}};el.style.pointerEvents='none';addEventListener('pointerdown',off,{once:true,capture:true});/* 卡片不擋點擊：第一下就能點到法寶，同時把卡片收掉 */setTimeout(off,QS.get('tip')==='1'?60000:3000);}
 const keys={};
 // 鍵盤：綁在 window，用實體鍵位 e.code 判斷（中文輸入法開著時 e.key 會變成 Process）
 const KN=e=>{const c=e.code||'';if(c.startsWith('Key'))return c.slice(3).toLowerCase();if(c.startsWith('Digit'))return c.slice(5);if(c==='Space')return ' ';if(c.startsWith('Shift'))return 'shift';if(c.startsWith('Arrow'))return c.toLowerCase();if(c==='Enter'||c==='NumpadEnter')return 'enter';if(c==='Escape')return 'escape';const k=e.key||'';return k==='Process'||k==='Unidentified'?'':k.toLowerCase();};
@@ -257,6 +269,7 @@ const KEYNAME={escape:'Escape',enter:'Enter',arrowleft:'ArrowLeft',arrowright:'A
 window.addEventListener('keydown',e=>{const k=KN(e);if(!k)return;const tg=e.target&&e.target.tagName;if(tg==='INPUT'||tg==='TEXTAREA')return;
  if(sealOn){if(k==='enter'||k===' ')breakSeal();return;}
  if(k===' '||k.startsWith('arrow'))e.preventDefault();
+ if(k==='h'&&!e.repeat&&!e.ctrlKey&&!e.metaKey){setHud(document.body.classList.contains('hudOff'));return;}
  if(k==='f'&&!e.repeat){toggleParty();return;}if('wasdc '.includes(k)||k.startsWith('arrow'))FIELD.cam=null;
  if(inMode==='inspect'){if(relics.input.key({key:KEYNAME[k]||k}))e.preventDefault();return;}
  if(party&&party.on&&k>='1'&&k<='8'){if(!e.repeat){party.hit(+k-1,true);PARTY.btn&&PARTY.btn[+k-1].classList.add('dn');}return;}
@@ -299,6 +312,9 @@ window.addEventListener('pointerdown',()=>{music.resume();bgmStart();},true);win
 $('bSnd').onclick=e=>{e.currentTarget.blur();bgmWant=!bgmWant;try{localStorage.setItem('df_bgm',bgmWant?'1':'0');}catch(_){}bgmBtn();if(bgmWant)bgmStart();else{music.stopLoop();bgmSt=0;}};
 const oldSnd=()=>{if(!SYNTH)return;if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();}soundOn=!soundOn;$('bSnd').textContent=soundOn?'關閉靈音':'開啟靈音';if(soundOn)ac.resume();};
 function boom47(){if(!SYNTH||!ac||!soundOn||(party&&party.on))return;const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=47;o.type='sine';g.gain.setValueAtTime(0,ac.currentTime);g.gain.linearRampToValueAtTime(.5,ac.currentTime+.05);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+3);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+3.2);}
+/* 介面保險：按 H 可以把介面藏起來或叫回來；藏起來時右上角留一顆「顯示介面」。任何情況下介面不見了，按 H 或點右上角都叫得回來（順便把開陣俯瞰、殘留的狀態一起清掉） */
+function setHud(on){const B=document.body;B.classList.toggle('hudOff',!on);if(on){B.classList.remove('fcam');FIELD.cam=null;FIELD.fc=false;for(const id of ['partyBtn','bSnd','hint'])$(id).style.removeProperty('visibility');}}
+$('hudBack').onclick=e=>{e.stopPropagation();setHud(true);};
 // ---- 破禁 ----
 let sealOn=true,breakT=-1,pjDone=false;$('sealTxt').classList.add('on');
 if(PJ){if(window.__pjOver)pjDone=true;/* 網路慢：破禁已經先演完，改由原本的結界接手 */PJ.onDone=()=>{pjDone=true;window.__pjOver=1;if(window.__dfFailed&&window.__dfFallback)window.__dfFallback();else breakSeal('pj');};window.addEventListener('keydown',e=>{if(e.code==='Escape'&&!pjDone){pjDone=true;const el=document.getElementById('pj');if(el)el.style.display='none';breakSeal('pj');}});}
@@ -315,7 +331,17 @@ function size(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);cam
 addEventListener('resize',size);size();
 // ---- loop ----
 const clock=new THREE.Clock();let nextFlash=4,flashT=0,focus=14;const pv=new THREE.Vector3();
-let manual=false,mt=0;function loop(){requestAnimationFrame(loop);if(!manual){try{frame(Math.min(.05,clock.getDelta()),clock.elapsedTime);}catch(e){if(!loop.err){loop.err=1;console.error('[frame]',e);}}}}
+/* 動態解析度：連續 2 秒平均低於 40 fps 就把解析度調低一級（最低 0.55 倍）；調到最低還不夠就關掉光暈。連續 6 秒都在 56 fps 以上再慢慢調回，調回後又掉下來就不再往上試 */
+const PERF={rs:1,cap:1,bloom:true,n:0,t:0,good:0,lastUp:-99,lite:LITE,pr0:PR0,half:false,
+ apply(){renderer.setPixelRatio(PR0*this.rs);if(composer)composer.setPixelRatio(PR0*this.rs);size();if(bloom)bloom.enabled=this.bloom;},
+ sample(fps,now){/* 剛降過解析度卻沒有變快（提升不到一成）：卡的是 CPU 不是顯示卡，降解析度沒用，調回去，30 秒內不再試 */if(this.down){const d=this.down;this.down=null;if(fps<d.fps*1.1){this.rs=d.rs;this.hold=now+30;this.apply();return;}}if(now<(this.hold||0))return;if(fps<40){this.good=0;if(now-this.lastUp<12)this.cap=this.rs;if(this.rs>.56){if(now-this.lastUp<12)this.cap=Math.max(.55,this.rs*.85);this.down={fps,rs:this.rs};this.rs=Math.max(.55,this.rs*.85);this.apply();}else if(this.bloom&&fps<30){this.bloom=false;this.apply();}}
+  else if(fps>56){if(++this.good>=3&&this.rs<this.cap-.01){this.good=0;this.rs=Math.min(this.cap,this.rs/.92);this.lastUp=now;this.apply();}else if(this.good>=6&&!this.bloom&&this.rs>=this.cap-.01&&this.cap>=1){this.good=0;this.bloom=true;this.apply();}}else this.good=0;},
+ tick(dt,now){if(dt>.25||document.hidden){this.n=0;this.t=0;this.mx=0;return;}this.n++;this.t+=dt;if(dt>(this.mx||0))this.mx=dt;if(this.t>=2){/* 這 2 秒裡有單格卡頓（載入、編譯）就不算，只看穩定偏慢的情況 */if(this.mx<.12||this.n/this.t>50)this.sample(this.n/this.t,now);this.n=0;this.t=0;this.mx=0;}}};
+let castOpen=false,castChk=0,fcnt=0,plast=performance.now();
+let manual=false,mt=0;function loop(){requestAnimationFrame(loop);if(!manual){const pn=performance.now();PERF.tick((pn-plast)/1000,pn/1000);plast=pn;
+ /* 開著放送清單（看的是清單不是場景）時畫面更新減半，省電也讓音樂不斷 */
+ if(pn-castChk>700){castChk=pn;const c=$('cast');castOpen=!!c&&c.style.display!=='none'&&$('slip').classList.contains('on');PERF.half=castOpen;}if(castOpen&&(fcnt++&1))return;
+try{frame(Math.min(.05,clock.getDelta()),clock.elapsedTime);}catch(e){if(!loop.err){loop.err=1;console.error('[frame]',e);}}}}
 const tv1=new THREE.Vector3(),tv2=new THREE.Vector3(),tv3=new THREE.Vector3(),tv4=new THREE.Vector3(),tq1=new THREE.Quaternion(),tq2=new THREE.Quaternion(),te=new THREE.Euler(),tm=new THREE.Matrix4();
 // 高空名牌：飛高之後各去處上方浮出小名牌，點了就飛下去
 const plates=(()=>{const box=$('plates'),arr=[],add=(u,name,pos)=>{const b=document.createElement('button');b.className='pl';b.innerHTML='<i></i><span></span>';b.lastChild.textContent=name;b.setAttribute('aria-label',name);b.onclick=e=>{e.stopPropagation();flyTo(u);};box.append(b);arr.push({b,pos});};let pmx=-1,pmy=-1,nearP=null;addEventListener('pointermove',e=>{if(e.pointerType==='mouse'){pmx=e.clientX;pmy=e.clientY;}},{passive:true});   /* 極簡標記：平常只是一個小菱形，滑鼠靠近（手機是最靠近畫面中央）的那一個才顯示名字 */
@@ -387,5 +413,7 @@ function frame(dt,t){if(!(dt>0)||!isFinite(dt))dt=.016;for(const k of ['x','z','
  {const te=(inMode==='inspect'?.82:1-.4*near+.25*Math.min(1,nav.alt/30))*(1-.5*(party?party.k:0));renderer.toneMappingExposure+=(te-renderer.toneMappingExposure)*Math.min(1,dt*2);if(bloom)bloom.strength=(mobile?.45:.5)*(1-.45*near);}
  if(window.__df&&__df.camFix)__df.camFix(camera);   /* 測試截圖用：覆寫鏡頭 */
  if(composer)composer.render(dt);else renderer.render(scene,camera);}
+try{await compileFor(scene);}catch(e){}   /* 破禁還在演的時候，先把整個場景的 shader 編好；進場第一格才不會卡住 */
+setProgAll(1);
 loop();
-window.__df={why:(nx,ny)=>{mv.set(nx,ny);ray.setFromCamera(mv,camera);return ray.intersectObjects(hot,false).map(h=>{const u=h.object.userData,it=u.id==='relic'?relics.list[u.idx].it:null;return [it?it.id:u.id,+h.distance.toFixed(1),it?blocked(h,Math.max(1.5,it.size*.5)):blocked(h,1.5),it?+(it.size*1.2+26+nav.alt*2).toFixed(1):0];});},zip,music,plates,ear,toggleEar,get earB(){return earB;},get party(){return party;},toggleParty,loadParty,PARTY,cast,scene,ws,pick:(x,y)=>{const o=pickAt(x,y);return o&&o.userData.id;},sealed:()=>sealOn,manual:v=>{manual=v;},step:(dt)=>{mt+=dt;frame(dt,mt);},info:()=>({...renderer.info.render,geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures}),snap:()=>{nav.y=groundY(nav.x,nav.z)+1.7;syncLook();},look,nav,relics,camera,scene,renderer,endBreak:()=>{breakT=99;},act,setHover:o=>{hover=o;},breakSeal,wsWorld,WS,THREE};
+window.__df={perf:PERF,renderer,setHud,get towers(){return FIELD.towers;},why:(nx,ny)=>{mv.set(nx,ny);ray.setFromCamera(mv,camera);return ray.intersectObjects(hot,false).map(h=>{const u=h.object.userData,it=u.id==='relic'?relics.list[u.idx].it:null;return [it?it.id:u.id,+h.distance.toFixed(1),it?blocked(h,Math.max(1.5,it.size*.5)):blocked(h,1.5),it?+(it.size*1.2+26+nav.alt*2).toFixed(1):0];});},zip,music,plates,ear,toggleEar,get earB(){return earB;},get party(){return party;},toggleParty,loadParty,PARTY,cast,scene,ws,pick:(x,y)=>{const o=pickAt(x,y);return o&&o.userData.id;},sealed:()=>sealOn,manual:v=>{manual=v;},step:(dt)=>{mt+=dt;frame(dt,mt);},info:()=>({...renderer.info.render,geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures}),snap:()=>{nav.y=groundY(nav.x,nav.z)+1.7;syncLook();},look,nav,relics,camera,scene,renderer,endBreak:()=>{breakT=99;},act,setHover:o=>{hover=o;},breakSeal,wsWorld,WS,THREE};

@@ -103,7 +103,10 @@ body.deskOn #partyBtn,body.deskOn #reintro,body.insOn #desk,body.insOn #partyBtn
 body.insOn #desk,body.insOn #partyBtn,body.insOn #reintro{display:none!important}#mini{bottom:auto;top:56px;padding:5px 12px}#mini span,#mini i{display:none}#mini b{font-size:13px}
 }
 html.pjOn #seal{display:none}
-</style><link rel="stylesheet" href="pojin/pojin.css"></head><body>
+#hudBack{display:none;position:fixed;right:10px;top:calc(10px + env(safe-area-inset-top));z-index:45;padding:8px 14px 8px 12px;font-family:"NotoSansTC",sans-serif;font-size:13px;letter-spacing:.08em;color:#e9e4d6;background:rgba(8,12,18,.72);border:1px solid rgba(216,197,142,.6);cursor:pointer}#hudBack i{display:inline-block;width:7px;height:7px;margin-right:9px;transform:rotate(45deg);border:1px solid #d8c58e;vertical-align:1px}
+body.hudOff #hudBack{display:block}body.hudOff #partyBtn,body.hudOff #desk,body.hudOff #castBar,body.hudOff #bSnd,body.hudOff #volIco,body.hudOff #volBox,body.hudOff #label,body.hudOff #mini,body.hudOff #plates,body.hudOff #hint,body.hudOff #reintro,body.hudOff #gear{display:none!important}
+#gear{position:fixed;z-index:11;left:0;top:0;padding:3px 9px;font-family:"NotoSansTC",sans-serif;font-size:12px;letter-spacing:.06em;color:#cfd6e4;background:rgba(8,12,18,.62);border:1px solid rgba(207,214,228,.25);pointer-events:none;opacity:0;transition:opacity .2s;white-space:nowrap}#gear.on{opacity:1}
+</style><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2307080d'/%3E%3Cpath d='M16 4 28 16 16 28 4 16Z' fill='none' stroke='%23d8c58e' stroke-width='2.5'/%3E%3Cpath d='M16 11 21 16 16 21 11 16Z' fill='%23d8c58e'/%3E%3C/svg%3E"><link rel="stylesheet" href="pojin/pojin.css"></head><body>
 <!--PJ--><div id="pj">
   <canvas id="pjc"></canvas>
   <div class="ui">
@@ -130,7 +133,7 @@ html.pjOn #seal{display:none}
 <div id="card"><div class="paper"><h2>傳音符</h2>
 <a class="btn" href="#" data-t="音響租借">音響租借</a><a class="btn" href="#" data-t="道具、展場詢價">道具・展場詢價</a><a class="btn" href="#" data-t="直接傳訊">直接傳訊</a>
 <p id="cardMsg">草稿：連結待里子提供，這裡不收任何個資。</p><button id="cardClose">收起</button></div></div>
-<div id="plates"></div><div id="joy"><i></i></div><button id="insBack">返回</button><div id="tip"><div class="tipCard"><h3>操作方式</h3><ul class="tm"><li><b>W A S D</b>移動</li><li><b>按住右鍵拖曳</b>轉頭</li><li><b>滾輪</b>前進後退</li><li><b>按住中鍵拖曳</b>平移</li><li><b>左鍵</b>點選法寶</li><li><b>空白／C</b>升空、下降</li></ul><ul class="tt"><li><b>左下按住拖曳</b>移動</li><li><b>右邊單指拖曳</b>轉頭</li><li><b>輕點</b>選取法寶</li><li><b>雙指撥開、捏合</b>前進後退</li><li><b>雙指一起上下</b>升降</li></ul><p>點一下關閉</p></div></div><div id="hint"><span></span></div>
+<button id="hudBack"><i></i>顯示介面（H）</button><div id="gear">燈陣燈塔・舞台器材</div><div id="plates"></div><div id="joy"><i></i></div><button id="insBack">返回</button><div id="tip"><div class="tipCard"><h3>操作方式</h3><ul class="tm"><li><b>W A S D</b>移動</li><li><b>按住右鍵拖曳</b>轉頭</li><li><b>滾輪</b>前進後退</li><li><b>按住中鍵拖曳</b>平移</li><li><b>左鍵</b>點選法寶</li><li><b>空白／C</b>升空、下降</li></ul><ul class="tt"><li><b>左下按住拖曳</b>移動</li><li><b>右邊單指拖曳</b>轉頭</li><li><b>輕點</b>選取法寶</li><li><b>雙指撥開、捏合</b>前進後退</li><li><b>雙指一起上下</b>升降</li></ul><p>點一下關閉</p></div></div><div id="hint"><span></span></div>
 <div id="seal"><svg viewBox="-200 -200 400 400" id="sealSvg"></svg><div id="sealTxt">觸碰破禁</div><div class="small brand">LOADING</div></div>
 <div id="fade"></div>
 <div id="nogl"><div><h2 class="brand">里子洞府</h2><p style="margin:14px 0 22px">這台裝置跑不動 3D，請直接選擇：</p><a class="btn" href="https://lithiumsoundsystem.github.io/">鋰烯</a> <a class="btn" href="https://lilicocostudio.github.io/">鋰鋰釦釦</a></div></div>
