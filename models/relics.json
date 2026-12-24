@@ -1,0 +1,236 @@
+[
+ {
+  "id": "lixi1",
+  "name": "大鋰烯",
+  "en": "LITHIUM SOUNDSYSTEM · 升級完成",
+  "pos": [
+   6.6,
+   -17.5
+  ],
+  "size": 8.5,
+  "rotY": -0.35,
+  "year": "待里子補",
+  "material": "待里子補",
+  "note": "守殿法寶，升級完成的整組：鋰（高音號角手臂）、烯（12 吋號角 ×2）、惡（kick 三叉戟號角）、魔（雙 21 吋 sub 直立）。",
+  "specs": "高度約 3.2 m　／　雙 21 吋低音・15 吋 kick・12 吋中音 ×2・高音號角（詳細數字照鋰烯網站，待里子核對）",
+  "link": "https://lithiumsoundsystem.github.io/",
+  "linkText": "鋰烯出租頁（網址待里子提供，先連鋰烯首頁）",
+  "glb": "models/lixi1.glb",
+  "tone": "#9fc0ff",
+  "rot": -0.35,
+  "pending": false,
+  "explode": true,
+  "rough": 0.3
+ },
+ {
+  "id": "stellarator",
+  "name": "仿星器",
+  "en": "STELLARATOR · W7-X",
+  "year": "2026",
+  "material": "待里子補",
+  "note": "Wendelstein 7-X 線圈與電漿體的 Rhino 精模。",
+  "glb": "models/stellarator.glb",
+  "tone": "#d98a4e",
+  "pos": [
+   -4.5,
+   4
+  ],
+  "size": 6,
+  "float": 8.2,
+  "pending": false,
+  "power": "stel",
+  "snd": "stel",
+  "hitBox": [
+   3.4,
+   4.2,
+   9.3
+  ]
+ },
+ {
+  "id": "cockpit",
+  "name": "原創科幻座艙",
+  "en": "ORIGINAL COCKPIT",
+  "year": "2026",
+  "material": "待里子補",
+  "note": "原創座艙凍結版（12/03），展場座艙道具的建模檔。",
+  "glb": "models/cockpit.glb",
+  "tone": "#6fa8c9",
+  "pos": [
+   -4.5,
+   4
+  ],
+  "size": 6.5,
+  "pending": false,
+  "power": "cock",
+  "explode": true,
+  "turn": 3.141592653589793
+ },
+ {
+  "id": "pipewall",
+  "emisCap": 3.2,
+  "name": "第九汲站 · 管線牆",
+  "en": "PIPE WALL · INTERACTIVE PUZZLE",
+  "year": "2026",
+  "material": "待里子補",
+  "note": "原創互動解謎裝置。把管線拼塊插進牆上的格子，接通汲井口到四座儲槽，管線一段段亮起、儲槽灌滿。",
+  "glb": "models/pipewall.glb",
+  "tone": "#58d6c8",
+  "pos": [
+   -14,
+   12.5
+  ],
+  "size": 6,
+  "pending": false,
+  "explode": true,
+  "play": "wall"
+ },
+ {
+  "id": "zipline",
+  "emisCap": 3.2,
+  "name": "第九汲站 · 滑索台",
+  "en": "ZIPLINE TABLE · INTERACTIVE PUZZLE",
+  "year": "2026",
+  "material": "待里子補",
+  "note": "原創互動解謎裝置。疊層地形上插索塔、拉鋼索，讓吊籃越過鹽脊抵達氣象哨。",
+  "glb": "models/zipline.glb",
+  "tone": "#8fe0d0",
+  "pos": [
+   -17.5,
+   7.5
+  ],
+  "size": 6,
+  "pending": false,
+  "stand": 1.5,
+  "explode": true,
+  "play": "zip"
+ },
+ {
+  "id": "kexing",
+  "emisCap": 3.2,
+  "name": "殼行者",
+  "en": "SHELL WALKER · ORIGINAL CREATURE",
+  "year": "2026",
+  "material": "待里子補",
+  "note": "原創奇幻生物。骨殼、銅線肌腱、三顆鏡頭眼，四腿走路，搖桿遙控。",
+  "glb": "models/kexing.glb",
+  "tone": "#d9b98a",
+  "pos": [
+   5,
+   11
+  ],
+  "size": 5.5,
+  "pending": false,
+  "play": "walk",
+  "creature": "step",
+  "roam": 6,
+  "speed": 0.5
+ },
+ {
+  "id": "lieji",
+  "emisCap": 3.2,
+  "name": "裂脊",
+  "en": "RIFTSPINE · ORIGINAL CREATURE",
+  "year": "2026",
+  "material": "待里子補",
+  "note": "原創奇幻生物。掠食獸的骨架和肌肉，背上一排刃甲。四條腿對角輪流抬起往前跨。",
+  "glb": "models/lieji.glb",
+  "tone": "#c06a5a",
+  "pos": [
+   -13,
+   -3
+  ],
+  "size": 6.5,
+  "pending": false,
+  "play": "walk",
+  "creature": "walk4",
+  "roam": 5,
+  "speed": 1,
+  "gait": 3,
+  "kneeLift": 0.55
+ },
+ {
+  "id": "memory",
+  "name": "亮燈記憶挑戰",
+  "en": "MEMORY LIGHTS · INTERACTIVE",
+  "year": "待里子補",
+  "material": "待里子補",
+  "note": "原創互動裝置。燈依序亮起，玩家照順序按；2×2、3×3、4×4 三關，按錯亮紅燈，過關亮綠燈。按「挑戰」可以直接玩。目前是照概念圖做的示意模型。",
+  "proc": "memory",
+  "tone": "#9fe8b0",
+  "pos": [
+   16,
+   7
+  ],
+  "size": 5.2,
+  "rot": -1.1,
+  "play": "mem",
+  "pending": false,
+  "game": "mem"
+ },
+ {
+  "id": "sword_a",
+  "name": "原創大劍・裂光",
+  "en": "ORIGINAL GREATSWORD · RIFT LIGHT",
+  "year": "2026",
+  "material": "3D 列印、壓克力導光條、可定址燈條（設計稿，尚未打樣）",
+  "note": "青色冰系。劍身中縫嵌乳白導光條，兩排可定址燈珠由柄往尖依序亮；護手檢修蓋裡是控制板，握把內放 18650 電池，柄尾有充電孔。全長約 1.76 m。",
+  "glb": "models/sword_a.glb",
+  "tone": "#5fe0ff",
+  "pos": [
+   12.4,
+   -11.6
+  ],
+  "size": 6.5,
+  "rot": 0.5,
+  "float": 0.35,
+  "explode": true,
+  "emis": 0.9,
+  "pending": false,
+  "layer": true,
+  "power": "sword"
+ },
+ {
+  "id": "sword_b",
+  "name": "原創大劍・環核",
+  "en": "ORIGINAL GREATSWORD · RING CORE",
+  "year": "2026",
+  "material": "3D 列印、壓克力導光條、可定址燈條（設計稿，尚未打樣）",
+  "note": "琥珀色雷火系。環座裡一顆霧面核心，三支空心支架走線；環內光圈和劍身血槽的導光條一路亮到劍尖。全長約 1.70 m。",
+  "glb": "models/sword_b.glb",
+  "tone": "#ffb347",
+  "pos": [
+   13.2,
+   -7.4
+  ],
+  "size": 6.5,
+  "rot": -0.8,
+  "float": 0.35,
+  "explode": true,
+  "emis": 0.9,
+  "pending": false,
+  "layer": true,
+  "power": "sword"
+ },
+ {
+  "id": "sword_c",
+  "name": "原創大劍・層羽",
+  "en": "ORIGINAL GREATSWORD · LAYERED PLUME",
+  "year": "2026",
+  "material": "3D 列印、壓克力導光條、可定址燈條（設計稿，尚未打樣）",
+  "note": "紫色星辰系。主刃中縫紫色光條，六片可拆的珠光白羽片鎖在根座上，每片根部一顆燈；護手後方圓筒是電路艙。全長約 1.89 m。",
+  "glb": "models/sword_c.glb",
+  "tone": "#b98cff",
+  "pos": [
+   3.9,
+   -11.4
+  ],
+  "size": 6.5,
+  "rot": 2.2,
+  "float": 0.35,
+  "explode": true,
+  "emis": 0.9,
+  "pending": false,
+  "layer": true,
+  "power": "sword"
+ }
+]

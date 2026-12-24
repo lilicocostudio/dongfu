@@ -1,0 +1,29 @@
+// 洞府的聲音匯流排：環境 BGM（loop）、機器音效（fx：點火 → 穩態循環 → 停機）。track() 留給之後的曲子。
+// 全部聲音先過總音量（可到 150%）→ 壓縮器（防爆音）→ 喇叭。放送（SoundCloud）播放時呼叫 duck(true)，洞府自己的聲音全部停。
+export function createMusic(){
+ const AC=window.AudioContext||window.webkitAudioContext;let ac=null,master=null,vol=1,ducked=false,bgm=null,trk=null;
+ try{const v=parseFloat(localStorage.getItem('df_vol'));if(isFinite(v))vol=Math.min(1.5,Math.max(0,v));}catch(e){}
+ function ctx(){if(!ac&&AC){ac=new AC();master=ac.createGain();const cp=ac.createDynamicsCompressor();cp.threshold.value=-10;cp.knee.value=6;cp.ratio.value=12;cp.attack.value=.003;cp.release.value=.2;master.connect(cp).connect(ac.destination);apply();}if(ac&&ac.state==='suspended')ac.resume().catch(()=>{});return ac;}
+ function apply(){if(master)master.gain.setTargetAtTime(ducked?0:vol,ac.currentTime,ducked?.35:.9);}   // 讓路時約 1 秒淡出，回來約 2–3 秒淡入
+ async function load(url){const a=ctx();const buf=await (await fetch(url)).arrayBuffer();return await a.decodeAudioData(buf);}
+ function start(buf,loop){const s=ac.createBufferSource();s.buffer=buf;s.loop=loop;const g=ac.createGain(),an=ac.createAnalyser();an.fftSize=2048;s.connect(g).connect(an).connect(master);s.start();return {s,g,an,t0:ac.currentTime,stop(){try{s.stop();}catch(e){}}};}
+ // ---- 機器音效：audio/fx/<名字>_ignite.ogg、_loop.ogg、_off.ogg。第一次啟動才下載 ----
+ const FX={};
+ function fxGet(k){return FX[k]||(FX[k]={v:1,want:false,g:null,src:[],p:null,b:null});}
+ function fxLoad(k){const f=fxGet(k);if(!f.p)f.p=Promise.all(['ignite','loop','off'].map(n=>load('audio/fx/'+k+'_'+n+'.ogg'))).then(b=>{f.b=b;}).catch(()=>{f.p=null;});return f.p.then(()=>f);}
+ function fxKill(f,t){const g=f.g,src=f.src;f.g=null;f.src=[];if(!g)return;g.gain.cancelScheduledValues(t);g.gain.setTargetAtTime(0,t,.1);setTimeout(()=>{src.forEach(s=>{try{s.stop();}catch(e){}});try{g.disconnect();}catch(e){}},700);}
+ function fxOn(k){const f=fxGet(k);f.want=true;if(!ctx())return;fxLoad(k).then(()=>{if(!f.b||!f.want)return;const t=ac.currentTime+.02,d=f.b[0].duration,X=.6;fxKill(f,t);
+   const g=ac.createGain();g.gain.value=f.v;g.connect(master);const mk=(buf,loop)=>{const s=ac.createBufferSource(),q=ac.createGain();s.buffer=buf;s.loop=loop;s.connect(q).connect(g);return [s,q];};
+   const [a,ga]=mk(f.b[0],false),[l,gl]=mk(f.b[1],true);ga.gain.setValueAtTime(1,t+d-X);ga.gain.linearRampToValueAtTime(0,t+d);gl.gain.setValueAtTime(0,t+d-X);gl.gain.linearRampToValueAtTime(1,t+d);a.start(t);l.start(t+d-X);f.g=g;f.src=[a,l];f.state='on';});}
+ function fxOff(k){const f=fxGet(k);f.want=false;if(!ac||!f.b||!f.g||f.state!=='on')return;const t=ac.currentTime;fxKill(f,t);const g=ac.createGain();g.gain.value=f.v;g.connect(master);const s=ac.createBufferSource();s.buffer=f.b[2];s.connect(g);s.start(t);f.g=g;f.src=[s];f.state='off';s.onended=()=>{if(f.g===g){f.g=null;f.src=[];f.state='';try{g.disconnect();}catch(e){}}};}
+ function fxVol(k,v){const f=fxGet(k);v=Math.max(0,Math.min(1,v));if(Math.abs(v-f.v)<.004)return;f.v=v;if(f.g&&ac)f.g.gain.setTargetAtTime(v,ac.currentTime,.12);}
+ return {
+  fxOn,fxOff,fxVol,fxState(k){const f=FX[k];return f?{state:f.state||'',want:f.want,loaded:!!f.b,v:+f.v.toFixed(3),live:!!f.g}:null;},
+  get volume(){return vol;},set volume(v){vol=Math.min(1.5,Math.max(0,+v||0));try{localStorage.setItem('df_vol',String(vol));}catch(e){}apply();},
+  duck(on){ducked=!!on;apply();},resume(){if(ac)ctx();},
+  // 環境 BGM：無縫循環的 ogg
+  async loop(url){const buf=await load(url);if(bgm)bgm.stop();bgm=start(buf,true);bgm.g.gain.setValueAtTime(0,ac.currentTime);bgm.g.gain.linearRampToValueAtTime(.8,ac.currentTime+3);return bgm;},stopLoop(){if(!bgm)return;const b=bgm;bgm=null;b.g.gain.setTargetAtTime(0,ac.currentTime,.25);setTimeout(()=>b.stop(),1200);},get looping(){return !!bgm;},get ducked(){return ducked;},
+  // 派對陣法曲：固定 BPM，beats 是節拍時間表（秒）。回傳的物件有 an（AnalyserNode）和 time()，給燈網當節拍來源
+  async track(url,meta){if(trk)trk.stop();const t=start(await load(url),true);trk=Object.assign(t,{meta:meta||{},time:()=>(ac.currentTime-t.t0)%t.s.buffer.duration});return trk;},stopTrack(){if(trk)trk.stop();trk=null;},
+  get ac(){return ac;}};
+}

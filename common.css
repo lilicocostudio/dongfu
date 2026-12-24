@@ -1,0 +1,10 @@
+@font-face{font-family:"GenWan";src:url(fonts/genwan.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"NotoSerifTC";src:url(fonts/serif.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"NotoSansTC";src:url(fonts/sans.woff2) format("woff2");font-weight:400;font-display:swap}
+:root{--bg:#0b0d12;--ink:#ece6da;--dim:#9a968c;--gold:#c9b26f}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--bg);color:var(--ink);font-family:"NotoSerifTC",serif;font-weight:400;overflow:hidden}
+.brand{font-family:"GenWan",serif;font-weight:600;text-transform:uppercase;letter-spacing:.2em}
+.small{font-family:"NotoSansTC",sans-serif;font-size:12px;color:var(--dim)}
+button,a.btn{font:inherit;font-family:"GenWan",serif;font-weight:600;letter-spacing:.12em;color:var(--ink);background:rgba(20,22,30,.7);border:1px solid rgba(236,230,218,.35);padding:12px 20px;border-radius:2px;cursor:pointer;text-decoration:none;display:inline-block;backdrop-filter:blur(6px)}
+button:hover,a.btn:hover{border-color:var(--gold);color:var(--gold)}

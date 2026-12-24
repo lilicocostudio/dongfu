@@ -1,0 +1,36 @@
+[
+ {
+  "id": "stellarator",
+  "name": "仿星器",
+  "en": "STELLARATOR · W7-X",
+  "year": "2026",
+  "material": "待里子補",
+  "note": "Wendelstein 7-X 線圈與電漿體的 Rhino 精模，轉成 glb 展示。",
+  "glb": "models/stellarator.glb",
+  "thumb": "models/thumb_stellarator.png",
+  "tone": "#d98a4e",
+  "cam": [
+   2.6,
+   1.5,
+   2.6
+  ],
+  "pending": false
+ },
+ {
+  "id": "cockpit",
+  "name": "原創科幻座艙",
+  "en": "ORIGINAL COCKPIT",
+  "year": "2026",
+  "material": "待里子補",
+  "note": "原創座艙凍結版（12/03），為展場座艙道具的建模檔。",
+  "glb": "models/cockpit.glb",
+  "thumb": "models/thumb_cockpit.png",
+  "tone": "#6fa8c9",
+  "cam": [
+   3,
+   1.6,
+   3
+  ],
+  "pending": false
+ }
+]

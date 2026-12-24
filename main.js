@@ -1,0 +1,340 @@
+import * as THREE from 'three';
+import {createEar} from './ear.js';
+import {createMusic} from './music.js';
+import {createCast} from './cast.js';
+import {GLTFLoader} from 'three/addons/GLTFLoader.js';
+import {DRACOLoader} from 'three/addons/DRACOLoader.js';
+import {EffectComposer} from './vendor/postprocessing/EffectComposer.js';
+import {RenderPass} from './vendor/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from './vendor/postprocessing/UnrealBloomPass.js';
+import {BokehPass} from './vendor/postprocessing/BokehPass.js';
+import {OutputPass} from './vendor/postprocessing/OutputPass.js';
+import * as W from './world.js';
+import {buildPalace,attachSilhouette,attachEmblem,attachGen2,buildGen2Mountain,buildWasteland,shaft} from './palace.js';
+import {buildWorkshop,HALL} from './forge.js';
+import {createRelics} from './relics.js';
+const LINKS={L:'https://lithiumsoundsystem.github.io/',R:'https://lilicocostudio.github.io/'};
+const $=id=>document.getElementById(id),tick=()=>new Promise(r=>setTimeout(r,0));
+const QS=new URLSearchParams(location.search);
+// 小鋰烯解封版開關：預設關閉（封印剪影）。2/2 之後把 false 改成 true。草稿可用 ?unseal=1 預覽。
+const UNSEALED=false;
+const gltfL=new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath('./vendor/draco/'));
+const cv=$('c');let renderer;
+try{renderer=new THREE.WebGLRenderer({canvas:cv,antialias:false,powerPreference:'high-performance'});}catch(e){$('nogl').style.display='grid';$('seal').style.display='none';throw e;}
+const mobile=matchMedia('(pointer:coarse)').matches||innerWidth<760;
+renderer.setPixelRatio(Math.min(devicePixelRatio,mobile?1.25:1.5));renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;
+const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(60,1,.1,420);
+const FOG=0x04070c;scene.fog=new THREE.FogExp2(FOG,.02);scene.background=new THREE.Color(FOG);
+// ---- 結界載入畫面 ----
+const svg=$('sealSvg'),rings_=[];
+for(let i=0;i<7;i++){const r=40+i*24,c=document.createElementNS('http://www.w3.org/2000/svg','circle');c.setAttribute('r',r);c.setAttribute('stroke-dasharray',2*Math.PI*r);c.setAttribute('stroke-dashoffset',2*Math.PI*r);if(i%2)c.setAttribute('class','rune');svg.append(c);rings_.push(c);}
+for(let i=0;i<12;i++){const a=i/12*6.283,p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d',`M${Math.cos(a)*40} ${Math.sin(a)*40}L${Math.cos(a)*184} ${Math.sin(a)*184}`);p.setAttribute('stroke-dasharray',150);p.setAttribute('stroke-dashoffset',150);p.style.opacity=.7;svg.append(p);rings_.push(p);}
+const setProg=f=>{const n=rings_.length;rings_.forEach((c,i)=>{const k=Math.min(1,Math.max(0,f*(n+4)-i));const len=+c.getAttribute('stroke-dasharray');c.setAttribute('stroke-dashoffset',len*(1-k));});};
+const PJ=window.PoJin&&document.getElementById('pj')?window.PoJin:null;   // 破禁載入頁（pojin/）；沒有它就用原本的結界
+const setProg0=setProg,setProgAll=f=>{setProg0(f);if(PJ)PJ.setProgress(f);};
+setProgAll(0);
+// ---- UI ----
+const HINT0=matchMedia('(pointer:coarse)').matches?'左下按住拖曳移動・右邊滑動轉頭・輕點法寶細看・雙指撥開前進':'WASD 移動・右鍵拖曳轉頭・滾輪前進後退';
+const ui={
+ hint(t){const h=$('hint');h.firstElementChild.textContent=t;h.style.display=t?'block':'none';h.classList.remove('fade');},
+ showSlip(it){const s=$('slip');s.querySelector('h2').textContent=it.name;s.querySelector('.en').textContent=it.en;
+  s.querySelector('dl').innerHTML=`<dt>年份</dt><dd>${it.year}</dd><dt>材質工法</dt><dd>${it.material}</dd><dt>說明</dt><dd>${it.note}</dd>`+(it.specs?`<dt>規格</dt><dd>${it.specs}</dd>`:'')+(it.link?`<dt>去處</dt><dd><a href="${it.link}" style="color:#c9b26f">${it.linkText||'前往'}</a></dd>`:'');s.querySelector('.pend').style.display=it.pending?'inline-block':'none';$('slipEx').style.display=it.explode?'inline-block':'none';$('slipPlay').style.display=it.play?'inline-block':'none';$('slipCol').style.display=it.orbs?'inline-block':'none';cast.show(it.id==='lixi1');$('slipGame').style.display=it.game?'inline-block':'none';$('slipGame').textContent='挑戰（G）';$('slipPow').style.display=it.power?'inline-block':'none';ui.powName=it.power==='sword'?'充能':'啟動';$('slipPow').textContent=(()=>{const q=relics.list.find(q=>q.it===it);return q&&q.pw&&q.pw.dir>0;})()?'關閉（R）':ui.powName+'（R）';this.setEx(false);s.classList.add('on');},
+ setEx(on){$('slipEx').textContent=on?'組回（E）':'拆解（E）';},
+ hideSlip(){$('slip').classList.remove('on');},
+ _mini:null,showMini(it,loading){const m=$('mini');if(it===this._mini&&!loading)return;this._mini=it;if(!it){m.classList.remove('on');return;}m.querySelector('b').textContent=it.name;m.querySelector('span').textContent=it.en;m.querySelector('i').textContent=loading?'法寶顯形中…':'點選招來細看';m.classList.add('on');}};
+ui.hint('');
+// ---- 資源 ----
+const [items,glyph]=await Promise.all([fetch('models/relics.json').then(r=>r.json()),fetch('logo_glyph.json').then(r=>r.json())]);
+const texL=new THREE.TextureLoader();const ltex=async u=>{const t=await texL.loadAsync(u);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;};
+const [logoTex,signTex]=await Promise.all([ltex('img/logo_lithium.webp'),ltex('img/logo_lilicoco.webp')]);
+// 結界陣紋：從 LOGO 液態字的線條長出來
+{const S=250,hh=S/glyph.aspect;for(const rings of glyph.polys)for(const ring of rings){const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d','M'+ring.map(q=>((q[0]-.5)*S).toFixed(1)+' '+((.5-q[1])*hh).toFixed(1)).join('L')+'Z');p.setAttribute('pathLength',1000);p.setAttribute('stroke-dasharray',1000);p.setAttribute('stroke-dashoffset',1000);p.setAttribute('class','glyph');svg.append(p);rings_.unshift(p);}}
+if(document.fonts){try{await Promise.all([document.fonts.load('600 40px GenWan'),document.fonts.load('400 16px NotoSerifTC')]);}catch(e){}}
+setProgAll(.08);await tick();
+const env=W.buildEnv(renderer);scene.environment=env;scene.environmentIntensity=.22;setProgAll(.15);await tick();
+const sky=W.buildSky();scene.add(sky.mesh);
+const terrain=W.buildTerrain();scene.add(terrain);setProgAll(.35);await tick();
+const flora=W.buildFlora();scene.add(flora);setProgAll(.45);await tick();
+const tree=W.buildTree(new THREE.Vector3(-14.5,0,7));scene.add(tree);
+const wf=W.buildWaterfall();scene.add(wf);const ZIP={A:{x:8,z:25.5},B:{x:-8.5,z:10}},zip=W.buildZipline(ZIP.A,ZIP.B,3,5);/* 出發塔在南邊高台（出生點旁），滑到滑索台旁邊的接收塔 */scene.add(zip);setProgAll(.55);await tick();
+scene.add(new THREE.HemisphereLight(0x5f7fb8,0x16121c,.55));
+const moon=new THREE.DirectionalLight(0x8fb0ff,.7);moon.position.set(-12,25,18);scene.add(moon);
+const wasteLight=new THREE.PointLight(0xff6a30,32,60);wasteLight.position.set(0,6,-26);scene.add(wasteLight);
+const flash=new THREE.PointLight(0x8fb8ff,0,160);flash.position.set(0,30,-50);scene.add(flash);
+const spring=W.waterMaterial('.01,.04,.12','.16,.34,.75');const sp=new THREE.Mesh(new THREE.CircleGeometry(3.4,48),spring.m);sp.rotation.x=-Math.PI/2;sp.position.set(W.SPRING.x,.02,W.SPRING.z);scene.add(sp);
+const pond=W.waterMaterial('.01,.05,.08','.1,.3,.45');const pd=new THREE.Mesh(new THREE.CircleGeometry(4.8,40),pond.m);pd.rotation.x=-Math.PI/2;pd.position.set(W.POND.x,.0,W.POND.z);scene.add(pd);
+const aura=W.makePoints(240,[42,38],0x8ac4ff,.3,[.3,9]);aura.position.set(0,0,2);scene.add(aura);
+const aura2=W.makePoints(110,[42,38],0xb890ff,.34,[.3,7]);aura2.position.set(0,0,2);scene.add(aura2);
+// 體積光：月光束
+const shafts=[];for(const [x,z,rz,rx] of [[-6,5,.35,.1],[4,-2,.28,-.12],[-13,-6,.4,.2],[11,9,.3,.05]]){const s=shaft(0x7fa8ff,.6,4.2,34,.11);s.position.set(x+10*Math.sin(rz),31,z);s.rotation.set(rx,0,rz);scene.add(s);shafts.push(s);}
+const palace=buildPalace(env,glyph,logoTex);scene.add(palace);const gen2=buildGen2Mountain(env);gen2.position.set(0,10,W.PALACE_Z-112);scene.add(gen2);attachEmblem(palace,(await gltfL.loadAsync('models/emblem.glb')).scene,env);shafts.push(palace.userData.shaft);setProgAll(.72);await tick();
+const waste=buildWasteland(env);scene.add(waste);
+const WS={x:18,z:-3,ry:-Math.PI/2+.12};
+const ws=buildWorkshop(signTex);ws.position.set(WS.x,W.H(WS.x,WS.z)-.05,WS.z);ws.rotation.y=WS.ry;scene.add(ws);ws.updateMatrixWorld(true);ws.userData.holo=ws.getObjectByName('holo');ws.userData.door=ws.getObjectByName('door');
+// 煉器坊的小房間後半、整個大廠房都挖進山裡：把這兩塊範圍內的地形壓到地板底下，不然山坡會穿進室內
+{terrain.updateMatrixWorld(true);const P=terrain.geometry.attributes.position,inv=ws.matrixWorld.clone().invert(),tin=terrain.matrixWorld.clone().invert(),p=new THREE.Vector3(),l=new THREE.Vector3(),fy=ws.position.y-.35,ss=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
+ for(let i=0;i<P.count;i++){p.fromBufferAttribute(P,i).applyMatrix4(terrain.matrixWorld);if(p.y<=fy)continue;l.copy(p).applyMatrix4(inv);const dx=Math.abs(l.x)-6.2,dz=Math.max(-4.9-l.z,l.z-4.6),d=Math.min(Math.max(dx,dz),Math.max(Math.abs(l.x)-(HALL.x+1.2),HALL.z1-1.2-l.z,l.z+3));if(d>2.2)continue;const k=1-ss(0,2.2,d);p.y=p.y+(fy-p.y)*k;p.applyMatrix4(tin);P.setXYZ(i,p.x,p.y,p.z);}
+ P.needsUpdate=true;terrain.geometry.computeVertexNormals();terrain.geometry.computeBoundingSphere();}
+const wsInv=ws.matrixWorld.clone().invert(),lv=new THREE.Vector3();
+const wsLocal=(x,z)=>lv.set(x,ws.position.y,z).applyMatrix4(wsInv);
+const inWs=(x,z)=>{const l=wsLocal(x,z);if(Math.abs(l.x)<4.3&&l.z>-2.7&&l.z<9.5&&(l.z<4||Math.abs(l.x)<1.9||l.z>5.2))return true;   // 小房間和門口
+ if(l.x>HALL.gate[0]+.5&&l.x<HALL.gate[1]-.5&&l.z<=-2.7&&l.z>HALL.z0-.7)return true;   // 後牆的門洞
+ if(l.x>-HALL.x+2.6&&l.x<-HALL.x+4.7&&l.z<HALL.z0-.9&&l.z>HALL.z0-9.4)return false;   // 上天橋的階梯
+ return Math.abs(l.x)<HALL.x-.9&&l.z<=HALL.z0-.6&&l.z>HALL.z1+.9&&Math.hypot(l.x-HALL.ring[0],l.z-HALL.ring[1])>HALL.dais+.9;};   // 大廠房（繞開中央煉器環的台座）
+const onFloor=(x,z)=>{const l=wsLocal(x,z);return (Math.abs(l.x)<5.4&&l.z>-3.9&&l.z<4.2)||(Math.abs(l.x)<HALL.x+.4&&l.z<=-3.9&&l.z>HALL.z1-.4);};
+setProgAll(.85);await tick();
+// 傳音符
+const tp=tree.userData.tips[4],tal=new THREE.Mesh(new THREE.PlaneGeometry(.9,1.8),new THREE.MeshBasicMaterial({map:W.talismanTexture(),side:2,color:0xb8b8b8}));
+const talG=new THREE.Group();talG.add(tal);tal.position.y=-1.1;talG.position.set(tree.position.x+tp.x,tree.position.y+tp.y-.4,tree.position.z+tp.z);scene.add(talG);
+const talHit=new THREE.Mesh(new THREE.SphereGeometry(1.4,8,6),new THREE.MeshBasicMaterial({visible:false}));talHit.position.y=-1.2;talHit.userData.id='talisman';talG.add(talHit);
+const gc=document.createElement('canvas');gc.width=gc.height=128;const gx=gc.getContext('2d'),gr=gx.createRadialGradient(64,64,0,64,64,64);gr.addColorStop(0,'rgba(255,255,255,.9)');gr.addColorStop(.4,'rgba(255,255,255,.25)');gr.addColorStop(1,'rgba(255,255,255,0)');gx.fillStyle=gr;gx.fillRect(0,0,128,128);
+const glowTex=new THREE.CanvasTexture(gc);
+// ---- 導航 ----
+const nav={x:0,z:25,yaw:0,pitch:.1,y:0,alt:0};let inMode='explore',glide=null,flyV=0;const ALT_MAX=58,insCam={dir:new THREE.Vector3(),dist:6};
+const groundY=(x,z)=>onFloor(x,z)?ws.position.y+.9:W.H(x,z);nav.y=groundY(nav.x,nav.z)+1.7;
+const blocks=[[tree.position.x,tree.position.z,1.7],...items.filter(i=>!i.small&&i.pos&&!i.float&&!i.creature).map(i=>[i.pos[0],i.pos[1],Math.min(3.2,i.size*.3)])];
+const allowed=(x,z)=>{if(inWs(x,z))return true;if(onFloor(x,z))return false;for(const b of blocks)if((x-b[0])**2+(z-b[1])**2<b[2]*b[2])return false;const d=Math.hypot(x/20,(z-2)/18);if(d<1&&z>-12)return true;const hw=7+Math.max(0,-z-16)*.7;return z>-24&&z<=-8&&Math.abs(x)<Math.min(hw-3,12);};
+// 飛行時的範圍：整個谷地加荒原上空，不能穿過殿體和山壁
+const allowedAir=(x,z)=>{{const l=wsLocal(x,z),ey=nav.y-ws.position.y;   // 飛著的時候也不能穿過大廠房的牆：屋頂以下只能待在廠房裡面，或從門洞（門楣以下）進出
+  if(Math.abs(l.x)<HALL.x+.7&&l.z<HALL.z0+.5&&l.z>HALL.z1-.7&&ey<HALL.h+2.4)return (Math.abs(l.x)<HALL.x-.9&&l.z<=HALL.z0-.6&&l.z>HALL.z1+.9)||(ey<4.7&&l.x>HALL.gate[0]+.5&&l.x<HALL.gate[1]-.5&&l.z>HALL.z0-.7);}
+ if(Math.abs(x)<17&&z<-27&&z>-52&&nav.alt<50)return false;if(Math.hypot(x/27,(z-2)/25)<1)return true;return z<=2&&z>-36&&Math.abs(x)<24;};
+const allowedG=allowed;
+function walk(dx,dz){const allowed=nav.alt>4?allowedAir:allowedG;if(allowed(nav.x+dx,nav.z+dz)){nav.x+=dx;nav.z+=dz;}else if(allowed(nav.x+dx,nav.z))nav.x+=dx;else if(allowed(nav.x,nav.z+dz))nav.z+=dz;}
+function applyNav(dt){let gy=groundY(nav.x,nav.z);if(nav.alt>4)gy=Math.min(gy,2.5);const ty=gy+1.7+nav.alt;nav.y+=(ty-nav.y)*Math.min(1,dt*6);camera.position.set(nav.x,nav.y,nav.z);camera.rotation.set(nav.pitch,nav.yaw,0,'YXZ');}
+const isInside=()=>{const l=wsLocal(nav.x,nav.z);return (Math.abs(l.x)<5&&l.z<4.4&&l.z>-3.6)||(Math.abs(l.x)<HALL.x+.2&&l.z<=-3.6&&l.z>HALL.z1-.2);};
+// ---- 鎮府法寶 ----
+const relics=createRelics({calm:()=>RMOTION||$('deskCalm').checked,scene,camera,items,ui,glowTex,env,wsMatrix:ws.matrixWorld,inside:isInside,high:()=>nav.alt>9,walkable:(x,z)=>Math.hypot(x,z-17)>4&&[[0,0],[2.4,0],[-2.4,0],[0,2.4],[0,-2.4]].every(o=>allowed(x+o[0],z+o[1])&&!inWs(x+o[0],z+o[1])),ground:(x,z)=>groundY(x,z),occluders:()=>[['tree',{children:[tree]}],['palace',palace],['ws',ws],['waste',waste]],onMode:m=>{inMode=m;if(m==='inspect'){flyV=0;vel.x=vel.z=0;glide=null;const r=relics.ins.r;r.g.getWorldPosition(insCam.dir);const cy=insCam.dir.y+(r.it.small?0:r.it.size*.5);insCam.dir.set(nav.x-insCam.dir.x,0,nav.z-insCam.dir.z).normalize();insCam.dir.y=r.it.small?.25:.2;insCam.dir.normalize();insCam.dist=Math.hypot(nav.x-r.g.position.x,nav.z-r.g.position.z);if(document.pointerLockElement)document.exitPointerLock();$('hint').classList.remove('fade');}else{ui.hint('');stopEdge();syncLook();}}});
+setProgAll(1);
+// ---- 後製：光暈、景深 ----
+const FX=QS.get('fx')!=='0';let composer=null,bokeh=null,bloom=null;
+if(FX){composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));
+ if(!mobile&&QS.get('dof')!=='0'){bokeh=new BokehPass(scene,camera,{focus:14,aperture:.00009,maxblur:.0065});composer.addPass(bokeh);}
+ bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth/2,innerHeight/2),mobile?.45:.5,.6,.82);composer.addPass(bloom);composer.addPass(new OutputPass());}
+// ---- input：WASD 移動、游標移動直接轉向（不鎖定滑鼠）、滾輪沿視線拉伸 ----
+const ptrs=new Map();let drag=null,pinch=0,joy=null,fovZoom=1;const locked=false;const ray=new THREE.Raycaster(),mv=new THREE.Vector2(),vel={x:0,z:0};
+const hot=[];palace.traverse(o=>{if(o.userData.id==='palace')hot.push(o)});ws.traverse(o=>{if(o.userData.id)hot.push(o)});hot.push(talHit,...relics.hits);
+// ---- 派對陣法：殿前地面的陣圖。走近才下載燈網和燈效程式（party.js、party/leds.json） ----
+const PARTY={x:0,z:-3,b:0};let party=null,partyP=null,partyHint=false;
+{const c=document.createElement('canvas');c.width=c.height=512;const x=c.getContext('2d');x.translate(256,256);x.strokeStyle='#fff';x.lineCap='round';const ring=(r,w)=>{x.lineWidth=w;x.beginPath();x.arc(0,0,r,0,6.2832);x.stroke();};ring(240,5);ring(224,1.5);ring(120,3);ring(40,2);
+ x.lineWidth=3;for(let k=0;k<2;k++){x.beginPath();for(let i=0;i<=4;i++){const a=i/4*6.2832+k*.7854;x[i?'lineTo':'moveTo'](Math.cos(a)*224,Math.sin(a)*224);}x.stroke();}for(let i=0;i<16;i++){const a=i/16*6.2832;x.beginPath();x.moveTo(Math.cos(a)*120,Math.sin(a)*120);x.lineTo(Math.cos(a+.2)*170,Math.sin(a+.2)*170);x.lineTo(Math.cos(a)*224,Math.sin(a)*224);x.stroke();}
+ const tx=new THREE.CanvasTexture(c);tx.colorSpace=THREE.SRGBColorSpace;const gy=W.H(PARTY.x,PARTY.z);
+ const gl=new THREE.Mesh(new THREE.PlaneGeometry(7.6,7.6),new THREE.MeshBasicMaterial({map:tx,color:0x8a6cff,transparent:true,opacity:.6,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));gl.rotation.x=-Math.PI/2;gl.position.set(PARTY.x,gy+.09,PARTY.z);scene.add(gl);PARTY.glyph=gl;
+ // 光柱＋往上飄的光點：從出生點就看得到這一圈可以互動
+ const bu={t:{value:0},k:{value:1}},beam=new THREE.Mesh(new THREE.CylinderGeometry(3.2,3.7,16,40,1,true),new THREE.ShaderMaterial({uniforms:bu,transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,fog:false,vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 v;uniform float t,k;void main(){float s=.55+.45*sin(v.x*75.4+t*.6)*sin(v.x*31.4-t*.9);float a=pow(1.-v.y,1.6)*(.4+.3*s)*k*(.8+.2*sin(t*1.6));gl_FragColor=vec4(vec3(.55,.42,1.)*a,a);}'}));beam.position.set(PARTY.x,gy+8,PARTY.z);scene.add(beam);PARTY.beam=bu;
+ const MN=70,mp=new Float32Array(MN*3),ms=[];for(let i=0;i<MN;i++){const a=Math.random()*6.2832,r=1+Math.random()*2.6;ms.push([Math.cos(a)*r,Math.sin(a)*r,Math.random()*14,.6+Math.random()*1.2]);}
+ const mg=new THREE.BufferGeometry();mg.setAttribute('position',new THREE.BufferAttribute(mp,3));const motes=new THREE.Points(mg,new THREE.PointsMaterial({color:0xc4b4ff,size:.6,map:glowTex,transparent:true,opacity:.9,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));motes.position.set(PARTY.x,gy,PARTY.z);motes.frustumCulled=false;scene.add(motes);
+ PARTY.motes=(dt)=>{for(let i=0;i<MN;i++){const m=ms[i];m[2]=(m[2]+dt*m[3])%14;mp[i*3]=m[0];mp[i*3+1]=m[2];mp[i*3+2]=m[1];}mg.attributes.position.needsUpdate=true;};
+ const hit=new THREE.Mesh(new THREE.CylinderGeometry(3.6,3.6,.5,20),new THREE.MeshBasicMaterial({visible:false}));hit.position.set(PARTY.x,gy+.25,PARTY.z);hit.userData.id='party';scene.add(hit);hot.push(hit);PARTY.y=gy;}
+const partySound={kick(){if(!ac||!soundOn||ear.on)return;const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime;o.frequency.setValueAtTime(150,n);o.frequency.exponentialRampToValueAtTime(44,n+.12);g.gain.setValueAtTime(.5,n);g.gain.exponentialRampToValueAtTime(.001,n+.32);o.connect(g).connect(ac.destination);o.start(n);o.stop(n+.34);},
+ noise(d,v,f){if(!ac||!soundOn||ear.on)return;const n=ac.currentTime,b=ac.createBuffer(1,Math.floor(ac.sampleRate*d),ac.sampleRate),a=b.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=(Math.random()*2-1)*Math.pow(1-i/a.length,2);const s=ac.createBufferSource(),g=ac.createGain(),h=ac.createBiquadFilter();h.type='highpass';h.frequency.value=f;s.buffer=b;g.gain.value=v;s.connect(h).connect(g).connect(ac.destination);s.start(n);},
+ snare(){this.noise(.14,.16,1800);},hat(){this.noise(.04,.07,7000);}};
+function loadParty(){return partyP||(partyP=Promise.all([import('./party.js'),fetch('./party/leds.json').then(r=>r.json())]).then(([m,leds])=>{party=m.createParty({scene,glowTex,center:{x:PARTY.x,z:PARTY.z-4},groundY:PARTY.y+1.2,mobile,leds,sound:null});buildDesk();return party;}).catch(e=>{partyP=null;console.error('party',e);return null;}));}
+function buildDesk(){const H=$('deskHits');party.HITS.forEach((nm,i)=>{const b=document.createElement('button');b.innerHTML=nm+'<small>'+(i+1)+'</small>';const dn=e=>{e.preventDefault();b.classList.add('dn');party.hit(i,true);try{b.setPointerCapture(e.pointerId);}catch(_){}},up=()=>{if(b.classList.contains('dn')){b.classList.remove('dn');party.hit(i,false);}};b.addEventListener('pointerdown',dn);b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('lostpointercapture',up);H.appendChild(b);});PARTY.btn=[...H.children];
+ for(const [id,k] of [['dkBright','bright'],['dkDens','dens'],['dkSpeed','speed']]){const el=$(id);el.addEventListener('input',()=>party.set(k,el.value));el.addEventListener('change',()=>el.blur());}
+ ['linear-gradient(90deg,#db0a1f,#6b52ff)','linear-gradient(90deg,#0d8cff,#4dfff2)','linear-gradient(90deg,#ff8c0d,#ffd94d)','linear-gradient(90deg,#59ff0d,#0dff80)'].forEach((bg,i)=>{const b=document.createElement('button');b.style.background=bg;b.title='配色 '+(i+1);b.onclick=()=>party.set('pal',i);$('deskPal').appendChild(b);});
+ $('deskAuto').onclick=()=>{party.set('auto',!party.st.auto);};$('deskCalm').onchange=e=>{party.set('calm',e.target.checked);e.target.blur();};$('deskClose').onclick=()=>toggleParty();$('deskSong').onclick=()=>cast.playRandom();const fold=$('deskFold');fold.onclick=()=>{const f=$('desk').classList.toggle('fold');fold.textContent=f?'展開':'收合';};if(matchMedia('(max-width:760px)').matches){$('desk').classList.add('fold');fold.textContent='展開';}}
+async function toggleParty(){if(!(party&&party.on)){const why=sealOn?'先破開結界，才能開陣':inMode==='inspect'?'先按 Esc 收起法寶，再按 F 開陣':inMode!=='explore'?'現在不能開陣，回到洞府裡再按 F':'';if(why){ui.hint(why);return false;}}
+ if(!party)ui.hint('陣法載入中…');const p=await loadParty();if(!p){ui.hint('陣法載入失敗，請重新整理再試');return false;}const on=p.toggle();$('partyBtn').textContent=on?'收陣（F）':'開陣（F）';$('desk').classList.toggle('on',on);if(on){partyHint=false;ui.hint('F 收陣・1–8 打點');if(inMode==='explore')glide={x0:nav.x,z0:nav.z,yaw0:nav.yaw,p0:nav.pitch,a0:nav.alt,x:PARTY.x,z:PARTY.z+24,yaw:Math.round(nav.yaw/6.2832)*6.2832-(innerWidth>760?.2:0),pitch:.2,t:0,d:2.4};}else ui.hint('');return on;}
+$('partyBtn').onclick=e=>{e.currentTarget.blur();toggleParty();};
+// ---- 用麥克風聽：大鋰烯玉簡和控燈台各一顆鈕，共用同一個來源（ear.js）。只在裝置上分析，不錄音不上傳 ----
+const ear=createEar(),RMOTION=matchMedia('(prefers-reduced-motion: reduce)').matches;let earB=0,earO=ear.out;
+const earMsg=t=>document.querySelectorAll('.earMsg').forEach(el=>el.textContent=t);
+ear.onChange=()=>{const mic=ear.out.kind==='mic';document.querySelectorAll('.earBtn').forEach(b=>b.textContent=mic?'停止收音':'用麥克風聽');document.querySelectorAll('.earBox').forEach(b=>b.classList.toggle('on',mic));if(!mic)earMsg('');};
+async function toggleEar(){if(ear.out.kind==='mic'){ear.stop();return;}earMsg('等你允許麥克風…');const r=await ear.mic();earMsg(r.msg);}
+document.querySelectorAll('.earBtn').forEach(b=>b.onclick=()=>{b.blur();toggleEar();});
+document.querySelectorAll('.earSens input').forEach(el=>{el.addEventListener('input',()=>{ear.sens=el.value;document.querySelectorAll('.earSens input').forEach(o=>{if(o!==el)o.value=el.value;});});el.addEventListener('change',()=>el.blur());});
+const micSrc=()=>({kick:earO.kick,snare:earO.snare,hat:earO.hat});
+const NAMES={party:['派對陣法','開陣・內含閃光效果'],palace:['鋰烯殿','LITHIUM SOUNDSYSTEM · 進入'],workshop:['煉器坊','走進煉器坊・看小型作品'],site:['終端機','進入 LILICOCO 鋰鋰釦釦'],sign:['LILICOCO','進入 鋰鋰釦釦官網'],talisman:['傳音符','預約・租借・詢價']};
+function pickAt(nx,ny){mv.set(nx,ny);ray.setFromCamera(mv,camera);const inside=isInside();
+ const r=ray.intersectObjects(hot,false).filter(h=>{const u=h.object.userData;if(u.id==='workshop')return !inside;if(u.id==='site')return inside;if(u.id==='sign')return !inside;if(u.id==='relic'){const it=relics.list[u.idx].it;if(it.small)return inside;return h.distance<it.size*1.2+26+nav.alt*2;}return true;});
+ // 兩件法寶的點擊範圍前後重疊時（例如仿星器浮在座艙正上方），看滑鼠實際壓在哪一件的模型上，不是看誰的隱形範圍比較近
+ if(r.length>1&&r[0].object.userData.id==='relic'){const cs=r.filter(h=>h.object.userData.id==='relic'&&!relics.list[h.object.userData.idx].it.small);if(cs.length>1){let best=null,bd=1e9;for(const h of cs){const m=relics.list[h.object.userData.idx].model;if(!m)continue;const x=ray.intersectObject(m,true)[0];if(x&&x.distance<bd){bd=x.distance;best=h;}}if(best)return best.object;const bx=new THREE.Box3(),tv=new THREE.Vector3();for(const h of cs){const m=relics.list[h.object.userData.idx].model;if(m&&ray.ray.intersectBox(bx.setFromObject(m),tv))return h.object;}}}
+ if(r.length&&r[0].object.userData.id==='workshop'){const s=r.find(h=>h.object.userData.id==='sign');if(s)return s.object;}
+ return r.length?r[0].object:null;}
+const pickHot=e=>pickAt(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);
+const label=$('label'),joyEl=$('joy'),PMAX=1.396;let hover=null;
+// 轉向：目標角度＋一點平滑
+const look={yaw:0,pitch:.1,ex:0,ey:0,over:false,last:null,mx:-1,my:-1};
+const turn=(dx,dy,k)=>{look.yaw-=dx*k;look.pitch=Math.max(-PMAX,Math.min(PMAX,look.pitch-dy*k));};
+const syncLook=()=>{look.yaw=nav.yaw;look.pitch=nav.pitch;};
+const zoomBy=()=>{};
+// ---- 滑鼠：平常只用來指和點，游標移動不轉頭。按住右鍵拖曳轉頭、按住中鍵拖曳平移、滾輪前進後退、左鍵單擊選取 ----
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+let mdrag=null;const endM=()=>{if(!mdrag)return;mdrag=null;cv.style.cursor='default';if(document.pointerLockElement===cv)document.exitPointerLock();};
+const stopEdge=()=>{endM();hover=null;};window.addEventListener('blur',endM);document.addEventListener('visibilitychange',endM);
+cv.addEventListener('mousemove',e=>{if(mdrag)return;if(inMode!=='explore'||sealOn){hover=null;return;}hover=pickHot(e);cv.style.cursor=hover?'pointer':'default';});
+cv.addEventListener('mouseleave',()=>{hover=null;});cv.addEventListener('mousedown',e=>{if(e.button===1)e.preventDefault();});
+// ---- 觸控：左下按住的地方就是搖桿中心（移動）；其他地方單指拖曳轉頭、輕點選取；雙指撥開捏合是前進後退、雙指一起上下是升降 ----
+const tch=new Map(),knob=joyEl.firstElementChild;let jid=null,jc=null;
+const setJoy=(x,y)=>{const R=46,d=Math.hypot(x,y),k=d>R?R/d:1;x*=k;y*=k;knob.style.transform='translate('+x+'px,'+y+'px)';joy={x:x/R,y:y/R};};
+const endJoy=()=>{jid=null;joy=null;knob.style.transform='';joyEl.classList.remove('on');};
+cv.addEventListener('pointerdown',e=>{try{cv.setPointerCapture(e.pointerId);}catch(_){}
+ if(e.pointerType==='mouse'){
+  if(inMode==='inspect'){if(e.button!==1)relics.input.down(e);return;}if(sealOn)return;
+  if(e.button===2||e.button===1){mdrag={b:e.button,x:e.clientX,y:e.clientY};hover=null;cv.style.cursor='none';if(e.button===2&&cv.requestPointerLock){try{const r=cv.requestPointerLock();r&&r.catch&&r.catch(()=>{});}catch(_){}}}
+  else if(e.button===0)drag={x:e.clientX,y:e.clientY,moved:0,id:e.pointerId};return;}
+ tch.set(e.pointerId,{x:e.clientX,y:e.clientY,t:performance.now(),moved:0});
+ if(inMode==='inspect'){ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});if(ptrs.size===2){const [p,q]=[...ptrs.values()];pinch=Math.hypot(p.x-q.x,p.y-q.y);}relics.input.down(e);return;}
+ if(sealOn)return;
+ if(jid===null&&e.clientX<innerWidth*.45&&e.clientY>innerHeight*.4){jid=e.pointerId;jc=[e.clientX,e.clientY];joyEl.style.left=(e.clientX-58)+'px';joyEl.style.top=(e.clientY-58)+'px';joyEl.style.bottom='auto';joyEl.classList.add('on');setJoy(0,0);glide=null;}
+ else pinch=0;});
+cv.addEventListener('pointermove',e=>{
+ if(e.pointerType==='mouse'){if(inMode==='inspect'){relics.input.move(e);return;}
+  if(mdrag){const lk=document.pointerLockElement===cv,dx=lk?e.movementX:e.clientX-mdrag.x,dy=lk?e.movementY:e.clientY-mdrag.y;mdrag.x=e.clientX;mdrag.y=e.clientY;if(Math.abs(dx)>300||Math.abs(dy)>300)return;
+   if(mdrag.b===2){turn(dx,dy,.0032);glide=null;}else{const k=.018*(1+nav.alt*.06),cy=Math.cos(nav.yaw),sy=Math.sin(nav.yaw);nav.x-=cy*dx*k;nav.z+=sy*dx*k;nav.alt=Math.max(0,Math.min(ALT_MAX,nav.alt+dy*k));glide=null;}}
+  else if(drag){drag.moved+=Math.abs(e.clientX-drag.x)+Math.abs(e.clientY-drag.y);drag.x=e.clientX;drag.y=e.clientY;}return;}
+ const p=tch.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;p.moved+=Math.abs(dx)+Math.abs(dy);
+ if(inMode==='inspect'){const q=ptrs.get(e.pointerId);if(q){q.x=e.clientX;q.y=e.clientY;}if(ptrs.size===2){const [m,n]=[...ptrs.values()],d=Math.hypot(m.x-n.x,m.y-n.y);relics.input.pinch(d/(pinch||d));pinch=d;}else relics.input.move(e);return;}
+ if(e.pointerId===jid){setJoy(e.clientX-jc[0],e.clientY-jc[1]);return;}
+ const L=[...tch].filter(([id])=>id!==jid).map(x=>x[1]);
+ if(L.length===1){turn(dx,dy,.0046);if(p.moved>10)glide=null;}
+ else if(L.length===2){const d=Math.hypot(L[0].x-L[1].x,L[0].y-L[1].y);if(pinch)flyV=Math.max(-46,Math.min(46,flyV+(d-pinch)*.5));pinch=d;nav.alt=Math.max(0,Math.min(ALT_MAX,nav.alt-dy*.035));glide=null;}});
+cv.addEventListener('pointerup',e=>{
+ if(e.pointerType==='mouse'){if(inMode==='inspect'){relics.input.up(e);return;}
+  if(mdrag&&e.button===mdrag.b){endM();return;}
+  if(drag&&e.button===0){if(drag.moved<7&&!sealOn){const o=pickHot(e);if(o)act(o.userData);}drag=null;}return;}
+ const p=tch.get(e.pointerId);tch.delete(e.pointerId);
+ if(inMode==='inspect'){ptrs.delete(e.pointerId);pinch=0;relics.input.up(e);return;}ptrs.delete(e.pointerId);
+ if(e.pointerId===jid)endJoy();pinch=0;
+ if(p&&p.moved<10&&performance.now()-p.t<250&&!sealOn){const o=pickHot(e);if(o)act(o.userData);}});
+cv.addEventListener('pointercancel',e=>{tch.delete(e.pointerId);ptrs.delete(e.pointerId);if(e.pointerId===jid)endJoy();drag=null;pinch=0;endM();});
+cv.addEventListener('wheel',e=>{e.preventDefault();if(sealOn){breakSeal();return;}if(inMode==='inspect'){relics.input.wheel(e);return;}flyV=Math.max(-46,Math.min(46,flyV+(e.deltaY>0?-1:1)*(7+nav.alt*.35)));glide=null;},{passive:false});
+$('insBack').onclick=()=>relics.release();
+// 第一次進場的操作提示：3 秒後自己關，點一下也關，之後不再出現
+function showTip(){let seen=false;try{seen=localStorage.getItem('df_tip')==='1';}catch(e){}if(seen||(navigator.webdriver&&QS.get('tip')!=='1'))return;const el=$('tip');el.classList.add('on',matchMedia('(pointer:coarse)').matches?'touch':'mouse');const off=()=>{el.classList.remove('on');try{localStorage.setItem('df_tip','1');}catch(e){}};el.onclick=off;setTimeout(off,QS.get('tip')==='1'?60000:3000);}
+const keys={};
+// 鍵盤：綁在 window，用實體鍵位 e.code 判斷（中文輸入法開著時 e.key 會變成 Process）
+const KN=e=>{const c=e.code||'';if(c.startsWith('Key'))return c.slice(3).toLowerCase();if(c.startsWith('Digit'))return c.slice(5);if(c==='Space')return ' ';if(c.startsWith('Shift'))return 'shift';if(c.startsWith('Arrow'))return c.toLowerCase();if(c==='Enter'||c==='NumpadEnter')return 'enter';if(c==='Escape')return 'escape';const k=e.key||'';return k==='Process'||k==='Unidentified'?'':k.toLowerCase();};
+const KEYNAME={escape:'Escape',enter:'Enter',arrowleft:'ArrowLeft',arrowright:'ArrowRight'};
+window.addEventListener('keydown',e=>{const k=KN(e);if(!k)return;const tg=e.target&&e.target.tagName;if(tg==='INPUT'||tg==='TEXTAREA')return;
+ if(sealOn){if(k==='enter'||k===' ')breakSeal();return;}
+ if(k===' '||k.startsWith('arrow'))e.preventDefault();
+ if(k==='f'&&!e.repeat){toggleParty();return;}
+ if(inMode==='inspect'){if(relics.input.key({key:KEYNAME[k]||k}))e.preventDefault();return;}
+ if(party&&party.on&&k>='1'&&k<='8'){if(!e.repeat){party.hit(+k-1,true);PARTY.btn&&PARTY.btn[+k-1].classList.add('dn');}return;}
+ if(k==='escape'&&$('card').classList.contains('on')){$('card').classList.remove('on');return;}
+ if((k==='e'||k==='enter')&&!e.repeat){if(hover){act(hover.userData);return;}if(relics.near>=0){relics.inspect(relics.near);return;}}
+ keys[k]=true;});
+window.addEventListener('keyup',e=>{const k=KN(e);if(k)keys[k]=false;if(party&&k>='1'&&k<='8'){party.hit(+k-1,false);PARTY.btn&&PARTY.btn[+k-1].classList.remove('dn');}});
+addEventListener('blur',()=>{for(const k in keys)keys[k]=false;});
+function wsWorld(lx,lz){const c=Math.cos(WS.ry),s=Math.sin(WS.ry);return [WS.x+lx*c+lz*s,WS.z-lx*s+lz*c];}
+function standAt(u){let x,z,lx,lz;
+ if(u.id==='palace'){x=0;z=-19;lx=0;lz=W.PALACE_Z;}else if(u.id==='workshop'||u.id==='site'){[x,z]=wsWorld(0,8);[lx,lz]=wsWorld(0,0);}else if(u.id==='talisman'){lx=talG.position.x;lz=talG.position.z;x=lx+4;z=lz+2.5;}
+ else{const it=relics.list[u.idx].it;if(it.small){[x,z]=wsWorld(0,2.5);[lx,lz]=wsWorld(2.5,-1);}else{lx=it.pos[0];lz=it.pos[1];const dx=0-lx,dz=4-lz,l=Math.hypot(dx,dz)||1;let d=it.size*.6+5.5;x=lx+dx/l*d;z=lz+dz/l*d;for(let i=0;i<12&&!allowedG(x,z);i++){d+=.8;x=lx+dx/l*d;z=lz+dz/l*d;}}}
+ return {x,z,yaw:Math.atan2(-(lx-x),-(lz-z))};}
+function flyTo(u){const s=standAt(u),yaw=s.yaw+Math.round((nav.yaw-s.yaw)/6.2832)*6.2832;flyV=0;glide={x0:nav.x,z0:nav.z,yaw0:nav.yaw,p0:nav.pitch,a0:nav.alt,x:s.x,z:s.z,yaw,pitch:.08,t:0,d:1.2+Math.min(2.2,nav.alt/18)};}
+function act(u){if(nav.alt>5){flyTo(u);return;}
+ if(u.id==='palace')leave(LINKS.L);else if(u.id==='site'||u.id==='sign')leave(LINKS.R);
+ else if(u.id==='workshop'){const [x,z]=wsWorld(-.6,2.2);glide={x0:nav.x,z0:nav.z,yaw0:nav.yaw,p0:nav.pitch,x,z,yaw:WS.ry+Math.round((nav.yaw-WS.ry)/6.2832)*6.2832-.25,pitch:.04,t:0,d:2.2};}
+ else if(u.id==='party')toggleParty();
+ else if(u.id==='talisman')$('card').classList.add('on');else if(u.id==='relic')relics.inspect(u.idx);}
+// 離開前記下站的位置（往後退一步），按上一頁回來時直接回到原地，不用再破禁
+function saveSpot(){try{let x=nav.x+Math.sin(nav.yaw)*1.5,z=nav.z+Math.cos(nav.yaw)*1.5;if(!allowed(x,z)){x=nav.x;z=nav.z;}sessionStorage.setItem('df_nav',JSON.stringify({x,z,yaw:nav.yaw,pitch:nav.pitch,alt:nav.alt}));}catch(e){}}
+let leaving=null;function leave(url){saveSpot();$('fade').classList.add('on');leaving=setTimeout(()=>{location.href=url;},1100);}
+function comeBack(){clearTimeout(leaving);stopEdge();for(const k in keys)keys[k]=false;vel.x=vel.z=0;flyV=0;glide=null;requestAnimationFrame(()=>requestAnimationFrame(()=>$('fade').classList.remove('on')));}
+addEventListener('pageshow',e=>{if(e.persisted||$('fade').classList.contains('on'))comeBack();});
+$('slipClose').onclick=()=>relics.release();$('slipEx').onclick=()=>ui.setEx(relics.explode());$('slipPlay').onclick=()=>{if($('slipGame').textContent!=='挑戰（G）'){relics.game();ui.setGame(false);}relics.play();ui.setEx(false);};ui.setGame=on=>{$('slipGame').textContent=on?'結束挑戰（G）':'挑戰（G）';ui.hint(on?'看好亮燈的順序，再照順序點按鈕・G 結束':'');};$('slipGame').onclick=()=>ui.setGame(relics.game());ui.setPow=on=>{$('slipPow').textContent=on?'關閉（R）':(ui.powName||'啟動')+'（R）';};$('slipPow').onclick=()=>{const on=relics.power();if(on!==null)ui.setPow(on);};$('slipCol').onclick=()=>relics.orbNext();$('mini').onclick=()=>{if(relics.near>=0)relics.inspect(relics.near);};
+$('cardClose').onclick=()=>$('card').classList.remove('on');
+$('card').querySelectorAll('[data-t]').forEach(a=>a.onclick=e=>{e.preventDefault();$('cardMsg').textContent='已選「'+a.dataset.t+'」（草稿：連結待里子提供）';});
+// ---- 聲音（預設靜音）----
+let ac=null,soundOn=false;const SYNTH=false;   // 程式合成的底音（47Hz 低頻、合成鼓）全部關掉，等正式配樂做好接 music.js
+const music=createMusic();{const el=$('vol'),show=()=>{$('volN').textContent=Math.round(music.volume*100)+'%';};el.value=Math.round(music.volume*100);show();el.addEventListener('input',()=>{music.volume=el.value/100;show();});el.addEventListener('change',()=>el.blur());}
+// 放送播放時靈音自動停，兩個聲音不疊；停止放送後恢復
+let sndWas=false;const cast=createCast({onLocal(el,on){if(on)ear.media(el);else if(ear.out.kind==='file')ear.stop();},onStart(){sndWas=soundOn;if(soundOn){soundOn=false;$('bSnd').textContent='開啟靈音';}},onEnd(){if(sndWas&&!soundOn){soundOn=true;$('bSnd').textContent='關閉靈音';}sndWas=false;}});let castMats=null;
+// 洞府環境 BGM（audio/bgm.ogg，無縫循環）：破禁之後、使用者點過畫面才下載，淡入。「靈音」按鈕是它的開關，選擇記在 localStorage。
+// 自動化測試預設不播（網址加 ?bgm=1 才播）
+let bgmWant=!(navigator.webdriver&&QS.get('bgm')!=='1'),bgmSt=0,duckWas=false;try{if(localStorage.getItem('df_bgm')==='0')bgmWant=false;}catch(e){}
+const bgmBtn=()=>{$('bSnd').textContent=bgmWant?'關閉靈音':'開啟靈音';};bgmBtn();
+function bgmStart(){if(!bgmWant||bgmSt||sealOn)return;bgmSt=1;music.loop('audio/bgm.ogg').then(()=>{bgmSt=2;if(!bgmWant){music.stopLoop();bgmSt=0;}}).catch(e=>{bgmSt=0;console.error('bgm',e);});}
+window.addEventListener('pointerdown',()=>{music.resume();bgmStart();},true);window.addEventListener('keydown',()=>{music.resume();bgmStart();},true);
+$('bSnd').onclick=e=>{e.currentTarget.blur();bgmWant=!bgmWant;try{localStorage.setItem('df_bgm',bgmWant?'1':'0');}catch(_){}bgmBtn();if(bgmWant)bgmStart();else{music.stopLoop();bgmSt=0;}};
+const oldSnd=()=>{if(!SYNTH)return;if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();}soundOn=!soundOn;$('bSnd').textContent=soundOn?'關閉靈音':'開啟靈音';if(soundOn)ac.resume();};
+function boom47(){if(!SYNTH||!ac||!soundOn||(party&&party.on))return;const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=47;o.type='sine';g.gain.setValueAtTime(0,ac.currentTime);g.gain.linearRampToValueAtTime(.5,ac.currentTime+.05);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+3);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+3.2);}
+// ---- 破禁 ----
+let sealOn=true,breakT=-1,pjDone=false;$('sealTxt').classList.add('on');
+if(PJ){PJ.onDone=()=>{pjDone=true;breakSeal('pj');};window.addEventListener('keydown',e=>{if(e.code==='Escape'&&!pjDone){pjDone=true;const el=document.getElementById('pj');if(el)el.style.display='none';breakSeal('pj');}});}
+function breakSeal(quick){if(!sealOn)return;if(PJ&&!pjDone&&quick!=='pj'&&quick!==true)return;if(quick==='pj')quick=undefined;sealOn=false;try{sessionStorage.setItem('df_open','1');}catch(e){}if(quick===true){$('seal').style.transition='none';$('seal').classList.add('gone');breakT=1.8;}else{$('seal').classList.add('gone');boom47();breakT=0;}ui.hint(HINT0);if(quick!==true)setTimeout(showTip,quick===undefined&&!PJ?1900:300);setTimeout(()=>{if(inMode==='explore')$('hint').classList.add('fade');},6500);
+ texL.loadAsync('img/xiaolixi_sil.webp').then(t=>{attachSilhouette(palace,t);}).catch(()=>{});}
+$('seal').addEventListener('pointerdown',()=>breakSeal());
+// 同一個分頁已經破過禁：跳過結界，回到離開時站的地方。想重看結界：網址加 ?intro=1，或按角落的「重入結界」
+{let seen=false,spot=null;try{seen=sessionStorage.getItem('df_open')==='1';spot=JSON.parse(sessionStorage.getItem('df_nav')||'null');}catch(e){}
+ if(QS.get('intro')==='1'){try{sessionStorage.removeItem('df_open');sessionStorage.removeItem('df_nav');}catch(e){}}
+ else if(seen){$('fade').style.transition='none';$('fade').classList.add('on');breakSeal(true);if(spot&&isFinite(spot.x+spot.z+spot.yaw+spot.pitch)){nav.x=spot.x;nav.z=spot.z;nav.yaw=spot.yaw;nav.pitch=spot.pitch;nav.alt=spot.alt||0;}else nav.z=17;nav.y=groundY(nav.x,nav.z)+1.7+nav.alt;syncLook();
+  setTimeout(()=>{$('fade').style.transition='';$('fade').classList.remove('on');},350);}
+ const rb=document.createElement('button');rb.id='reintro';rb.textContent='重入結界';rb.style.cssText='position:fixed;left:14px;bottom:12px;z-index:12;background:none;border:0;color:#8fa3b8;opacity:.55;font:400 11px \'Noto Sans TC\',sans-serif;letter-spacing:.15em;cursor:pointer;padding:4px';rb.onclick=()=>{try{sessionStorage.removeItem('df_open');sessionStorage.removeItem('df_nav');}catch(e){}location.href=location.pathname+'?intro=1';};document.body.appendChild(rb);}
+function size(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=(w<h?72:60)*(typeof fovZoom==='number'?fovZoom:1);camera.updateProjectionMatrix();if(composer)composer.setSize(w,h);}
+addEventListener('resize',size);size();
+// ---- loop ----
+const clock=new THREE.Clock();let nextFlash=4,flashT=0,focus=14;const pv=new THREE.Vector3();
+let manual=false,mt=0;function loop(){requestAnimationFrame(loop);if(!manual){try{frame(Math.min(.05,clock.getDelta()),clock.elapsedTime);}catch(e){if(!loop.err){loop.err=1;console.error('[frame]',e);}}}}
+const tv1=new THREE.Vector3(),tv2=new THREE.Vector3(),tv3=new THREE.Vector3(),tv4=new THREE.Vector3(),tq1=new THREE.Quaternion(),tq2=new THREE.Quaternion(),te=new THREE.Euler(),tm=new THREE.Matrix4();
+// 高空名牌：飛高之後各去處上方浮出小名牌，點了就飛下去
+const plates=(()=>{const box=$('plates'),arr=[],add=(u,name,pos)=>{const b=document.createElement('button');b.textContent=name;b.onclick=e=>{e.stopPropagation();flyTo(u);};box.append(b);arr.push({b,pos});};
+ add({id:'palace'},'鋰烯殿',new THREE.Vector3(0,30,W.PALACE_Z));add({id:'workshop'},'煉器坊',new THREE.Vector3(WS.x,10,WS.z));add({id:'talisman'},'傳音符',talG.position.clone().setY(talG.position.y+1));
+ relics.list.forEach((r,idx)=>{if(!r.it.small)add({id:'relic',idx},r.it.name,new THREE.Vector3(r.it.pos[0],r.it.size+3+(r.it.float||0),r.it.pos[1]));});let on=false;
+ return {update(){const want=nav.alt>9&&inMode==='explore';if(want!==on){on=want;box.classList.toggle('on',on);}if(!on)return;const put=[];for(const p of arr){tv1.copy(p.pos).project(camera);const vis=tv1.z<1&&Math.abs(tv1.x)<1.05&&Math.abs(tv1.y)<1.05;p.b.style.display=vis?'block':'none';if(vis){p.sx=(tv1.x*.5+.5)*innerWidth;p.sy=(-tv1.y*.5+.5)*innerHeight;p.w=p.w||p.b.offsetWidth||90;p.h=p.h||p.b.offsetHeight||24;put.push(p);}}
+  // 名牌互相避讓：由下往上排，跟已經放好的重疊就往上錯開一格
+  put.sort((x,y)=>y.sy-x.sy);const done=[];for(const p of put){let y=p.sy;for(let k=0;k<10;k++){const hit=done.find(q=>Math.abs(q.sx-p.sx)<(q.w+p.w)/2+6&&Math.abs(q.y-y)<(q.h+p.h)/2+3);if(!hit)break;y=hit.y-(hit.h+p.h)/2-4;}p.y=y;done.push(p);p.b.style.transform=`translate(-50%,-50%) translate(${p.sx}px,${y}px)`;}},get list(){return arr;}};})();
+const bad={};function safe(n,f){if(bad[n]>5)return;try{f();}catch(e){bad[n]=(bad[n]||0)+1;console.error('['+n+']',e);}}
+function frame(dt,t){if(!(dt>0)||!isFinite(dt))dt=.016;for(const k of ['x','z','yaw','pitch','alt'])if(!isFinite(nav[k]))nav[k]=k==='z'?17:0;if(!isFinite(vel.x)||!isFinite(vel.z))vel.x=vel.z=0;if(!isFinite(flyV))flyV=0;
+ if(inMode==='explore'){
+  let fw=(keys.w?1:0)-(keys.s?1:0),sd=(keys.d?1:0)-(keys.a?1:0);if(joy){fw=-joy.y;sd=joy.x;}const ln=Math.hypot(fw,sd);if(ln>1){fw/=ln;sd/=ln;}
+  const top=(keys.shift?8.2:4.4),f=[-Math.sin(nav.yaw),-Math.cos(nav.yaw)],r=[Math.cos(nav.yaw),-Math.sin(nav.yaw)],tx=(f[0]*fw+r[0]*sd)*top,tz=(f[1]*fw+r[1]*sd)*top,ak=Math.min(1,dt*(ln>0?9:12));
+  if(ln>0)glide=null;vel.x+=(tx-vel.x)*ak;vel.z+=(tz-vel.z)*ak;if(!glide&&Math.abs(vel.x)+Math.abs(vel.z)>.02){const px=nav.x,pz=nav.z;walk(vel.x*dt,vel.z*dt);if(nav.x===px)vel.x=0;if(nav.z===pz)vel.z=0;}
+  // 轉向：方向鍵、游標在畫面邊緣 8% 時持續轉；目標角度平滑跟上
+  if(nav.yaw!==look.ny||nav.pitch!==look.np)syncLook();
+  if(glide)syncLook();else{look.yaw+=(((keys.arrowleft?1:0)-(keys.arrowright?1:0))*1.6-look.ex*1.5)*dt;look.pitch=Math.max(-PMAX,Math.min(PMAX,look.pitch+(((keys.arrowup?1:0)-(keys.arrowdown?1:0))*1.1-look.ey*1.0)*dt));const sk=Math.min(1,dt*22);nav.yaw+=(look.yaw-nav.yaw)*sk;nav.pitch+=(look.pitch-nav.pitch)*sk;}look.ny=nav.yaw;look.np=nav.pitch;
+  if(look.over&&(look.ex||look.ey||vel.x||vel.z||flyV)&&look.mx>=0)hover=pickAt(look.mx/innerWidth*2-1,-(look.my/innerHeight)*2+1);
+  {const bf=innerWidth<innerHeight?72:60,tf=bf*fovZoom;if(Math.abs(camera.fov-tf)>.05){camera.fov+=(tf-camera.fov)*Math.min(1,dt*10);camera.updateProjectionMatrix();}}
+  if(breakT>=0&&breakT<1.8){breakT+=dt;const k=Math.min(1,breakT/1.8);nav.z=25-8*(1-Math.pow(1-k,3));}
+  if(glide){glide.t=Math.min(1,glide.t+dt/glide.d);const k=glide.t<.5?4*glide.t**3:1-Math.pow(-2*glide.t+2,3)/2;nav.x=glide.x0+(glide.x-glide.x0)*k;nav.z=glide.z0+(glide.z-glide.z0)*k;nav.yaw=glide.yaw0+(glide.yaw-glide.yaw0)*k;nav.pitch=glide.p0+(glide.pitch-glide.p0)*k;if(glide.a0!==undefined)nav.alt=glide.a0*(1-k);if(glide.t>=1){glide=null;syncLook();}}
+  // 飛行：滾輪沿視線前後；Space 升、C 降
+  {const lift=((keys[' ']?1:0)-(keys.c?1:0))*(9+nav.alt*.25);if(lift)glide=null;if(Math.abs(flyV)>.05||lift){const cp=Math.cos(nav.pitch),mvd=flyV*dt;walk(-Math.sin(nav.yaw)*cp*mvd,-Math.cos(nav.yaw)*cp*mvd);nav.alt+=Math.sin(nav.pitch)*mvd+lift*dt;flyV*=Math.exp(-3.2*dt);}
+   const amin=(sealOn||breakT<1.8||allowedG(nav.x,nav.z))?0:5;if(!glide&&nav.alt<amin)nav.alt+=(amin-nav.alt)*Math.min(1,dt*5);nav.alt=Math.max(0,Math.min(ALT_MAX,nav.alt));if(nav.alt<=0&&flyV<0&&nav.pitch<0)flyV*=.5;}
+  applyNav(dt);}
+ else{const I=relics.ins;if(I.on){const k=I.k,c=I.center;insCam.dist+=(I.dist-insCam.dist)*Math.min(1,dt*6);
+   const np=tv1.set(nav.x,nav.y,nav.z),op=tv2.copy(c).addScaledVector(insCam.dir,insCam.dist);op.y=Math.max(op.y,groundY(op.x,op.z)+.5);camera.position.lerpVectors(np,op,k);
+   tq1.setFromEuler(te.set(nav.pitch,nav.yaw,0,'YXZ'));const right=tv3.set(insCam.dir.z,0,-insCam.dir.x).normalize(),wide=innerWidth>innerHeight;
+   const look=tv4.copy(c).addScaledVector(right,wide?insCam.dist*.2:0);look.y-=wide?0:insCam.dist*.14;tm.lookAt(camera.position,look,camera.up);tq2.setFromRotationMatrix(tm);camera.quaternion.slerpQuaternions(tq1,tq2,k);}}
+ {const ib=$('insBack'),w=inMode==='inspect'&&matchMedia('(pointer:coarse)').matches;if(ib.classList.contains('on')!==w)ib.classList.toggle('on',w);}
+ {const hi=Math.min(1,nav.alt/ALT_MAX);scene.fog.density=.02-.0135*Math.min(1,nav.alt/22);safe('plates',()=>plates.update(hi));}
+  {const dk=cast.playing()||!!(party&&party.on);if(dk!==duckWas){duckWas=dk;music.duck(dk);}}
+  // 機器音效：啟動播點火、接穩態循環，停機播停機聲。玉簡開著是正常音量，走遠了變小（5 m 內全音量，50 m 外聽不到）
+  safe('fx',()=>{for(const r of relics.list){const w=r.pw,k=r.it.snd;if(!w||!k)continue;const on=w.dir>0;if(on!==!!w.sOn){w.sOn=on;if(on)music.fxOn(k);else music.fxOff(k);}
+    if(on||w.p>0){const mine=relics.ins.on&&relics.ins.r===r,d=Math.hypot(nav.x-r.it.pos[0],nav.z-r.it.pos[1]),a=Math.max(0,Math.min(1,1-(d-5)/45));music.fxVol(k,.85*(mine?1:a*a));}}});
+  safe('ear',()=>{earO=ear.read();if(!ear.on){earB=0;return;}const calm=RMOTION||$('deskCalm').checked;earB=calm?earB+(earO.low*.45-earB)*Math.min(1,dt*2):Math.max(earO.beat*.85,earO.low*.6);if(party)party.setSource(micSrc);});
+  if(party&&!ear.on)party.setSource(null);
+  safe('party',()=>{const d=Math.hypot(nav.x-PARTY.x,nav.z-PARTY.z);if(d<12&&!partyP)loadParty();PARTY.glyph.material.opacity=.6+.2*Math.sin(t*1.3)+(party?party.k*.3:0);PARTY.beam.t.value=t;PARTY.beam.k.value=1-.6*(party?party.k:0);PARTY.motes(dt);if(!party||!party.on){if($('partyBtn').textContent!=='開陣（F）')$('partyBtn').textContent='開陣（F）';}PARTY.glyph.rotation.z=t*.05;
+   if(party){party.update(dt,t);if(party.on&&(d>36||inMode!=='explore'&&inMode!=='inspect')){party.close();$('desk').classList.remove('on');ui.hint('');}if(!party.on&&$('desk').classList.contains('on'))$('desk').classList.remove('on');
+    if(party.on&&PARTY.syncT!==Math.floor(t*4)){PARTY.syncT=Math.floor(t*4);const s=party.st;if(document.activeElement!==$('dkBright'))$('dkBright').value=s.bright;if(document.activeElement!==$('dkDens'))$('dkDens').value=s.dens;if(document.activeElement!==$('dkSpeed'))$('dkSpeed').value=s.speed;$('deskAuto').textContent=s.auto?'自動':'手動';$('deskSong').style.display=cast.hasLocal&&!cast.playing()?'inline-block':'none';[...$('deskPal').children].forEach((b,i)=>b.classList.toggle('on',i===s.pal));}}
+   const near=d<8&&inMode==='explore'&&!(party&&party.on)&&nav.alt<4;if(near&&!partyHint){partyHint=true;ui.hint('按 F 或點陣圖開陣・內含閃光效果，光敏感者請留意');}else if(!near&&partyHint){partyHint=false;if(!(party&&party.on))ui.hint('');}
+   const pk=party?party.k:0;scene.fog.density=.02*(1+.8*pk);if(gen2.userData.boost)gen2.userData.boost.value=party?party.low:0;});
+  safe('pulse',()=>{const b=PARTY.b||0;if(b<.002&&!PARTY.pz)return;PARTY.pz=b>=.002;const lx=relics.list.find(r=>r.it.id==='lixi1'),in1=lx&&lx.model&&lx.model.children[0];if(in1){if(!PARTY.lxS)PARTY.lxS=in1.scale.clone();in1.scale.copy(PARTY.lxS).multiplyScalar(1+b*.018);}
+   const h=flora.userData.halo;if(h){h.material.size=.55*(1+b*.9);h.material.opacity=.28+.3*b;}const bl=flora.userData.bloom;if(bl)bl.material.color.setScalar(1+b*.9);const cr=waste.userData.cry;if(cr&&cr.emissive){if(PARTY.crE===undefined)PARTY.crE=cr.emissiveIntensity;cr.emissiveIntensity=PARTY.crE*(1+b*1.3);}});
+  safe('cast',()=>{const lx=relics.list.find(r=>r.it.id==='lixi1');if(!lx)return;const c=cast.update(Math.hypot(nav.x-lx.it.pos[0],nav.z-lx.it.pos[1]),{vol:music.volume,open:relics.ins.on&&relics.ins.dir>0&&relics.ins.r===lx}),b=Math.min(1,Math.max(c.beat*.6,c.low,party?party.low:0,earB));PARTY.b=b;const wm=waste.userData.warm;if(wm)wm.emissiveIntensity=.95*(1+b*.3);
+  if(!castMats&&lx.model&&(cast.playing()||(party&&party.on)||ear.on)){castMats=[];lx.model.traverse(n=>{if(n.isMesh&&n.material.emissive&&n.material.emissive.r+n.material.emissive.g+n.material.emissive.b>.01)castMats.push([n.material,n.material.emissiveIntensity]);});}
+  if(castMats)for(const [m,e] of castMats)m.emissiveIntensity=e*(1+b*1.2);});
+ safe('relics',()=>relics.update(dt,t,hover&&hover.userData.id==='relic'?hover.userData.idx:-1));
+  safe('trample',()=>{const tr=flora.userData.trample;if(!tr)return;let k=0;for(const r of relics.list){if(k>1)break;if(r.it.creature&&r.wk&&r.l3){const mine=relics.ins.on&&relics.ins.r===r;tr.value[k].set(r.g.position.x,r.g.position.z,mine?0:r.it.size*.5);k++;}}});
+ sky.u.t.value=t;flashT-=dt;if(t>nextFlash){flashT=.35;nextFlash=t+5+Math.random()*8;}const fl=Math.max(0,flashT)/.35,fi=fl*(Math.random()>.4?1:.3);sky.u.flash.value=fi;flash.intensity=fi*700;
+ spring.u.t.value=t;pond.u.t.value=t;wf.userData.u.t.value=t;wf.userData.pool.t.value=t;W.animatePoints(wf.userData.mist,t,.25,.5);
+ W.animatePoints(aura,t,.08,.8);W.animatePoints(aura2,t,.06,.9);
+ const near=Math.max(0,Math.min(1,(46-Math.hypot(camera.position.x,camera.position.z+38))/22));
+ W.animatePoints(waste.userData.embers,t,.07+near*.12,.6);
+ waste.userData.ru.t.value=t;palace.userData.hu.t.value=t;palace.userData.rings.forEach((r,i)=>{r.rotation.z=t*(.3+i*.12)*(i%2?-1:1);});
+ gen2.userData.tick(t);shafts.forEach(s=>s.material.uniforms.t.value=t);if(ws.userData.door){const dg=hover&&hover.userData.id==='workshop'?.32:(Math.hypot(nav.x-WS.x,nav.z-WS.z)<11?.1:0);ws.userData.door.material.opacity+=(dg-ws.userData.door.material.opacity)*.15;}if(ws.userData.holo){const hs=hover&&hover.userData.id==='sign'?1.12:1;ws.userData.holo.scale.setScalar(ws.userData.holo.scale.x+(hs-ws.userData.holo.scale.x)*.2);}if(palace.userData.gen2){const G=palace.userData.gen2,b=.55+.45*Math.sin(t*.9);G.gu.t.value=t;G.pipes.forEach(l=>l.intensity=6+18*b);G.lb.material.opacity=.55+.3*Math.sin(t*1.7);}if(palace.userData.pillars)palace.userData.pillars.forEach(w=>{w.rotation.y=w.userData.dir*t*.25;});
+ wasteLight.intensity=24+near*22+Math.sin(t*2)*4;
+ waste.userData.rings.forEach(({rg,off})=>{const ph=((t*.12+off)%1);rg.scale.setScalar(6+ph*60);});
+ safe('workshop',()=>ws.userData.tick(t,dt));
+ talG.rotation.z=Math.sin(t*1.4)*.1;talG.rotation.x=Math.cos(t*1.1)*.05;
+ // 去處／法寶名牌
+ let shown=false;if(inMode==='explore'&&hover&&!sealOn){const u=hover.userData;let nm;hover.getWorldPosition(pv);
+  if(u.id==='relic'){const r=relics.list[u.idx];nm=[r.it.name,nav.alt>5?'點選飛過去':'點選或按 E 飛昇細看'];pv.y+=r.it.small?.9:r.it.size*.6;}else{nm=NAMES[u.id];if(u.id==='palace')pv.set(0,34,W.PALACE_Z+6);if(u.id==='workshop')pv.y+=4.6;if(u.id==='talisman')pv.y+=1.6;if(u.id==='site')pv.y+=1.8;}
+  pv.project(camera);if(pv.z<1&&nm){label.style.left=(pv.x*.5+.5)*innerWidth+'px';label.style.top=Math.max(70,(-pv.y*.5+.5)*innerHeight)+'px';label.firstElementChild.textContent=nm[0];label.lastElementChild.textContent=nm[1];shown=true;}}
+ label.style.opacity=shown?1:0;
+ if(bokeh){const tf=inMode==='inspect'?insCam.dist:(isInside()?5:15+nav.alt);focus+=(tf-focus)*Math.min(1,dt*3);bokeh.uniforms.focus.value=focus;bokeh.uniforms.aperture.value=inMode==='inspect'?.00014:.00009*Math.max(0,1-nav.alt/12);}
+ {const te=(inMode==='inspect'?.82:1-.4*near+.25*Math.min(1,nav.alt/30))*(1-.5*(party?party.k:0));renderer.toneMappingExposure+=(te-renderer.toneMappingExposure)*Math.min(1,dt*2);if(bloom)bloom.strength=(mobile?.45:.5)*(1-.45*near);}
+ if(window.__df&&__df.camFix)__df.camFix(camera);   /* 測試截圖用：覆寫鏡頭 */
+ if(composer)composer.render(dt);else renderer.render(scene,camera);}
+loop();
+window.__df={zip,music,plates,ear,toggleEar,get earB(){return earB;},get party(){return party;},toggleParty,loadParty,PARTY,cast,scene,ws,pick:(x,y)=>{const o=pickAt(x,y);return o&&o.userData.id;},sealed:()=>sealOn,manual:v=>{manual=v;},step:(dt)=>{mt+=dt;frame(dt,mt);},info:()=>({...renderer.info.render,geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures}),snap:()=>{nav.y=groundY(nav.x,nav.z)+1.7;syncLook();},look,nav,relics,camera,scene,renderer,endBreak:()=>{breakT=99;},act,setHover:o=>{hover=o;},breakSeal,wsWorld,WS,THREE};
