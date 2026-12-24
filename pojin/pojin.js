@@ -34,6 +34,9 @@ const VS_FS=`#version 300 es
 in vec2 aPos;out vec2 vUv;void main(){vUv=aPos*.5+.5;gl_Position=vec4(aPos,0,1);}`;
 
 const COMMON=`
+#ifndef FBMZ
+#define FBMZ 0
+#endif
 float pw(float x,float y){return pow(abs(x),y);}
 vec3 pw(vec3 x,vec3 y){return pow(abs(x),y);}
 vec3 sn(vec3 c){c=clamp(c,0.,64.);return any(isnan(c))||any(isinf(c))?vec3(0.):c;}
@@ -42,7 +45,7 @@ float h21(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);retu
 vec2 h22(vec2 p){vec3 p3=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));p3+=dot(p3,p3.yzx+33.33);return fract((p3.xx+p3.yz)*p3.zy);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
  return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
-float fbm(vec2 p){float s=0.,a=.5;mat2 m=mat2(1.6,1.2,-1.2,1.6);for(int i=0;i<5;i++){s+=a*vn(p);p=m*p;a*=.5;}return s;}
+float fbm(vec2 p){float s=0.,a=.5;mat2 m=mat2(1.6,1.2,-1.2,1.6);for(int i=0;i<5+FBMZ;i++){s+=a*vn(p);p=m*p;a*=.5;}return s;}
 `;
 
 const FS_SCENE=`#version 300 es
@@ -54,6 +57,8 @@ uniform float uRs,uP1,uRb,uP2,uRc,uLogoAng,uFin,uUnl,uBreakT,uFinT;
 uniform vec3 uTheme;
 uniform vec2 uTapPos;
 uniform sampler2D uLogo,uLogo2;
+uniform int uZ;
+#define FBMZ uZ
 ${COMMON}
 const float TAU=6.2831853;
 float stars(vec2 u,float s){vec2 g=floor(u),f=fract(u)-.5;float h=h21(g+s);if(h<.86)return 0.;
@@ -62,7 +67,7 @@ float stars(vec2 u,float s){vec2 g=floor(u),f=fract(u)-.5;float h=h21(g+s);if(h<
 float segD(vec2 p,vec2 a,vec2 b){vec2 pa=p-a,ba=b-a;float h=clamp(dot(pa,ba)/dot(ba,ba),0.,1.);return length(pa-ba*h);}
 float rune(vec2 uv,float id){
  float d=1e3;
- for(int k=0;k<4;k++){
+ for(int k=0;k<4+uZ;k++){
   float h1=h11(id*13.17+float(k)*7.71),h2=h11(id*5.31+float(k)*3.13+1.7);
   vec2 a=vec2(floor(h1*3.),floor(fract(h1*7.)*3.))*.5;
   vec2 b=vec2(floor(h2*3.),floor(fract(h2*7.)*3.))*.5;
@@ -106,7 +111,7 @@ vec3 gearLine(vec2 q,float R,float rot,float h,vec3 col,float k){
 }
 vec3 planets(vec2 q,float Rc,float Rp,float rot,int K,vec3 col,float off){
  vec3 c=vec3(0);
- for(int i=0;i<8;i++){ if(i>=K)break;
+ for(int i=0;i<8+uZ;i++){ if(i>=K)break;
   float ca=float(i)/float(K)*TAU+off;
   vec2 l=q-vec2(cos(ca),sin(ca))*Rc;
   float r=length(l); if(r>Rp*1.4)continue;
@@ -122,7 +127,7 @@ vec3 planets(vec2 q,float Rc,float Rp,float rot,int K,vec3 col,float off){
 float hexE(vec2 p){p=abs(p);return .5-max(dot(p,vec2(.5,.866025)),p.x);}
 float hexGrid(vec2 p){vec2 s=vec2(1.,1.732);vec2 a=mod(p,s)-s*.5,b=mod(p-s*.5,s)-s*.5;vec2 g=dot(a,a)<dot(b,b)?a:b;return hexE(g);}
 vec2 vor(vec2 p,float sd){vec2 n=floor(p),f=fract(p);float d1=8.,d2=8.;
- for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 g=vec2(i,j);vec2 o=h22(n+g+sd);o=.5+.45*sin(o*TAU+sd);float d=length(g+o-f);
+ for(int j=-1;j<=1+uZ;j++)for(int i=-1;i<=1+uZ;i++){vec2 g=vec2(i,j);vec2 o=h22(n+g+sd);o=.5+.45*sin(o*TAU+sd);float d=length(g+o-f);
   if(d<d1){d2=d1;d1=d;}else if(d<d2)d2=d;}
  return vec2(d1,d2-d1);}
 vec3 irid(float t){return .5+.5*cos(TAU*(t+vec3(0.,.33,.67)));}
@@ -136,7 +141,7 @@ vec4 mem(int T,vec2 mp,float L,float st){
   vec2 g=abs(fract(mp*6.)-.5);float fine=smoothstep(.012,0.,min(g.x,g.y)-.488+.488);
   fine=smoothstep(.49,.5,max(g.x,g.y));
   vec2 G=abs(fract(mp*1.5)-.5);float major=smoothstep(.485,.5,max(G.x,G.y));
-  float arcs=0.;for(int i=0;i<4;i++){vec2 c=(h22(vec2(float(i),L))-.5)*1.6;float rr=.25+h11(float(i)+L)*.5;arcs+=smoothstep(.006,0.,abs(length(mp-c)-rr));}
+  float arcs=0.;for(int i=0;i<4+uZ;i++){vec2 c=(h22(vec2(float(i),L))-.5)*1.6;float rr=.25+h11(float(i)+L)*.5;arcs+=smoothstep(.006,0.,abs(length(mp-c)-rr));}
   float dim=smoothstep(.004,0.,abs(mp.y-.62))*step(abs(mp.x),.9)+smoothstep(.004,0.,abs(mp.x+.95))*step(abs(mp.y),.6);
   em=vec3(.55,.85,1.35)*(fine*.05+major*.14+arcs*.22+dim*.25)*(.4+rim)*(1.+st*2.);oc=.12*rim+.05;
  }else if(T==1){ // 骨 wireframe mesh
@@ -226,12 +231,12 @@ void main(){
  // e6 nine-star
  float srot=-uRc*.25+.3;float Rv=.87;
  R=rev(q,6.);if(R.x+R.y>0.){float dS=1e3;
-  for(int i=0;i<9;i++){float a1=float(i)/9.*TAU+srot,a2=float(i+4)/9.*TAU+srot;dS=min(dS,segD(q,vec2(cos(a1),sin(a1))*Rv,vec2(cos(a2),sin(a2))*Rv));}
+  for(int i=0;i<9+uZ;i++){float a1=float(i)/9.*TAU+srot,a2=float(i+4)/9.*TAU+srot;dS=min(dS,segD(q,vec2(cos(a1),sin(a1))*Rv,vec2(cos(a2),sin(a2))*Rv));}
   float aa=fwidth(dS)+1e-4;col+=viol*(smoothstep(.0018+aa,.0018-aa,dS)*.7+exp(-dS*dS/.00008)*.2)*(.4+lit*.6)*R.x;
   col+=viol*exp(-dS*dS/.0004)*R.y*.5;}
  // e7 satellites + beams
  R=rev(q,7.);if(R.x+R.y>0.){
-  for(int i=0;i<9;i++){float a1=float(i)/9.*TAU-uRs*.15+.1;vec2 c=vec2(cos(a1),sin(a1))*1.13;vec2 l=q-c;float lr=length(l);if(lr>.13)continue;
+  for(int i=0;i<9+uZ;i++){float a1=float(i)/9.*TAU-uRs*.15+.1;vec2 c=vec2(cos(a1),sin(a1))*1.13;vec2 l=q-c;float lr=length(l);if(lr>.13)continue;
    col+=band(rot2(float(i))*l,.065,.105,uRs*2.,12.,5.+float(i),mix(cyan,gold,.3),lit)*R.x;
    float aa=fwidth(lr);col+=gold*smoothstep(.002+aa,.002-aa,abs(lr-.04))*.6*R.x;}
   float a=atan(q.y,q.x)-srot;float sec=TAU/9.;float ad=abs(mod(a,sec)-sec*.5)*r;
@@ -241,7 +246,7 @@ void main(){
  R=rev(q,8.);if(R.x+R.y>0.){col+=band(q,1.32,1.46,-uRc*.15,96.,8.,mix(gold,th,.4),lit)*R.x+gold*R.y*step(1.3,r)*step(r,1.48)*.5;}
  // ring lines + nodes (always)
  {float aa2=fwidth(r);col+=viol*smoothstep(.0025+aa2,.0025-aa2,abs(r-Rv))*.8;col+=viol*smoothstep(.0015+aa2,.0015-aa2,abs(r-.9))*.5;
-  for(int i=0;i<9;i++){float a1=float(i)/9.*TAU+srot;vec2 c=vec2(cos(a1),sin(a1))*Rv;float dn=length(q-c);
+  for(int i=0;i<9+uZ;i++){float a1=float(i)/9.*TAU+srot;vec2 c=vec2(cos(a1),sin(a1))*Rv;float dn=length(q-c);
    float done=step(float(i)+.5,uBroken);vec3 nc=mix(viol*1.3,gold*2.2,done);
    float pulse=done>0.?1.:.6+.4*sin(uTime*3.+float(i));
    col+=nc*(smoothstep(.016,.011,dn)*.9+exp(-dn*dn/.0009)*.6*pulse);
@@ -267,8 +272,9 @@ void main(){
   col+=mix(mix(viol,cyan,.5),fc2,.7)*halo*(.22+uGlow*.38);
   // coin rim when edge-on
   col+=fc2*smoothstep(.25,0.,abs(ca))*exp(-pw(q.x/(.004+abs(ca)*.02),2.))*step(abs(q.y),.2)*1.5;}
+ #ifndef LITE
  // finale: LOGO spirits expanding outward (alternating 鋰烯 / LILICOCO)
- if(uFinT>0.){for(int k=0;k<4;k++){float tk=uFinT-float(k)*.2;if(tk<=0.)continue;
+ if(uFinT>0.){for(int k=0;k<4+uZ;k++){float tk=uFinT-float(k)*.2;if(tk<=0.)continue;
   float sc=1.+tk*tk*3.8+tk*.6;float al=exp(-tk*1.3)*(1.-smoothstep(1.3,2.,tk));
   bool bk=(k%2==0);float sz=(bk?.40:.42)*sc;vec2 tuv=vec2(p.x/sz*.5+.5,.5-p.y/sz*.5);
   if(tuv.x<0.||tuv.x>1.||tuv.y<0.||tuv.y>1.)continue;
@@ -276,9 +282,11 @@ void main(){
   float edge=clamp(h*1.8-a*.9,0.,1.);float wisp=fbm(tuv*6.+vec2(0.,-uTime*1.5)+float(k));
   vec3 sc2=bk?mix(vec3(1.3,.95,.5),vec3(.85,.6,1.4),.4):mix(vec3(.3,.8,1.45),vec3(1.),.3);
   col+=sc2*(a*.08+edge*.75)*(.5+.9*wisp)*al;}}
+ #endif
  if(uTapT>=0.){float tr=length(q-uTapPos/uZoom);float rr=uTapT*.9;col+=mix(cyan,gold,.3)*exp(-pw((tr-rr)/.012,2.))*exp(-uTapT*3.)*1.6;}
+ #ifndef LITE
  // ---- barrier stack (front = current layer)
- for(int k=2;k>=0;k--){
+ for(int k=2;k>=uZ;k--){
   float L=uBroken+float(k);if(L>8.5)continue;
   vec2 mp=p*(1.+float(k)*.09);
   float fade=pw(.38,float(k));
@@ -312,6 +320,7 @@ void main(){
   vec4 m=mem(T,mp,L,1.);
   col=col*(1.-m.a*bf*keep)+m.rgb*bf*keep*1.3+extra;
  }
+ #endif
  col+=mix(vec3(.8,.9,1.3),th,.5)*sw*.55;
  o=vec4(sn(col),1.);
 }`;
@@ -414,7 +423,7 @@ function progStart(vs,fs,attribs){const p=gl.createProgram(),a=shQ(gl.VERTEX_SHA
  (attribs||['aPos']).forEach((n,i)=>gl.bindAttribLocation(p,i,n));gl.linkProgram(p);return {p,u:null,sh:[a,b],src:fs};}
 function progDone(o){return !PSC||gl.getProgramParameter(o.p,PSC.COMPLETION_STATUS_KHR);}
 function progFinish(o){const p=o.p;if(!gl.getProgramParameter(p,gl.LINK_STATUS)){const e=o.sh.map(x=>gl.getShaderInfoLog(x)).join('\n');throw new Error(gl.getProgramInfoLog(p)+'\n'+e);}
- const u={};const n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);for(let i=0;i<n;i++){const inf=gl.getActiveUniform(p,i);u[inf.name]=gl.getUniformLocation(p,inf.name);}o.u=u;return o;}
+ const u={};const n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);for(let i=0;i<n;i++){const inf=gl.getActiveUniform(p,i);u[inf.name]=gl.getUniformLocation(p,inf.name);}o.u=new Proxy(u,{get:(t,k)=>k in t?t[k]:null});return o;}
 function mkFB(w,h){const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
  gl.texImage2D(gl.TEXTURE_2D,0,isHalf?gl.RGBA16F:gl.RGBA8,w,h,0,gl.RGBA,isHalf?gl.HALF_FLOAT:gl.UNSIGNED_BYTE,null);
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
@@ -431,14 +440,22 @@ function resize(){
  for(let i=0;i<lv;i++){fb.d.push(mkFB(Math.max(1,w2),Math.max(1,h2)));fb.u.push(mkFB(Math.max(1,w2),Math.max(1,h2)));w2>>=1;h2>>=1;}
 }
 let PSC=null,glReady=false,glBad=false,waitF=0;
-function glFinishAll(){for(const k in P)progFinish(P[k]);glReady=true;hideFbr();}
-function glPoll(){waitF++;if(PSC){for(const k in P)if(!progDone(P[k]))return;glFinishAll();}else if(waitF>2)glFinishAll();}
+let PQ=[],fullOK=false;
+function swapFull(){progFinish(P.full);P.scene=P.full;delete P.full;fullOK=true;}
+function glFinishAll(){for(const k in P)progFinish(P[k]);if(P.full)swapFull();glReady=true;hideFbr();}
+function glPoll(){waitF++;
+ if(PQ.length&&(PSC||waitF>1)){const q=PQ.shift();P[q[0]]=progStart(q[1],q[2],q[3]);if(PSC)return;}
+ if(!PSC){if(!PQ.length&&waitF>2)glFinishAll();return;}
+ if(!glReady){for(const k in P){if(k==='full')continue;if(!progDone(P[k]))return;}
+  if(PQ.length&&PQ[0][0]==='full'){const q=PQ.shift();P.full=progStart(q[1],q[2],q[3]);}
+  for(const k in P)if(k!=='full')progFinish(P[k]);glReady=true;hideFbr();return;}
+ if(P.full&&progDone(P.full))swapFull();}
 function init(){
  isHalf=!!gl.getExtension('EXT_color_buffer_float')||!!gl.getExtension('EXT_color_buffer_half_float');
  PSC=gl.getExtension('KHR_parallel_shader_compile');
- P.pre=progStart(VS_FS,FS_PRE);P.down=progStart(VS_FS,FS_DOWN);P.up=progStart(VS_FS,FS_UP);P.shard=progStart(VS_SHARD,FS_SHARD,['aS']);P.part=progStart(VS_PART,FS_PART,['aP']);
- P.comp=progStart(VS_FS,FS_COMP);P.scene=progStart(VS_FS,FS_SCENE);
- if(CAPTURE)glFinishAll();else showFbr();
+ const LITE_FS=FS_SCENE.replace('#version 300 es\n','#version 300 es\n#define LITE\n');
+ PQ=[['pre',VS_FS,FS_PRE],['down',VS_FS,FS_DOWN],['up',VS_FS,FS_UP],['comp',VS_FS,FS_COMP],['shard',VS_SHARD,FS_SHARD,['aS']],['part',VS_PART,FS_PART,['aP']],['scene',VS_FS,LITE_FS],['full',VS_FS,FS_SCENE]];
+ if(CAPTURE){while(PQ.length){const q=PQ.shift();P[q[0]]=progStart(q[1],q[2],q[3]);}glFinishAll();}else showFbr();
  quad=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,quad);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
  const pd=new Float32Array(NPART*4);for(let i=0;i<NPART;i++){pd[i*4]=Math.random();pd[i*4+1]=Math.random();pd[i*4+2]=Math.pow(Math.random(),.8);pd[i*4+3]=Math.random()<.5?1:-1;}
  partBuf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,partBuf);gl.bufferData(gl.ARRAY_BUFFER,pd,gl.STATIC_DRAW);
@@ -694,12 +711,13 @@ function adapt(dt){acc+=dt;cnt++;cool-=dt;if(acc>1.2){const avg=acc/cnt;acc=0;cn
 let last=0;
 function frame(ts){
  const dt=Math.min(.05,last?(ts-last)/1000:.016);last=ts;
- step(dt);if(gl){if(!glReady&&!glBad){try{glPoll();}catch(e){glBad=true;console.error(e);}}if(glReady){adapt(dt);draw();}}
+ step(dt);if(gl){if(!fullOK&&!glBad){try{glPoll();}catch(e){if(glReady){fullOK=true;delete P.full;}else glBad=true;console.error(e);}}if(glReady){adapt(dt);draw();}}
  if(!(done&&!DEMO&&fade<=0))requestAnimationFrame(frame);
  else root.style.display='none';
 }
 
 sndBtn.addEventListener('click',e=>{e.stopPropagation();if(!AU.G){audioOn();return;}AU.muted=!AU.muted;AU.G.master.gain.setTargetAtTime(AU.muted?0:.6,AU.G.ctx.currentTime,.05);sndBtn.classList.toggle('on',!AU.muted);});
+window.__pjStat=()=>({glReady,fullOK,psc:!!PSC,bad:glBad});
 window.PoJin={setProgress:v=>{lastSet=T;target=Math.max(target,Math.min(1,+v||0));},fail:()=>{target=1;},set onDone(f){onDone=f;},strike,get ready(){return phase==='idle'&&broken<allowed();},get onDone(){return onDone;},reset};
 if(gl)init();
 setTitle(true);
