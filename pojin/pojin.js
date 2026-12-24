@@ -440,7 +440,7 @@ function resize(){
  for(let i=0;i<lv;i++){fb.d.push(mkFB(Math.max(1,w2),Math.max(1,h2)));fb.u.push(mkFB(Math.max(1,w2),Math.max(1,h2)));w2>>=1;h2>>=1;}
 }
 let PSC=null,glReady=false,glBad=false,waitF=0;
-let PQ=[],fullOK=false;
+let PQ=[],fullOK=false,hideAt=0,fullW=0;
 function swapFull(){progFinish(P.full);P.scene=P.full;delete P.full;fullOK=true;}
 function glFinishAll(){for(const k in P)progFinish(P[k]);if(P.full)swapFull();glReady=true;hideFbr();}
 function glPoll(){waitF++;
@@ -448,8 +448,9 @@ function glPoll(){waitF++;
  if(!PSC){if(!PQ.length&&waitF>2)glFinishAll();return;}
  if(!glReady){for(const k in P){if(k==='full')continue;if(!progDone(P[k]))return;}
   if(PQ.length&&PQ[0][0]==='full'){const q=PQ.shift();P.full=progStart(q[1],q[2],q[3]);}
-  for(const k in P)if(k!=='full')progFinish(P[k]);glReady=true;hideFbr();return;}
- if(P.full&&progDone(P.full))swapFull();}
+  for(const k in P)if(k!=='full')progFinish(P[k]);glReady=true;hideAt=waitF+3;return;}
+ if(hideAt>0&&waitF>=hideAt){hideAt=0;hideFbr();}
+ if(P.full&&progDone(P.full)){fullW++;if((phase==='cool'&&phT<.2)||phase==='fin'||fullW>240)swapFull();}}
 function init(){
  isHalf=!!gl.getExtension('EXT_color_buffer_float')||!!gl.getExtension('EXT_color_buffer_half_float');
  PSC=gl.getExtension('KHR_parallel_shader_compile');
@@ -711,7 +712,7 @@ function adapt(dt){acc+=dt;cnt++;cool-=dt;if(acc>1.2){const avg=acc/cnt;acc=0;cn
 let last=0;
 function frame(ts){
  const dt=Math.min(.05,last?(ts-last)/1000:.016);last=ts;
- step(dt);if(gl){if(!fullOK&&!glBad){try{glPoll();}catch(e){if(glReady){fullOK=true;delete P.full;}else glBad=true;console.error(e);}}if(glReady){adapt(dt);draw();}}
+ step(dt);if(gl){if((!fullOK||hideAt)&&!glBad){try{glPoll();}catch(e){if(glReady){fullOK=true;delete P.full;}else glBad=true;console.error(e);}}if(glReady){adapt(dt);draw();}}
  if(!(done&&!DEMO&&fade<=0))requestAnimationFrame(frame);
  else root.style.display='none';
 }
