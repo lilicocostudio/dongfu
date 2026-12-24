@@ -18,6 +18,8 @@ export function createMusic(){
  function fxOff(k){const f=fxGet(k);f.want=false;if(!ac||!f.b||!f.g||f.state!=='on')return;const t=ac.currentTime;fxKill(f,t);const g=ac.createGain();g.gain.value=f.v;g.connect(fxBus);const s=ac.createBufferSource();s.buffer=f.b[2];s.connect(g);s.start(t);f.g=g;f.src=[s];f.state='off';s.onended=()=>{if(f.g===g){f.g=null;f.src=[];f.state='';try{g.disconnect();}catch(e){}}};}
  function fxVol(k,v){const f=fxGet(k);v=Math.max(0,Math.min(1,v));if(Math.abs(v-f.v)<.004)return;f.v=v;if(f.g&&ac)f.g.gain.setTargetAtTime(v,ac.currentTime,.12);}
  return {
+  /* 開爐每一道的一聲短音：機關的提示音，很小聲，走音效那條線（跟著音量和靜音） */
+  blip(f,d=.6,g=.045){try{if(!ctx()||ac.state!=='running')return;const t=ac.currentTime,o=ac.createOscillator(),o2=ac.createOscillator(),gn=ac.createGain();o.type='sine';o.frequency.value=f;o2.type='triangle';o2.frequency.value=f*2.01;gn.gain.setValueAtTime(0,t);gn.gain.linearRampToValueAtTime(g,t+.02);gn.gain.exponentialRampToValueAtTime(.0005,t+d);o.connect(gn);o2.connect(gn);gn.connect(fxBus||master);o.start(t);o2.start(t);o.stop(t+d+.05);o2.stop(t+d+.05);}catch(e){}},
   fxOn,fxOff,fxVol,fxState(k){const f=FX[k];return f?{state:f.state||'',want:f.want,loaded:!!f.b,v:+f.v.toFixed(3),live:!!f.g}:null;},
   get volume(){return vol;},set volume(v){vol=Math.min(1.5,Math.max(0,+v||0));try{localStorage.setItem('df_vol',String(vol));}catch(e){}apply();},
   duck(on){ducked=!!on;apply();},resume(){if(ac)ctx();},

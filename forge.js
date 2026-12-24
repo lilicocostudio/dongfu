@@ -120,7 +120,8 @@ export function buildWorkshop(signTex,opt={}){
  for(const sx of [-1,1]){box(.9,RY-.2,.9,sx*(R1+.3),(RY+.5)/2,0,hull,RC);box(1.3,.5,1.3,sx*(R1+.3),.6,0,trim,RC);box(.06,RY-1.4,.06,sx*(R1+.3),(RY+.4)/2,.47,teal,RC);tube([[sx*(R1+.3),RY+.2,0],[sx*(R1+1.2),RY+3,0],[sx*(R1+1.6),TOP-FY-1.6,0]],.12,brass,RC);}
  const ring2=new THREE.Group();ring2.position.y=RY;RC.add(ring2);add(new THREE.Mesh(new THREE.TorusGeometry(3.15,.16,8,64),trim),ring2);{const t2=new THREE.Mesh(new THREE.TorusGeometry(3.15,.2,4,64),runeM(TEAL,.9,10));ring2.add(t2);}
  const ring3=new THREE.Group();ring3.position.y=RY;RC.add(ring3);add(new THREE.Mesh(new THREE.TorusGeometry(2.45,.07,6,56),teal),ring3);
- ticks.push(t=>{ring2.rotation.set(0,t*.22,.35);ring3.rotation.set(t*.31,0,t*.17);arr.rotation.z=t*.05;arr.material.opacity=.7+.2*Math.sin(t*1.3);arr2.rotation.z=-t*.02;});
+ /* 開爐（kiln.js）時三層環加速、地上陣圖變亮：轉角用累加的，速度變了不會跳 */
+ let kph=0;ticks.push((t,dt)=>{const K=g.userData.kiln||{k:0},k=K.k;kph+=(dt||0)*(1+k*9);ring1.rotation.z=(ring1.rotation.z+(dt||0)*k*.9)%6.2832;ring2.rotation.set(0,kph*.22,.35);ring3.rotation.set(kph*.31,0,kph*.17);arr.rotation.z=kph*.05;arr.material.opacity=Math.min(1,.7+.2*Math.sin(t*1.3)+k*.3);arr.material.color.setHex(TEAL).multiplyScalar(1+k*.8);arr2.rotation.z=-kph*.02;arr2.material.opacity=.5+k*.4;art.visible=!K.hide;});
  // 環心：正在煉的法寶（自家原創的劍胚：下半已成形，上半還是光的骨架，成形線慢慢往上掃）
  const art=new THREE.Group();art.position.y=RY;RC.add(art);
  {const sh=new THREE.Shape();sh.moveTo(0,-1.7);sh.lineTo(.2,-1.5);sh.lineTo(.26,.55);sh.lineTo(.5,.8);sh.lineTo(.16,.9);sh.lineTo(.12,1.25);sh.lineTo(.3,1.5);sh.lineTo(0,1.95);sh.lineTo(-.3,1.5);sh.lineTo(-.12,1.25);sh.lineTo(-.16,.9);sh.lineTo(-.5,.8);sh.lineTo(-.26,.55);sh.lineTo(-.2,-1.5);sh.closePath();

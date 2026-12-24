@@ -10,6 +10,7 @@ import {UnrealBloomPass} from './vendor/postprocessing/UnrealBloomPass.js';
 import {BokehPass} from './vendor/postprocessing/BokehPass.js';
 import {OutputPass} from './vendor/postprocessing/OutputPass.js';
 import * as W from './world.js';
+import {createKiln} from './kiln.js';
 import {buildPalace,attachSilhouette,attachEmblem,attachGen2,buildGen2Mountain,buildWasteland,shaft} from './palace.js';
 import {buildWorkshop,HALL} from './forge.js';
 import {createRelics} from './relics.js';
@@ -114,6 +115,7 @@ const takeLight=(color,dist,decay)=>{const l=LPOOL.pop()||new THREE.PointLight()
 /* 背景編譯 shader：要用「實際畫的時候」同一個輸出（有後製時是後製的緩衝，不是畫面），不然編出來的是另一份，第一次畫到時還是會卡 */
 const compileFor=obj=>{if(!renderer.compileAsync)return Promise.resolve();const rt=renderer.getRenderTarget();let pr;try{renderer.setRenderTarget(composer?composer.renderTarget1:null);pr=obj===scene?renderer.compileAsync(scene,camera):renderer.compileAsync(obj,camera,scene);}catch(e){pr=Promise.resolve();}renderer.setRenderTarget(rt);return Promise.race([pr,new Promise(k=>setTimeout(k,obj===scene?20000:6000))]).catch(()=>{});};
 const relics=createRelics({lite:LITE,compileFor,takeLight,calm:()=>RMOTION||$('deskCalm').checked,scene,camera,items,ui,glowTex,env,wsMatrix:ws.matrixWorld,inside:isInside,high:()=>nav.alt>9,walkable:(x,z)=>Math.hypot(x,z-17)>4&&[[0,0],[2.4,0],[-2.4,0],[0,2.4],[0,-2.4]].every(o=>allowed(x+o[0],z+o[1])&&!inWs(x+o[0],z+o[1])),ground:(x,z)=>groundY(x,z),orbit:(dx,dy)=>{if(!insCam.n)return;insCam.oy=Math.max(-1.15,Math.min(1.15,insCam.oy-dx*.006));insCam.op=Math.max(-.35,Math.min(.6,insCam.op+dy*.004));const c=Math.cos(insCam.oy),s=Math.sin(insCam.oy),n=insCam.n;insCam.dir.set(n.x*c+n.z*s,0,-n.x*s+n.z*c).normalize();insCam.dir.y=Math.tan(insCam.op);insCam.dir.normalize();},occluders:()=>[['roof',ws.userData.ext],['zip',zip],['tree',{children:[tree]}],['palace',palace],['ws',ws],['waste',waste]],onMode:m=>{inMode=m;if(m==='inspect'){flyV=0;vel.x=vel.z=0;glide=null;const r=relics.ins.r;r.g.getWorldPosition(insCam.dir);const cy=insCam.dir.y+(r.it.small?0:r.it.size*.5);insCam.dir.set(nav.x-insCam.dir.x,0,nav.z-insCam.dir.z).normalize();insCam.dir.y=r.it.small?.25:.2;insCam.dir.normalize();if(r.it.still){insCam.n=(insCam.n||new THREE.Vector3()).set(0,0,1).transformDirection(ws.matrixWorld);insCam.oy=0;insCam.op=.06;insCam.dir.copy(insCam.n);insCam.dir.y=insCam.op;insCam.dir.normalize();}   /* 嵌在牆上的：鏡頭從牆的正前方看 */insCam.dist=Math.hypot(nav.x-r.g.position.x,nav.z-r.g.position.z);if(document.pointerLockElement)document.exitPointerLock();$('hint').classList.remove('fade');}else{ui.hint('');stopEdge();syncLook();}}});
+const kiln=createKiln({get music(){return music;},ws,relics,camera,glowTex,lite:LITE,nav,mode:()=>inMode});   // 煉器環・開爐
 setProgAll(.92);
 // ---- 後製：光暈、景深 ----
 const FX=QS.get('fx')!=='0';let composer=null,bokeh=null,bloom=null;
@@ -272,7 +274,9 @@ window.addEventListener('keydown',e=>{const k=KN(e);if(!k)return;const tg=e.targ
  if(k===' '||k.startsWith('arrow'))e.preventDefault();
  if(k==='h'&&!e.repeat&&!e.ctrlKey&&!e.metaKey){setHud(document.body.classList.contains('hudOff'));return;}
  if(k==='f'&&!e.repeat){toggleParty();return;}if('wasdc '.includes(k)||k.startsWith('arrow'))FIELD.cam=null;
+ if(k==='escape'&&kiln&&kiln.on){kiln.cancel();return;}
  if(inMode==='inspect'){if(relics.input.key({key:KEYNAME[k]||k}))e.preventDefault();return;}
+ if(k==='r'&&!e.repeat&&kiln&&kiln.near&&!kiln.on){kiln.start();return;}
  if(party&&party.on&&k>='1'&&k<='8'){if(!e.repeat){party.hit(+k-1,true);PARTY.btn&&PARTY.btn[+k-1].classList.add('dn');}return;}
  if(k==='escape'&&$('card').classList.contains('on')){$('card').classList.remove('on');return;}
  if((k==='e'||k==='enter')&&!e.repeat){if(hover){act(hover.userData);return;}if(relics.near>=0){relics.inspect(relics.near);return;}}
@@ -404,6 +408,7 @@ function frame(dt,t){if(!(dt>0)||!isFinite(dt))dt=.016;for(const k of ['x','z','
  gen2.userData.tick(t);shafts.forEach(s=>s.material.uniforms.t.value=t);if(ws.userData.door){const dg=hover&&hover.userData.id==='workshop'?.32:(Math.hypot(nav.x-WS.x,nav.z-WS.z)<11?.1:0);ws.userData.door.material.opacity+=(dg-ws.userData.door.material.opacity)*.15;}if(ws.userData.holo){const hs=hover&&hover.userData.id==='sign'?1.12:1;ws.userData.holo.scale.setScalar(ws.userData.holo.scale.x+(hs-ws.userData.holo.scale.x)*.2);}if(palace.userData.gen2){const G=palace.userData.gen2,b=.55+.45*Math.sin(t*.9);G.gu.t.value=t;G.pipes.forEach(l=>l.intensity=6+18*b);G.lb.material.opacity=.55+.3*Math.sin(t*1.7);}if(palace.userData.pillars)palace.userData.pillars.forEach(w=>{w.rotation.y=w.userData.dir*t*.25;});
  wasteLight.intensity=24+near*22+Math.sin(t*2)*4;
  waste.userData.rings.forEach(({rg,off})=>{const ph=((t*.12+off)%1);rg.scale.setScalar(6+ph*60);});
+ safe('kiln',()=>kiln&&kiln.tick(t,dt));
  safe('workshop',()=>{ws.userData.partyK=party&&party.on?1:0;{const tk=TOKR||(TOKR=relics.list.find(q=>q.it.id==='tokamak'));ws.userData.powK=tk&&tk.pw?tk.pw.p:0;}ws.userData.tick(t,dt);});
  talG.rotation.z=Math.sin(t*1.4)*.1;talG.rotation.x=Math.cos(t*1.1)*.05;
  // 去處／法寶名牌
@@ -425,4 +430,4 @@ try{const objs=[];scene.traverseVisible(o=>{if((o.isMesh||o.isPoints||o.isLine||
  objs.forEach((o,j)=>{o.visible=true;o.frustumCulled=fc[j];});window.__dfWarm={n:objs.length,ms:Math.round(performance.now()-t0)};}catch(e){console.warn('warm',e);}
 setProgAll(1);
 loop();
-window.__df={music,perf:PERF,renderer,setHud,palaceObj:palace,treeObj:tree,get towers(){return FIELD.towers;},why:(nx,ny)=>{mv.set(nx,ny);ray.setFromCamera(mv,camera);return ray.intersectObjects(hot,false).map(h=>{const u=h.object.userData,it=u.id==='relic'?relics.list[u.idx].it:null;return [it?it.id:u.id,+h.distance.toFixed(1),it?blocked(h,Math.max(1.5,it.size*.5),it.roof,it.wall):blocked(h,1.5),it?+(it.size*1.2+26+nav.alt*2+(it.roof?30:0)).toFixed(1):0];});},zip,music,plates,ear,toggleEar,get earB(){return earB;},get party(){return party;},toggleParty,loadParty,PARTY,cast,scene,ws,pick:(x,y)=>{const o=pickAt(x,y);return o&&o.userData.id;},sealed:()=>sealOn,manual:v=>{manual=v;},step:(dt)=>{mt+=dt;frame(dt,mt);},info:()=>({...renderer.info.render,geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures}),snap:()=>{nav.y=groundY(nav.x,nav.z)+1.7;syncLook();},look,nav,relics,camera,scene,renderer,endBreak:()=>{breakT=99;},act,setHover:o=>{hover=o;},breakSeal,wsWorld,WS,THREE};
+window.__df={kiln,music,perf:PERF,renderer,setHud,palaceObj:palace,treeObj:tree,get towers(){return FIELD.towers;},why:(nx,ny)=>{mv.set(nx,ny);ray.setFromCamera(mv,camera);return ray.intersectObjects(hot,false).map(h=>{const u=h.object.userData,it=u.id==='relic'?relics.list[u.idx].it:null;return [it?it.id:u.id,+h.distance.toFixed(1),it?blocked(h,Math.max(1.5,it.size*.5),it.roof,it.wall):blocked(h,1.5),it?+(it.size*1.2+26+nav.alt*2+(it.roof?30:0)).toFixed(1):0];});},zip,music,plates,ear,toggleEar,get earB(){return earB;},get party(){return party;},toggleParty,loadParty,PARTY,cast,scene,ws,pick:(x,y)=>{const o=pickAt(x,y);return o&&o.userData.id;},sealed:()=>sealOn,manual:v=>{manual=v;},step:(dt)=>{mt+=dt;frame(dt,mt);},info:()=>({...renderer.info.render,geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures}),snap:()=>{nav.y=groundY(nav.x,nav.z)+1.7;syncLook();},look,nav,relics,camera,scene,renderer,endBreak:()=>{breakT=99;},act,setHover:o=>{hover=o;},breakSeal,wsWorld,WS,THREE};

@@ -44,8 +44,9 @@ export function createRelics(ctx){
   try{let m;
    if(it.proc==='memory'){const b=buildMemory();r.mem=b.M;m=fit(b.g,it.size);}
    else if(it.glb){const gl=await loader.loadAsync(it.glb,e=>{if(e&&e.total)r.prog=Math.max(r.prog,Math.min(.85,e.loaded/e.total*.85));});r.prog=Math.max(r.prog,.88);const o=gl.scene;
-    o.traverse(x=>{if(x.isMesh){const mt=x.material;mt.side=2;if(mt.transparent)mt.depthWrite=false;if(!x.geometry.attributes.normal)x.geometry.computeVertexNormals();mt.envMapIntensity=it.env??(it.boost?4:2.2);if(mt.emissive&&mt.emissive.getHex()){if(it.emisCap&&mt.emissiveIntensity>1.01){mt.emissiveIntensity=Math.min(mt.emissiveIntensity,it.emisCap);mt.fog=false;}else mt.emissiveIntensity=it.emis??.3;}   /* emisCap：模型檔裡有寫發光強度的材質照檔案走、封頂在 emisCap；沒寫強度的維持 0.3 */
+    o.traverse(x=>{if(x.isMesh){const mt=x.material;if(!it.single)mt.side=2;/* single：官方遊戲模型有內層面（眼窩、毛領），維持單面 */if(mt.transparent)mt.depthWrite=false;if(!x.geometry.attributes.normal)x.geometry.computeVertexNormals();mt.envMapIntensity=it.env??(it.boost?4:2.2);if(mt.emissive&&mt.emissive.getHex()){if(it.emisCap&&mt.emissiveIntensity>1.01){mt.emissiveIntensity=Math.min(mt.emissiveIntensity,it.emisCap);mt.fog=false;}else mt.emissiveIntensity=it.emis??.3;}   /* emisCap：模型檔裡有寫發光強度的材質照檔案走、封頂在 emisCap；沒寫強度的維持 0.3 */
      if(it.creature&&!(mt.emissive&&mt.emissive.getHex())){const rc=new THREE.Color(it.rim||'#6c7ea6');mt.onBeforeCompile=sh=>{sh.uniforms.uRim={value:rc};sh.fragmentShader='uniform vec3 uRim;\n'+sh.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n{float rm=pow(1.-abs(dot(normalize(normal),normalize(vViewPosition))),2.2);totalEmissiveRadiance+=uRim*rm*.85;}');};mt.customProgramCacheKey=()=>'rim';}   /* 生物身上一圈淡淡的邊緣光：夜裡看得出輪廓 */
+     if(it.gain&&!mt.userData.gained){mt.userData.gained=true;const gn=it.gain[mt.name]??it.gain['*'];if(gn)mt.color.multiplyScalar(gn);}   /* 同一個材質多個零件共用，只乘一次 */   /* 夜景裡太暗的貼圖材質：照材質名字把底色提亮 */
      if(!it.boost)mt.roughness=Math.max(mt.roughness,.16);if(it.rough)mt.roughness=Math.max(mt.roughness,it.rough);
      if(it.boost){mt.emissive=r.tone.clone().multiplyScalar(.07);mt.roughness=Math.min(mt.roughness,.35);}
      if(it.worn&&/^blade/.test(x.name)){const main=/^bladeCB/.test(x.name);mt.customProgramCacheKey=()=>'worn'+main;mt.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vOP;').replace('#include <begin_vertex>','#include <begin_vertex>\nvOP=position;');
@@ -263,7 +264,20 @@ export function createRelics(ctx){
   for(const o of ms){const mt=o.n.material,Mi=new THREE.Matrix4().copy(o.M).invert(),sc=new THREE.Vector3().setFromMatrixScale(o.M);mt.emissiveIntensity=o.gain;mt.fog=false;mt.toneMapped=true;
    hook(mt,'ck'+o.kind,COCKB[o.kind],u,{uC:{value:cc.clone().applyMatrix4(Mi)},uS:{value:sc.x/Rm}},'uniform vec3 uC;uniform float uS;');}
   {const ctr=k=>{const b=new THREE.Box3();for(const o of ms)if(k(o))b.union(o.box);return b.getCenter(new THREE.Vector3());};w.anchor=m;w.pts={core:cc.clone(),cyan:ctr(o=>o.n.material.name==='cyan'),hud:ctr(o=>/^hud|scrBG/.test(o.n.material.name))};}
-  w.tick=()=>{const st=list.find(q=>q.it.id==='stellarator');if(!st||!st.pw)return;if(w.dir>0&&w.p>.55){if(!st.pw.linked&&st.pw.dir<=0){st.pw.dir=1;st.pw.byLink=true;}st.pw.linked=true;}else if(st.pw.linked){st.pw.linked=false;if(st.pw.byLink){st.pw.dir=-1;st.pw.byLink=false;}}};}   // 啟動到一半，正上方的仿星器跟著通電
+  /* 仿星器給座艙供電（里子 12/25：「仿星氣有辦法供電給鋼蛋座艙嗎」）：四條導管從仿星器底下垂到座艙四周，光點往下流，仿星器啟動時變快變亮。
+     連動：仿星器啟動 → 座艙跟著充能；仿星器停 → 座艙降回待命；仿星器沒開就啟動座艙 → 先把仿星器帶起來，等它轉起來座艙才開始充 */
+  {const fu={t:{value:0},k:{value:0}},flow=new THREE.ShaderMaterial({uniforms:fu,fog:false,vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 v;uniform float t,k;void main(){float p=fract(v.x*9.-t);float b=smoothstep(.0,.25,p)*smoothstep(.7,.35,p);gl_FragColor=vec4(mix(vec3(.55,.6,.75),vec3(1.,.62,.3),k)*(.16+.2*b+k*(.12+.75*b)),1.);}'}),G=new THREE.Group(),H=(r.it.size||6)*1.28;
+   for(let i=0;i<4;i++){const a=i/4*6.2832+.6,c=Math.cos(a),s=Math.sin(a);G.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(c*1.5,H+.4,s*1.5),new THREE.Vector3(c*2.3,H*.72,s*2.3),new THREE.Vector3(c*3.3,H*.34,s*3.3),new THREE.Vector3(c*3,.5,s*3),new THREE.Vector3(c*2.2,.12,s*2.2)]),28,.045,5),flow));}
+   r.g.add(G);w.feed={fu,G,ph:0,pt:0,on:false};}
+  w.tick=t=>{const st=list.find(q=>q.it.id==='stellarator'),f=w.feed;if(!st||!st.pw){f.fu.k.value=0;return;}const sp=st.pw,k=sp.p;f.ph+=(t-f.pt)*(.3+2.4*k);f.pt=t;f.fu.t.value=f.ph;f.fu.k.value=k;
+   const on=sp.dir>0||(sp.dir===0&&sp.p>.5);
+   if(on&&!f.on&&w.dir<=0){w.dir=1;w.fed=true;}            // 仿星器啟動：座艙跟著充能
+   if(!on&&f.on&&w.dir>=0&&w.p>0){w.dir=-1;w.fed=false;}   // 仿星器停：座艙降回待命
+   f.on=on;
+   if(w.dir>0&&!on){sp.dir=1;sp.byLink=true;f.on=true;}     // 先啟動座艙：把仿星器帶起來
+   if(w.dir>0&&sp.p<.45)w.p=Math.min(w.p,.02);              // 電還沒到，座艙先等
+   if(w.dir<0&&sp.byLink&&sp.dir>=0&&!w.fed){sp.dir=-1;sp.byLink=false;}   // 座艙帶起來的，座艙關了仿星器也收
+  };}
  // 原創大劍充能：照短片的順序。微光 → 燈條由柄往劍尖依序亮 → 亮滿 → 地面法陣和背後符文光輪亮起、慢轉；三把各有配件
  function circleTex(n,k,seed){const c=document.createElement('canvas');c.width=c.height=512;const x=c.getContext('2d');x.strokeStyle='#fff';x.lineCap='round';x.translate(256,256);let s=seed;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
   const ring=(rr,lw)=>{x.lineWidth=lw;x.beginPath();x.arc(0,0,rr,0,6.2832);x.stroke();};ring(236,4);ring(222,1.5);ring(150,2.5);ring(60,2);
