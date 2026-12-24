@@ -146,7 +146,8 @@ function loadParty(){return partyP||(partyP=Promise.all([import('./party.js'),im
   buildDesk();return party;}).catch(e=>{partyP=null;console.error('party',e);return null;}));}
 const HEMI0=new THREE.Color(0x5f7fb8),tc0=new THREE.Color();
 // 天空、殿、地面跟著燈陣染色；開陣時鏡頭先拉到高處看整圈長出來
-function fieldStep(dt,t){const on=party&&party.k>.002,calm=RMOTION||$('deskCalm').checked,g=on?party.glow:[0,0,0],k=on?party.k:0,rate=Math.min(1,dt*(calm?.6:7));
+function fieldStep(dt,t){if(!!FIELD.cam!==FIELD.fc){FIELD.fc=!!FIELD.cam;document.body.classList.toggle('fcam',FIELD.fc);}   /* 開陣俯瞰那幾秒把高空名牌藏起來，看整圈燈長出來 */
+ const on=party&&party.k>.002,calm=RMOTION||$('deskCalm').checked,g=on?party.glow:[0,0,0],k=on?party.k:0,rate=Math.min(1,dt*(calm?.6:7));
  const mx=Math.max(g[0],g[1],g[2],1e-4),sat=Math.min(1,mx*3);tc0.setRGB(g[0]/mx*sat,g[1]/mx*sat,g[2]/mx*sat);FIELD.gl.lerp(tc0,rate);FIELD.lum+=(Math.min(1,mx*2.2)*k-FIELD.lum)*rate;
  const bt=on?(calm?Math.min(.25,party.bolt*.25):party.bolt):0;FIELD.bolt+=(bt-FIELD.bolt)*Math.min(1,dt*(calm?1:30));const dp=on&&party.dropAge<1.2&&!calm?Math.exp(-party.dropAge*3):0;
  sky.u.glow.value.set(FIELD.gl.r,FIELD.gl.g,FIELD.gl.b).multiplyScalar(FIELD.lum*(.55+.9*dp));sky.u.bolt.value=FIELD.bolt;
@@ -316,10 +317,11 @@ const clock=new THREE.Clock();let nextFlash=4,flashT=0,focus=14;const pv=new THR
 let manual=false,mt=0;function loop(){requestAnimationFrame(loop);if(!manual){try{frame(Math.min(.05,clock.getDelta()),clock.elapsedTime);}catch(e){if(!loop.err){loop.err=1;console.error('[frame]',e);}}}}
 const tv1=new THREE.Vector3(),tv2=new THREE.Vector3(),tv3=new THREE.Vector3(),tv4=new THREE.Vector3(),tq1=new THREE.Quaternion(),tq2=new THREE.Quaternion(),te=new THREE.Euler(),tm=new THREE.Matrix4();
 // 高空名牌：飛高之後各去處上方浮出小名牌，點了就飛下去
-const plates=(()=>{const box=$('plates'),arr=[],add=(u,name,pos)=>{const b=document.createElement('button');b.textContent=name;b.onclick=e=>{e.stopPropagation();flyTo(u);};box.append(b);arr.push({b,pos});};
+const plates=(()=>{const box=$('plates'),arr=[],add=(u,name,pos)=>{const b=document.createElement('button');b.className='pl';b.innerHTML='<i></i><span></span>';b.lastChild.textContent=name;b.setAttribute('aria-label',name);b.onclick=e=>{e.stopPropagation();flyTo(u);};box.append(b);arr.push({b,pos});};let pmx=-1,pmy=-1,nearP=null;addEventListener('pointermove',e=>{if(e.pointerType==='mouse'){pmx=e.clientX;pmy=e.clientY;}},{passive:true});   /* 極簡標記：平常只是一個小菱形，滑鼠靠近（手機是最靠近畫面中央）的那一個才顯示名字 */
  add({id:'palace'},'鋰烯殿',new THREE.Vector3(0,30,W.PALACE_Z));add({id:'workshop'},'煉器坊',new THREE.Vector3(WS.x,10,WS.z));add({id:'talisman'},'傳音符',talG.position.clone().setY(talG.position.y+1));
  relics.list.forEach((r,idx)=>{if(!r.it.small)add({id:'relic',idx},r.it.name,new THREE.Vector3(r.it.pos[0],r.it.size+3+(r.it.float||0),r.it.pos[1]));});let on=false;
- return {update(){const want=nav.alt>9&&inMode==='explore';if(want!==on){on=want;box.classList.toggle('on',on);}if(!on)return;const put=[];for(const p of arr){tv1.copy(p.pos).project(camera);const vis=tv1.z<1&&Math.abs(tv1.x)<1.05&&Math.abs(tv1.y)<1.05;p.b.style.display=vis?'block':'none';if(vis){p.sx=(tv1.x*.5+.5)*innerWidth;p.sy=(-tv1.y*.5+.5)*innerHeight;p.w=p.w||p.b.offsetWidth||90;p.h=p.h||p.b.offsetHeight||24;put.push(p);}}
+ return {update(){const want=nav.alt>9&&inMode==='explore';if(want!==on){on=want;box.classList.toggle('on',on);}if(!on)return;const put=[];for(const p of arr){tv1.copy(p.pos).project(camera);const vis=tv1.z<1&&Math.abs(tv1.x)<1.05&&Math.abs(tv1.y)<1.05;p.b.style.display=vis?'block':'none';if(vis){p.sx=(tv1.x*.5+.5)*innerWidth;p.sy=(-tv1.y*.5+.5)*innerHeight;p.w=18;p.h=18;put.push(p);}}
+  {const cx=pmx<0?innerWidth/2:pmx,cy=pmx<0?innerHeight*.45:pmy;let best=null,bd=pmx<0?150:110;for(const p of put){const d=Math.hypot(p.sx-cx,p.sy-cy);if(d<bd){bd=d;best=p;}}if(best!==nearP){if(nearP)nearP.b.classList.remove('near');if(best)best.b.classList.add('near');nearP=best;}}
   // 名牌互相避讓：由下往上排，跟已經放好的重疊就往上錯開一格
   put.sort((x,y)=>y.sy-x.sy);const done=[];for(const p of put){let y=p.sy;for(let k=0;k<10;k++){const hit=done.find(q=>Math.abs(q.sx-p.sx)<(q.w+p.w)/2+6&&Math.abs(q.y-y)<(q.h+p.h)/2+3);if(!hit)break;y=hit.y-(hit.h+p.h)/2-4;}p.y=y;done.push(p);p.b.style.transform=`translate(-50%,-50%) translate(${p.sx}px,${y}px)`;}},get list(){return arr;}};})();
 const bad={};function safe(n,f){if(bad[n]>5)return;try{f();}catch(e){bad[n]=(bad[n]||0)+1;console.error('['+n+']',e);}}
