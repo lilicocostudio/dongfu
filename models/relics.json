@@ -94,16 +94,37 @@
    -5
   ],
   "roof": [
-   -0.6,
-   21,
-   -10.7
+   0,
+   11.7,
+   -3.72
   ],
-  "sink": 0.55,
+  "wall": true,
+  "still": true,
+  "pose": [
+   1.5708,
+   0,
+   0
+  ],
+  "hitBox": [
+   2.3,
+   4.6,
+   0
+  ],
+  "wallZ": -0.22,
+  "cutY": -0.21,
+  "env": 0.3,
   "bare": [
    "hall",
-   "glass"
+   "glass",
+   "base",
+   "power",
+   "land",
+   "rail",
+   "sub",
+   "dc",
+   "glow"
   ],
-  "size": 11.5,
+  "size": 4.6,
   "pending": false,
   "power": "tok",
   "snd": "tok"
