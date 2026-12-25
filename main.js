@@ -14,6 +14,7 @@ import * as W from './world.js';
 import {createKiln} from './kiln.js';
 import {buildRealm,SPOTS as RSPOT} from './swordrealm.js';
 import {buildZipNet} from './zipnet.js';
+import {buildZone} from './zone.js';import {PET} from './pets.js';import {phoneLights} from './phonelight.js';
 import {buildPalace,attachSilhouette,attachEmblem,attachGen2,buildGen2Mountain,buildWasteland,shaft} from './palace.js';
 import {buildWorkshop,HALL} from './forge.js';
 import {createRelics} from './relics.js';import {attachPlay} from './play.js';
@@ -147,6 +148,7 @@ const isInside=()=>{const l=wsLocal(nav.x,nav.z);return (Math.abs(l.x)<5&&l.z<4.
 // ---- 鎮府法寶 ----
 /* 場景的點光源數量一變，所有材質的 shader 都要重編（畫面會卡好幾秒）。所以延後才用到的燈（燈陣殿前三盞、晶球的燈）開場就先放好、亮度 0，之後只是拿來用，燈數從頭到尾不變 */
 const LPOOL=[];for(let i=0;i<3+(items.some(it=>it.orbs)?1:0);i++){const l=new THREE.PointLight(0xffffff,0,1,1.6);l.position.set(0,-50,0);scene.add(l);LPOOL.push(l);}
+const LKEEP=[...LPOOL],PL6=PHONE&&QS.get('plights')!=='21';   /* 手機 6 盞燈：量過，每格繪圖時間省 18–35%。?plights=21 看原本的 */
 const takeLight=(color,dist,decay)=>{const l=LPOOL.pop()||new THREE.PointLight();l.color.set(color);l.intensity=0;l.distance=dist;l.decay=decay===undefined?2:decay;l.position.set(0,0,0);return l;};
 /* 背景編譯 shader：要用「實際畫的時候」同一個輸出（有後製時是後製的緩衝，不是畫面），不然編出來的是另一份，第一次畫到時還是會卡 */
 const compileFor=obj=>{if(!renderer.compileAsync)return Promise.resolve();const rt=renderer.getRenderTarget();let pr;try{renderer.setRenderTarget(composer?composer.renderTarget1:null);pr=obj===scene?renderer.compileAsync(scene,camera):renderer.compileAsync(obj,camera,scene);}catch(e){pr=Promise.resolve();}renderer.setRenderTarget(rt);return Promise.race([pr,new Promise(k=>setTimeout(k,obj===scene?20000:6000))]).catch(()=>{});};
@@ -167,7 +169,7 @@ const hot=[];palace.traverse(o=>{if(o.userData.id==='palace')hot.push(o)});ws.tr
 /* 劍境兵器的面光：不加新的燈（燈數一變，全場 shader 都要重編）。人走進劍境、沒有飛高的時候，把煉器坊室內的燈（從劍境裡完全看不到）借過來，
    四支兵器各一盞正面光、一盞輪廓光；走出劍境或飛高就還回去。同一時間亮著的燈數不變。 */
 const rig={p:0,away:false,L:[],n:0};
-function rigInit(){const c=[];ws.traverse(o=>{if(o.isPointLight&&o.intensity>0)c.push(o);});c.sort((a,b)=>a.intensity-b.intensity);   /* 先借暗的，亮的主燈留到最後 */
+function rigInit(){const c=[];ws.traverse(o=>{if(o.isPointLight&&o.intensity>0)c.push(o);});c.sort((a,b)=>a.intensity-b.intensity);   /* 先借暗的，亮的主燈留到最後 */if(PL6)c.splice(0,c.length-1);   /* 手機 6 盞：只留最亮的那盞主燈來借 */
  const T=realm.lights;c.slice(0,T.length).forEach((l,i)=>{rig.L.push({l,t:T[i],nx:null,f:1,par:l.parent,pos:l.position.clone(),col:l.color.clone(),int:l.intensity,dist:l.distance,dec:l.decay});});rig.n=rig.L.length;rig.T=T;}
 const rigPut=q=>{q.l.position.set(q.t.p[0],q.t.p[1],q.t.p[2]);q.l.color.set(q.t.c);q.l.distance=q.t.d;q.l.decay=1.6;};
 /* 目標（四支兵器的正面光和輪廓光、三座舞台的正面光，共 11 個）比借得到的燈（8 盞）多：每半秒看人站在哪，把燈分給最近的 8 個目標，正面光優先。
@@ -179,16 +181,18 @@ function rigTick(dt){if(!rig.n)return;const want=nav.x<-24&&W.realmD(nav.x,nav.z
  if(far){rig.pt=(rig.pt||0)+dt;if(rig.pt>.5){rig.pt=0;rigPick();}for(const q of rig.L){if(q.nx){q.f-=dt*3;if(q.f<=0){q.f=0;q.t=q.nx;q.nx=null;rigPut(q);}}else if(q.f<1)q.f=Math.min(1,q.f+dt*3);}}
  const k=far?(rig.p-.5)*2:1-rig.p*2;for(const q of rig.L)q.l.intensity=(far?q.t.i*RIGK*q.f:q.int)*k;}
 const RIGK=+(QS.get('rigk')||1);
-/* 劍境：西側另外挖出來的一區（swordrealm.js）。入口牌樓點了會走進去 */const realm=buildRealm({lite:LITE,env,loader:PHONE&&QS.get('stageglb')!=='1'?null:gltfL,qs:QS});   /* 手機：第一座舞台用程式拼的版本，不載 2 MB、20 萬面的模型檔（?stageglb=1 強制載） */scene.add(realm.group);hot.push(realm.hit);rigInit();
+/* 劍境：西側另外挖出來的一區（swordrealm.js）。入口牌樓點了會走進去 */const realm=buildRealm({lite:LITE,env,loader:PHONE&&QS.get('stageglb')!=='1'?null:gltfL,qs:QS});   /* 手機：第一座舞台用程式拼的版本，不載 2 MB、20 萬面的模型檔（?stageglb=1 強制載） */scene.add(realm.group);hot.push(realm.hit);const zone=buildZone({realm});scene.add(zone.group);rigInit();const plight=PL6?phoneLights({scene,keep:[...LKEEP,relics.roam,...rig.L.map(q=>q.l)],glowTex,hemi,room:ws}):null;window.__plight=plight;/* 測試用 */
 /* 滑索網（zipnet.js）：六座索塔、六條鋼索，點鋼索端的掛鉤就滑過去。原本那條滑索兩端我自己拼的鐵塔拿掉，換成模型的索塔（塔上那兩盞燈留著，燈數不變） */
-for(const t of zip.children)if(t.children.some(c=>c.isPointLight))for(const c of [...t.children])if(c.isMesh)t.remove(c);
-const zipnet=buildZipNet({loader:gltfL,lite:LITE,extra:[{x:zip.userData.pa.x,z:zip.userData.pa.z,top:zip.userData.pa.y},(()=>{const p=zip.userData.pb,dx=p.x+5.5,dz=p.z-14.5,l=Math.hypot(dx,dz)||1;return {x:p.x+dx/l*.3,z:p.z+dz/l*.3,top:p.y,ry:.45};})()]});scene.add(zipnet.group);hot.push(...zipnet.hits);
+const zipnet=buildZipNet({loader:gltfL,lite:LITE});scene.add(zipnet.group);hot.push(...zipnet.hits);
+/* 里子 12/26：「中央地面一座能往上就好 現在有兩座」→ 中央地面只留谷地站（接得上山壁頂的網）；原本那條只是擺著看的地面滑索（兩座塔、鋼索、吊籃）整組收掉。
+   它塔上的兩盞燈不能少（燈數固定），搬到谷地站和新的東北山壁站的塔頂 */
+{const L=[];zip.traverse(o=>{if(o.isPointLight)L.push(o);});['V','R'].forEach((k,i)=>{const l=L[i],s=zipnet.by[k];if(l&&s){l.removeFromParent();l.position.set(s.x,s.top.y-1.2,s.z);scene.add(l);}});zip.visible=false;}
 /* 滑行：先花不到一秒從現在的位置被拉到掛鉤上，再沿鋼索滑過去（中段最快），最後落在對面那座塔旁邊。鏡頭朝前進方向、左右微微晃、轉彎時傾斜。
    zr.eye 是鏡頭高度：山壁頂的站不在可以走路的範圍裡，落地後用 perch 把鏡頭固定在塔旁邊，等人搭下一段或用導覽飛走 */
-let zr=null,perch=null;const zv=new THREE.Vector3(),zv2=new THREE.Vector3();
+let zr=null,perch=null,chain=null;const zv=new THREE.Vector3(),zv2=new THREE.Vector3();
 function zipGo(u){if(zr||sealOn||inMode!=='explore')return;const c=zipnet.cables[u.c],from=u.end?c.b:c.a,to=u.end?c.a:c.b;glide=null;flyV=0;vel.x=vel.z=0;perch=null;
  zr={c,rev:!!u.end,from,to,t:0,ph:0,p0:camera.position.clone(),yaw0:nav.yaw,pitch0:nav.pitch,dur:Math.max(3,Math.min(8,c.len/11)),eye:camera.position.y,roll:0};if(music&&music.clank)music.clank();}
-function zipTick(dt,t){if(!zr){if(perch){if(glide||Math.hypot(nav.x-perch.x,nav.z-perch.z)>.6||keys[' ']||keys.c)perch=null;else{nav.alt=Math.max(0,perch.y-4.2);nav.y=perch.y;}}return;}
+function zipTick(dt,t){if(!zr&&chain){if(!perch||keys.escape||keys.s||glide)chain=null;else if((chain.t-=dt)<=0){const u=chain.u;chain=null;zipGo(u);}}if(!zr){if(perch){if(glide||Math.hypot(nav.x-perch.x,nav.z-perch.z)>.6||keys[' ']||keys.c)perch=null;else{nav.alt=Math.max(0,perch.y-4.2);nav.y=perch.y;}}return;}
  const c=zr.c,U=k=>zr.rev?1-k:k,hang=1.45;flyV=0;vel.x=vel.z=0;glide=null;
  if(zr.ph===0){zr.t=Math.min(1,zr.t+dt/.85);const k=zr.t*zr.t*(3-2*zr.t);c.curve.getPoint(U(.07),zv);zv.y-=hang;nav.x=zr.p0.x+(zv.x-zr.p0.x)*k;nav.z=zr.p0.z+(zv.z-zr.p0.z)*k;zr.eye=zr.p0.y+(zv.y-zr.p0.y)*k;
   c.curve.getPoint(U(.2),zv2);const ty=Math.atan2(-(zv2.x-zv.x),-(zv2.z-zv.z)),dy=((ty-zr.yaw0+Math.PI)%6.2832+6.2832)%6.2832-Math.PI;nav.yaw=zr.yaw0+dy*k;nav.pitch=zr.pitch0+(-.12-zr.pitch0)*k;if(zr.t>=1){zr.ph=1;zr.t=0;}}
@@ -196,7 +200,7 @@ function zipTick(dt,t){if(!zr){if(perch){if(glide||Math.hypot(nav.x-perch.x,nav.
   const land=W.sm(.86,1,zr.t);nav.x=zv.x+(zr.to.sx-zv.x)*land;nav.z=zv.z+(zr.to.sz-zv.z)*land;zr.eye=(zv.y-hang)+(zr.to.eye-(zv.y-hang))*land;
   const ty=land>.05?zr.to.face:Math.atan2(-(zv2.x-zv.x),-(zv2.z-zv.z)),dy=((ty-nav.yaw+Math.PI)%6.2832+6.2832)%6.2832-Math.PI;nav.yaw+=dy*Math.min(1,dt*(land>.05?3:4));   /* 快到的時候轉向谷地，落地後不會面對山壁 */nav.pitch+=((Math.atan2(zv2.y-zv.y,Math.hypot(zv2.x-zv.x,zv2.z-zv.z))*.6-.05)-nav.pitch)*Math.min(1,dt*3);
   const calm=RMOTION||$('deskCalm').checked;zr.roll=calm?0:(Math.sin(t*1.9)*.035+dy*.5)*sp*(1-land);if(music&&music.zip)music.zip(zr.t<1?Math.max(.05,sp*(1-land)):0);
-  if(zr.t>=1){const s=zr.to;nav.x=s.sx;nav.z=s.sz;if(s.g){nav.alt=0;perch=null;}else perch={x:s.sx,z:s.sz,y:s.eye};zr=null;if(music){music.zip&&music.zip(0);music.clank&&music.clank();}syncLook();return;}}
+  if(zr.t>=1){const s=zr.to;nav.x=s.sx;nav.z=s.sz;if(s.g){nav.alt=0;perch=null;}else perch={x:s.sx,z:s.sz,y:s.eye};/* 路過的站（東北山壁）：停半秒自動接下一段；按 Esc、S、空白、C 或動一下就留在這一站 */{const nx=s.via&&s.links.find(l=>l.c!==zr.c);chain=nx?{t:.55,u:{c:nx.c.i,end:nx.end}}:null;}zr=null;if(music){music.zip&&music.zip(0);music.clank&&music.clank();}syncLook();return;}}
  nav.alt=Math.max(0,zr.eye-4.2);nav.y=zr.eye;}
 function zipCam(){const y=zr?zr.eye:perch?perch.y:null;if(y===null)return;nav.y=y;camera.position.set(nav.x,y,nav.z);camera.rotation.set(nav.pitch,nav.yaw,zr?zr.roll:0,'YXZ');}
 // ---- 洞府燈陣：殿前地面的陣圖是開關。走近才下載燈效程式（party.js）和布線程式（ledfield.js）；燈位照地形現場算，不讀燈位檔 ----
@@ -493,6 +497,7 @@ const tv1=new THREE.Vector3(),tv2=new THREE.Vector3(),tv3=new THREE.Vector3(),tv
 // 高空名牌：飛高之後各去處上方浮出小名牌，點了就飛下去
 const plates=(()=>{const box=$('plates'),arr=[],add=(u,name,pos)=>{const b=document.createElement('button');b.className='pl';b.innerHTML='<i></i><span></span>';b.lastChild.textContent=name;b.setAttribute('aria-label',name);b.onclick=e=>{e.stopPropagation();flyTo(u);};box.append(b);arr.push({b,pos});};let pmx=-1,pmy=-1,nearP=null;addEventListener('pointermove',e=>{if(e.pointerType==='mouse'){pmx=e.clientX;pmy=e.clientY;}},{passive:true});   /* 極簡標記：平常只是一個小菱形，滑鼠靠近（手機是最靠近畫面中央）的那一個才顯示名字 */
  add({id:'palace'},'鋰烯殿',new THREE.Vector3(0,30,W.PALACE_Z));add({id:'workshop'},'煉器坊',new THREE.Vector3(WS.x,10,WS.z));add({id:'talisman'},'傳音符',talG.position.clone().setY(talG.position.y+1));add({id:'realm'},'劍境',new THREE.Vector3(W.REALM.x,27,W.REALM.z));
+ {const idx=relics.list.findIndex(r=>r.it.id==='stellarator');if(idx>=0)add({id:'relic',idx},'科技區',new THREE.Vector3(3,16,3));}
  relics.list.forEach((r,idx)=>{if(!r.it.small)add({id:'relic',idx},r.it.name,new THREE.Vector3(r.it.pos[0],r.it.size+3+(r.it.float||0),r.it.pos[1]));});let on=false;
  return {update(){const want=nav.alt>9&&inMode==='explore';if(want!==on){on=want;box.classList.toggle('on',on);}if(!on)return;const put=[];for(const p of arr){tv1.copy(p.pos).project(camera);const vis=tv1.z<1&&Math.abs(tv1.x)<1.05&&Math.abs(tv1.y)<1.05;p.b.style.display=vis?'block':'none';if(vis){p.sx=(tv1.x*.5+.5)*innerWidth;p.sy=(-tv1.y*.5+.5)*innerHeight;p.w=18;p.h=18;put.push(p);}}
   {const cx=pmx<0?innerWidth/2:pmx,cy=pmx<0?innerHeight*.45:pmy;let best=null,bd=pmx<0?150:110;for(const p of put){const d=Math.hypot(p.sx-cx,p.sy-cy);if(d<bd){bd=d;best=p;}}if(best!==nearP){if(nearP)nearP.b.classList.remove('near');if(best)best.b.classList.add('near');nearP=best;}}
@@ -539,10 +544,10 @@ function frame(dt,t){if(!(dt>0)||!isFinite(dt))dt=.016;for(const k of ['x','z','
   safe('cast',()=>{const lx=relics.list.find(r=>r.it.id==='lixi1');if(!lx)return;const c=cast.update(Math.hypot(nav.x-lx.it.pos[0],nav.z-lx.it.pos[1]),{vol:music.volume*(relics.ins.on&&relics.ins.r&&relics.ins.r.pw&&relics.ins.r.it.snd&&relics.ins.r.pw.dir>0?.55:1),open:relics.ins.on&&relics.ins.dir>0&&relics.ins.r===lx}),b=Math.min(1,Math.max(c.beat*.6,c.low,party?party.low:0,earB));PARTY.b=b;const wm=waste.userData.warm;if(wm)wm.emissiveIntensity=.95*(1+b*.3);
   if(!castMats&&lx.model&&(cast.playing()||(party&&party.on)||ear.on)){castMats=[];lx.model.traverse(n=>{if(n.isMesh&&n.material.emissive&&n.material.emissive.r+n.material.emissive.g+n.material.emissive.b>.01)castMats.push([n.material,n.material.emissiveIntensity]);});}
   if(castMats)for(const [m,e] of castMats)m.emissiveIntensity=e*(1+b*1.2);});
- safe('relics',()=>relics.update(dt,t,hover&&hover.userData.id==='relic'?hover.userData.idx:-1));
+ PET.beat=PARTY.b||0;PET.calm=RMOTION||$('deskCalm').checked;safe('relics',()=>relics.update(dt,t,hover&&hover.userData.id==='relic'?hover.userData.idx:-1));
   safe('trample',()=>{const tr=flora.userData.trample;if(!tr)return;let k=0;for(const r of relics.list){if(k>1)break;if(r.it.creature&&r.wk&&r.l3){const mine=relics.ins.on&&relics.ins.r===r;tr.value[k].set(r.g.position.x,r.g.position.z,mine?0:r.it.size*.5);k++;}}});
  sky.u.t.value=t;flashT-=dt;if(t>nextFlash){flashT=.35;nextFlash=t+5+Math.random()*8;}const fl=Math.max(0,flashT)/.35,fi=fl*(Math.random()>.4?1:.3);sky.u.flash.value=fi;flash.intensity=fi*700;
- safe('realm',()=>realm.tick(t,RMOTION||$('deskCalm').checked));zipnet.tick(t);
+ safe('realm',()=>realm.tick(t,RMOTION||$('deskCalm').checked));zipnet.tick(t);zone.tick(t,RMOTION||$('deskCalm').checked);if(plight)plight.tick(dt,isInside());
  spring.u.t.value=t;pond.u.t.value=t;wf.userData.u.t.value=t;wf.userData.pool.t.value=t;W.animatePoints(wf.userData.mist,t,.25,.5);
  W.animatePoints(aura,t,.08,.8);W.animatePoints(aura2,t,.06,.9);
  const near=Math.max(0,Math.min(1,(46-Math.hypot(camera.position.x,camera.position.z+38))/22));

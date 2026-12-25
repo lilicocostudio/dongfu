@@ -1,4 +1,4 @@
-import {liteLoader} from './lite.js';
+import {liteLoader} from './lite.js';import {createStream,PHONE_GLB} from './stream.js';import {petPrep,petStep,petAfter} from './pets.js';
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/GLTFLoader.js';
 import {DRACOLoader} from 'three/addons/DRACOLoader.js';
@@ -44,7 +44,7 @@ export function createRelics(ctx){
  async function load0(r){r.state='loading';const it=r.it;
   try{let m;
    if(it.proc==='memory'){const b=buildMemory();r.mem=b.M;m=fit(b.g,it.size);}
-   else if(it.glb){const gl=await loader.loadAsync(it.glb,e=>{if(e&&e.total)r.prog=Math.max(r.prog,Math.min(.85,e.loaded/e.total*.85));});r.prog=Math.max(r.prog,.88);const o=gl.scene;
+   else if(it.glb){const gl=await loader.loadAsync((globalThis.__dfPhone&&PHONE_GLB[it.glb])||it.glb,e=>{if(e&&e.total)r.prog=Math.max(r.prog,Math.min(.85,e.loaded/e.total*.85));});r.prog=Math.max(r.prog,.88);const o=gl.scene;
     o.traverse(x=>{if(x.isMesh){const mt=x.material;if(!it.single)mt.side=2;/* single：官方遊戲模型有內層面（眼窩、毛領），維持單面 */if(mt.transparent)mt.depthWrite=false;if(!x.geometry.attributes.normal)x.geometry.computeVertexNormals();mt.envMapIntensity=it.env??(it.boost?4:2.2);if(mt.emissive&&mt.emissive.getHex()){if(it.emisCap&&mt.emissiveIntensity>1.01){mt.emissiveIntensity=Math.min(mt.emissiveIntensity,it.emisCap);mt.fog=false;}else mt.emissiveIntensity=it.emis??.3;}   /* emisCap：模型檔裡有寫發光強度的材質照檔案走、封頂在 emisCap；沒寫強度的維持 0.3 */
      if(it.creature&&!(mt.emissive&&mt.emissive.getHex())){const rc=new THREE.Color(it.rim||'#6c7ea6');mt.onBeforeCompile=sh=>{sh.uniforms.uRim={value:rc};sh.fragmentShader='uniform vec3 uRim;\n'+sh.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n{float rm=pow(1.-abs(dot(normalize(normal),normalize(vViewPosition))),2.2);totalEmissiveRadiance+=uRim*rm*.85;}');};mt.customProgramCacheKey=()=>'rim';}   /* 生物身上一圈淡淡的邊緣光：夜裡看得出輪廓 */
      if(it.gain&&!mt.userData.gained){mt.userData.gained=true;const gn=it.gain[mt.name]??it.gain['*'];if(gn)mt.color.multiplyScalar(gn);}   /* 同一個材質多個零件共用，只乘一次 */   /* 夜景裡太暗的貼圖材質：照材質名字把底色提亮 */
@@ -89,7 +89,7 @@ export function createRelics(ctx){
        fragmentShader:'varying vec3 p;varying vec3 n;varying vec3 e;uniform float t,k;uniform vec3 c;float h(vec3 q){return fract(sin(dot(q,vec3(12.9898,78.233,37.719)))*43758.5453);}float ns(vec3 q){vec3 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z);}void main(){vec3 q=normalize(p)*2.6;float a=ns(q+vec3(0.,t*.35,t*.2)),b=ns(q*2.1-vec3(t*.3,0.,t*.25)+a*1.5);float fl=smoothstep(.35,.85,a*.55+b*.6);float fr=pow(1.-max(dot(n,e),0.),2.2);vec3 col=c*(.45+1.25*fl)+vec3(1.)*fl*fl*.3+c*fr*.7;gl_FragColor=vec4(col*k+vec3(.012)*(1.-k),1.);}'}));
       sp.position.copy(c);sp.name='晶球';n.add(sp);n.worldToLocal(sp.position.applyMatrix4(inner.matrixWorld));sp.scale.setScalar(1/n.getWorldScale(new THREE.Vector3()).x*inner.getWorldScale(new THREE.Vector3()).x);orbs.push(sp);const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:u.c.value,transparent:true,opacity:.5,blending:THREE.AdditiveBlending,depthWrite:false}));halo.scale.setScalar(rad*5.5);sp.add(halo);(r.halos||(r.halos=[])).push(halo);}});
     const ol=ctx.takeLight?ctx.takeLight(ORB[0],it.size*.9):new THREE.PointLight(ORB[0],0,it.size*.9);r.olHost=orbs[0];/* 燈等模型進場景那一刻才掛上去：先掛的話，模型還沒進場景的這段時間場景會少一盞燈，shader 又要重編 */r.orb={u,ol,idx:0,k:1,col:new THREE.Color(ORB[0])};}
-   if(it.power)setupPower(r,m);r.prog=.95;
+   if(it.power)setupPower(r,m);if(it.creature)petPrep(r,m);r.prog=.95;
    if(it.bare){const gone=[];m.traverse(n=>{if(n.isMesh&&it.bare.includes(n.name))gone.push(n);});gone.forEach(n=>n.parent.remove(n));}
    /* 展場模型裡反應爐以外的廠房（發電區、變電、資料中心、熱管）搬到煉器坊屋頂的墊高機房上：另開一組掛在法寶底下，不跟牆上的反應爐一起縮放；材質上的啟動動畫照舊，所以會跟著依序亮 */
    if(it.roofPlant){const [cx,cy,cz,S]=it.roofPlant,P=new THREE.Group(),mv=[];m.traverse(n=>{if(n.isMesh&&['power','sub','dc','glow'].includes(n.name))mv.push(n);});mv.forEach(n=>P.add(n));if(r.pw){r.pw.steam.forEach(s=>P.add(s));r.pw.steamKeep=true;}P.scale.setScalar(S);P.position.set(cx-S*.36-it.roof[0],cy+S*.344-it.roof[1],cz+S*.03-it.roof[2]);r.g.add(P);r.plant=P;
@@ -269,10 +269,10 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.04,.1,.5),kIce);`)
    r.l3=setupLegs3(r);if(r.l3)found.length=0;
    if(it.legs&&!r.legs2&&!r.l3)splitLegs(r);
    found.forEach((n,i)=>{const b=new THREE.Box3().setFromObject(n).applyMatrix4(inv),c=b.getCenter(new THREE.Vector3()),pv=new THREE.Group();pv.position.set(c.x*.45,b.max.y,c.z*.6);n.parent.add(pv);n.position.sub(pv.position);pv.add(n);r.legs.push({p:pv,y0:pv.position.y,h:b.max.y-b.min.y,off:(c.x>0)===(c.z>0)?0:Math.PI});});}
-  const w=r.wk;if(w.pause>0){w.pause-=dt;w.mv+=(0-w.mv)*Math.min(1,dt*4);
+  const w=r.wk;if(w.pause>0){w.pause-=dt;w.mv+=(0-w.mv)*Math.min(1,dt*4);w.av=(w.av||0)*Math.max(0,1-dt*5);w.yaw+=w.av*dt;
    if(w.pause<=0){for(let q=0;q<12;q++){const a=rnd()*6.2832,d=(.35+.65*rnd())*w.R,x=w.hx+Math.cos(a)*d,z=w.hz+Math.sin(a)*d;let good=true;for(let s2=0;s2<=8&&good;s2++){const px=g.position.x+(x-g.position.x)*s2/8,pz=g.position.z+(z-g.position.z)*s2/8;if(!ok(px,pz,r))good=false;}if(good){w.tx=x;w.tz=z;break;}if(q===11)w.pause=2;}}}
-  else{const dx=w.tx-g.position.x,dz=w.tz-g.position.z,d=Math.hypot(dx,dz),want=Math.atan2(-dz,dx)+(it.face||0);let dy=want-w.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));w.yaw+=dy*Math.min(1,dt*1.6);w.turn=dy;const fac=Math.max(0,1-Math.abs(dy)*1.3);w.mv+=(fac-w.mv)*Math.min(1,dt*3);
-   const sp=(it.speed||.55)*w.mv,st=Math.min(d,sp*dt);if(d>.05){g.position.x+=dx/d*st;g.position.z+=dz/d*st;}if(d<.25){w.pause=2.5+rnd()*4;}w.ph+=dt*(it.gait||3.2)*w.mv;}
+  else{const dx=w.tx-g.position.x,dz=w.tz-g.position.z,d=Math.hypot(dx,dz),want=Math.atan2(-dz,dx)+(it.face||0);let dy=want-w.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));w.av=(w.av||0)+(Math.max(-1.1,Math.min(1.1,dy*1.6))-(w.av||0))*Math.min(1,dt*5);w.yaw+=w.av*dt;/* 轉彎有加減速，不會一下子扭過去 */w.turn=dy;const fac=Math.max(0,1-Math.abs(dy)*1.3);w.mv+=(fac-w.mv)*Math.min(1,dt*3);
+   const sp=(it.speed||.55)*w.mv*(w.hurry||1),st=Math.min(d,sp*dt);if(d>.05){g.position.x+=dx/d*st;g.position.z+=dz/d*st;}if(d<.25){w.pause=2.5+rnd()*4;}w.ph+=dt*(it.gait||3.2)*w.mv;}
   g.rotation.y=w.yaw;if(ctx.ground)g.position.y=ctx.ground(g.position.x,g.position.z);
   // 腳的動畫只在鏡頭附近而且在畫面裡才跑
   g.getWorldPosition(v);const cd=v.distanceTo(camera.position);camera.getWorldDirection(fw);const vis=cd<45&&(v.sub(camera.position).dot(fw)>0||cd<8);
@@ -439,11 +439,12 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.04,.1,.5),kIce);`)
   twist(a){if(!ins.on)return;if(ins.r.it.still){ctx.orbit&&ctx.orbit(a*110,0);return;}shotEnd();ins.spinTo=null;ins.spin+=a;},   /* 雙指旋轉：轉法寶 */
   pan(dx,dy){if(!ins.on||!ins.r)return;shotEnd();const e=camera.matrixWorld.elements,k=ins.dist*.0016,m=ins.r.it.size*(ins.r.it.small?.5:.45);ins.pv.x+=(-e[0]*dx+e[4]*dy)*k;ins.pv.y+=(-e[1]*dx+e[5]*dy)*k;ins.pv.z+=(-e[2]*dx+e[6]*dy)*k;if(ins.pv.length()>m)ins.pv.setLength(m);}};   /* 雙指平移：挪動取景 */
  const fr=new THREE.Frustum(),frM=new THREE.Matrix4(),sph=new THREE.Sphere(),stat={seen:0,lod:0};
+ const strm=createStream({list,ins,camera,on:!!globalThis.__dfPhone});
  let nearIdx=-1;const v=new THREE.Vector3(),fw=new THREE.Vector3(),tc=new THREE.Color();
  function update(dt,t,hoverIdx){
   let best=-1,bd=1e9,qi=-1,qd=1e9,pi=-1,pd=1e9;const high=ctx.high&&ctx.high();frM.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);fr.setFromProjectionMatrix(frM);stat.seen=0;stat.lod=0;
   list.forEach((r,i)=>{const it=r.it;r.g.getWorldPosition(v);const d=Math.hypot(v.x-camera.position.x,v.z-camera.position.z);
-   if(r.state==='idle'&&!r.failed&&!r.p){if(d<(it.small?16:globalThis.__dfPhone?20:32)||(high&&!it.small)){if(d<qd){qd=d;qi=i;}}else if(!it.small&&d<pd){pd=d;pi=i;}}else if(r.state==='loading'&&r.prog<.85)r.prog+=(.85-r.prog)*Math.min(1,dt*.1);   /* 伺服器沒給檔案大小時，進度照時間慢慢走 */
+   if(r.state==='idle'&&!r.failed&&!r.p){if(d<(globalThis.__dfPhone?strm.reach(r):it.small?16:32)||(high&&!it.small&&strm.allow(r,d))){if(d<qd){qd=d;qi=i;}}else if(!it.small&&d<pd){pd=d;pi=i;}}else if(r.state==='loading'&&r.prog<.85)r.prog+=(.85-r.prog)*Math.min(1,dt*.1);   /* 伺服器沒給檔案大小時，進度照時間慢慢走 */
    const reach=it.small?4.2:it.size*.7+7;camera.getWorldDirection(fw);const front=((v.x-camera.position.x)*fw.x+(v.z-camera.position.z)*fw.z)/(d||1);if(!high&&d<reach&&d<bd&&(front>.55||d<2.5)&&!((it.small||it.hall)&&!ctx.inside())&&!(!(it.small||it.hall)&&ctx.inside())){bd=d;best=i;}
    const tgt=(i===nearIdx||i===hoverIdx||(ins.on&&ins.r===r))?1:0;r.glow+=(tgt-r.glow)*Math.min(1,dt*3);
    if(r.g.userData.ring)r.g.userData.ring.material.color.copy(r.tone).multiplyScalar(.45+1.6*r.glow+.12*Math.sin(t*2+r.ph));
@@ -455,14 +456,14 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.04,.1,.5),kIce);`)
     if(r.orb){const o=r.orb;if(!mine&&o.idx!==0)o.idx=0;const on=o.idx<5?1:0;if(on)o.col.lerp(tc.set(ORB[o.idx]),Math.min(1,dt*6));o.k+=(on-o.k)*Math.min(1,dt*5);o.u.c.value.copy(o.col);o.u.t.value=t;const br=mine?1:.55+.3*Math.sin(t*1.1);o.u.k.value=o.k*br;o.ol.color.copy(o.col);o.ol.intensity=o.k*br*(mine?7:5);if(r.halos)r.halos.forEach(h=>h.material.opacity=.5*o.k*br);}
     if(r.pw){const w=r.pw;if(!mine&&w.dir>0&&!w.linked&&!w.keep)w.dir=-1;if(w.dir){w.p=Math.max(0,Math.min(1,w.p+w.dir*dt/w.T*(w.dir<0?2.2:1)));if(w.p<=0)w.dir=0;}w.u.p.value=w.p;w.u.t.value=t;if(w.tick)w.tick(t);if(w.fade){const f=Math.min(1,w.p/.1);for(const [mt,o0,o1] of w.fade)mt.opacity=o0+(o1-o0)*f;}
      w.steam.forEach(sp=>{const f=(t*.2+sp.userData.o)%1,k=Math.max(0,Math.min(1,(w.p-.5)/.25));sp.position.set(sp.userData.x+f*.06,.16+f*.5,sp.userData.z);sp.scale.setScalar(.1+f*.32);sp.material.opacity=k*.42*Math.sin(f*Math.PI);});}
-     if(it.creature&&!mine&&r.grow>=1&&seen)roamStep(r,dt,t);
+     if(it.creature&&r.grow>=1&&(seen||mine)){petStep(r,dt,t,{mine,cam:camera.position,ok:ctx.walkable||(()=>true)});if(!mine){roamStep(r,dt,t);petAfter(r);}}
     if(it.creature&&!mine&&r.grow>=1&&seen){const inner=r.model.children[0];if((r.legs&&r.legs.length)||r.legs2||r.l3){}else if(it.creature==='breath'){const b=Math.sin(t*.9+r.ph);inner.scale.set(1+.006*b,1+.014*b,1+.01*b);}
      else{const cyc=(t*.5+r.ph)%9,st=cyc<1.6?Math.sin(cyc/1.6*Math.PI):0,sw=Math.sin(t*.35+r.ph)*.012;inner.rotation.z=sw+Math.sin(cyc*7.85)*.03*st;inner.rotation.x=Math.sin(cyc*3.9)*.012*st;r.model.position.y=r.baseY+Math.abs(Math.sin(cyc*7.85))*.05*st;}}
     if(it.float&&!it.plant){   /* plant：插在地上或座上的兵器，用 float 定高度但不浮動、不自轉 */r.model.position.y=r.baseY+up+Math.sin(t*.7+r.ph)*.35;if(!mine&&seen){r.model.rotation.y=t*.12;r.model.rotation.x=.25*Math.sin(t*.2);}}else if(mine&&!it.still)r.model.position.y=r.baseY+up+Math.sin(t*1.1)*.06*ins.k;}
   });
   /* 載入排隊：近的先載、同時最多三件（一進場全部一起解碼會卡）；被點到的那件不排隊。附近都載完後，閒置時再把遠處的大件一件一件預載 */
   if(qi>=0){if(active<3)load(list[qi]);}else if(pi>=0&&active===0&&!ins.on&&!idleReq&&!ctx.lite){   /* 手機和記憶體小的電腦不預載遠處的，走近才載 */idleReq=true;const far=list[pi];(window.requestIdleCallback||(f=>setTimeout(f,300)))(()=>{idleReq=false;if(active===0)load(far);},{timeout:3000});}
-  if(ins.want>=0&&!ins.on)wantHint();
+  strm.tick(dt);if(ins.want>=0&&!ins.on)wantHint();
   nearIdx=best;
   if(!ins.on){if(best>=0){const r=list[best];r.g.getWorldPosition(v);{/* 補光往鏡頭方向至少離法寶 0.5 個尺寸：人站得很近時，光不能貼在模型上（茉莉的毛領會被照成一團白） */const dd=Math.hypot(camera.position.x-v.x,camera.position.z-v.z)||1,tt=r.it.small?.25:Math.min(.8,Math.max(.25,r.it.size*.5/dd));roam.position.set(v.x*(1-tt)+camera.position.x*tt,v.y+(r.it.small?.4:r.it.size*.75),v.z*(1-tt)+camera.position.z*tt);}roam.color.copy(r.tone).lerp(new THREE.Color(0xffffff),.55);roam.distance=r.it.small?7:r.it.size*2.6;roam.intensity+=((r.it.small?5:Math.min(7,r.it.size*1.2))-roam.intensity)*Math.min(1,dt*2.5);ui.showMini(r.it,r.state!=='ready');}
    else{roam.intensity+=(0-roam.intensity)*Math.min(1,dt*2.5);ui.showMini(null);}}
@@ -489,5 +490,5 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.04,.1,.5),kIce);`)
     if(done)P.t=-1;}
    if(ins.dir<0&&ins.t<=0){m.rotation.set(0,0,0);if(!it.float&&!it.still)m.position.y=r.baseY;r.g.remove(ins.circle);if(ins.play&&ins.play.g)ins.play.c.remove(ins.play.g);ins.hid.forEach(o=>o.visible=true);ins.hid=[];ins.occ=[];if(ins.shade)ins.shade.visible=false;if(ins.r&&ins.r.kitH){ins.r.kitH.visible=false;ins.r.model.children[0].visible=true;}ins.on=false;ins.r=null;ins.circle=null;ins.ex=null;ins.play=null;ctx.onMode('explore');}}
  }
- return {stat,list,hits,update,inspect,release,explode,play,game,orbNext,power,input,get inspecting(){return ins.on;},get near(){return nearIdx;},ins};
+ return {stat,strm,roam,list,hits,update,inspect,release,explode,play,game,orbNext,power,input,get inspecting(){return ins.on;},get near(){return nearIdx;},ins};
 }

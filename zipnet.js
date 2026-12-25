@@ -10,12 +10,13 @@ export const STN=[
  {k:'V',n:'谷地',x:13.5,z:14,g:true},
  {k:'S',n:'西南山壁',x:-22,z:15},
  {k:'G',n:'劍境山口',x:-19,z:-12.5},
- {k:'P',n:'鋰烯殿隘口',x:-11,z:-20},
+ {k:'R',n:'東北山壁',x:19,z:-12.5,via:true},   /* 里子 12/26 紅線圖：右上山壁新增一座（和左上的劍境山口對稱、一樣高）；左上靠殿那座（鋰烯殿隘口）拿掉。via：路過的站，到站自動接下一段 */
  {k:'E',n:'煉器坊上方',x:27,z:12},
  {k:'X',n:'劍境',x:-45.5,z:-1,g:true},
 ];
 // 鋼索：兩端的站。最後一條從西南山壁橫跨整個谷地到煉器坊上方
-export const LINKS=[['V','E'],['S','G'],['G','X'],['G','P'],['E','P'],['S','E']];   // 谷地↔西南山壁那條拿掉了：它會橫過出生點看鋰烯殿的視線
+/* 里子 12/26：舊的兩條交叉線（劍境山口↔隘口、煉器坊上方↔隘口）拿掉，換成跨殿長索（劍境山口→東北山壁）和右側弧線（東北山壁→煉器坊上方，第三個數字是往外彎的公尺數，沿右側山壁繞過煉器坊外側） */
+export const LINKS=[['V','E'],['S','G'],['G','X'],['G','R'],['R','E',7],['S','E']];   // 谷地↔西南山壁那條拿掉了：它會橫過出生點看鋰烯殿的視線
 
 function signTexture(lines){const c=document.createElement('canvas');c.width=256;c.height=64+48*(lines.length-1);const x=c.getContext('2d'),t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;
  const draw=()=>{x.fillStyle='#0b1014';x.fillRect(0,0,c.width,c.height);x.strokeStyle='#5ff0dc';x.lineWidth=3;x.strokeRect(4,4,c.width-8,c.height-8);x.textBaseline='middle';
@@ -29,10 +30,10 @@ export function buildZipNet({loader,lite=false,extra=[]}={}){
   const cx=s.k==='X'?s.x+10:0,cz=s.k==='X'?s.z:2,dx=cx-s.x,dz=cz-s.z,l=Math.hypot(dx,dz)||1;s.sx=s.x+dx/l*2.6;s.sz=s.z+dz/l*2.6;s.eye=H(s.sx,s.sz)+1.7;s.face=Math.atan2(-(cx-s.sx),-(cz-s.sz));}   /* face：落地後面向谷地（劍境站面向劍境裡面） */
  // 鋼索
  const amber=new THREE.MeshBasicMaterial({color:0xffb050,fog:false}),hm=new THREE.MeshBasicMaterial({visible:false});
- LINKS.forEach(([a,b],i)=>{const A=by[a],B=by[b],len=A.top.distanceTo(B.top),pts=[];for(let j=0;j<=24;j++){const u=j/24,p=A.top.clone().lerp(B.top,u);p.y-=Math.sin(u*Math.PI)*len*.035;pts.push(p);}
+ LINKS.forEach(([a,b,bow=0],i)=>{const A=by[a],B=by[b],len=A.top.distanceTo(B.top),pts=[],bl=Math.hypot(B.x-A.x,B.z-A.z)||1,bx=(B.z-A.z)/bl,bz=-(B.x-A.x)/bl;for(let j=0;j<=24;j++){const u=j/24,p=A.top.clone().lerp(B.top,u),s=Math.sin(u*Math.PI);p.y-=s*len*.035;p.x+=bx*s*bow;p.z+=bz*s*bow;pts.push(p);}
   const curve=new THREE.CatmullRomCurve3(pts),mat=new THREE.ShaderMaterial({fog:false,uniforms:{t:U.t,n:{value:len/3.2}},vertexShader:'varying vec2 vu;void main(){vu=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-   fragmentShader:'varying vec2 vu;uniform float t,n;void main(){float d=fract(vu.x*n-t*.35);float dot=smoothstep(.0,.04,d)*smoothstep(.22,.04,d);gl_FragColor=vec4(vec3(.04,.2,.18)+vec3(.3,.6,.48)*dot,1.);}'});
-  G.add(new THREE.Mesh(new THREE.TubeGeometry(curve,Math.max(24,Math.round(len*(lite?.8:1.6))),.035,5),mat));
+   fragmentShader:'varying vec2 vu;uniform float t,n;void main(){float d=fract(vu.x*n-t*.35);float dot=smoothstep(.0,.04,d)*smoothstep(.22,.04,d);float rim=pow(abs(sin(vu.y*3.1416)),.6);gl_FragColor=vec4(vec3(.05,.2,.19)*(.55+.9*rim)+vec3(.3,.6,.48)*dot,1.);}'});   /* 鋼索稍粗、沿圓周有一道亮邊（像金屬反光），光點沿線流動 */
+  G.add(new THREE.Mesh(new THREE.TubeGeometry(curve,Math.max(24,Math.round(len*(lite?.8:1.6))),.055,6),mat));
   const c={i,a:A,b:B,len,curve};cables.push(c);A.links.push({c,end:0,to:B});B.links.push({c,end:1,to:A});
   // 兩端的掛鉤：看得到的小琥珀球，外面包一顆看不見的大球當點擊範圍
   for(const end of [0,1]){const p=curve.getPoint(end?.93:.07),m=new THREE.Mesh(new THREE.SphereGeometry(.24,10,8),amber);m.position.copy(p);G.add(m);const h=new THREE.Mesh(new THREE.SphereGeometry(.9,8,6),hm);h.position.copy(p);h.userData={id:'zip',c:i,end};G.add(h);hits.push(h);
