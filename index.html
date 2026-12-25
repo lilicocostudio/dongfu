@@ -110,6 +110,7 @@ body.hudOff #hudBack{display:block}body.hudOff #partyBtn,body.hudOff #desk,body.
 
 /* ---- 手機操作（里子 12/25：「手機板要做成合適的操作」）：按鈕至少 48 px、字至少 14 px、避開瀏海和底部手勢區；左下角畫出搖桿的位置；鍵盤才有的功能（導覽、隱藏介面）給按鈕 ---- */
 #joyGhost,#mAct{display:none}
+html.recOut body>*:not(canvas){display:none!important}html.recOut canvas{pointer-events:none}   /* 收尾鏡頭：畫面上只留 3D，滑鼠碰到也不動 */
 html.rec,html.rec *{cursor:none!important}html.rec #whBox,html.rec #volBox,html.rec #reintro,html.rec #castBar{display:none!important}   /* 錄影模式：不要游標、不要設定滑桿 */
 @media (pointer:coarse){
  html,body{overscroll-behavior:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}

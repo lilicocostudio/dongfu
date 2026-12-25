@@ -359,6 +359,12 @@ let climbT=null;function climbTick(dt){if(climbT===null)return;if(inMode!=='expl
 function mNavLbl(){const b=$('mNav');if(b)b.textContent=nav.alt>12||(climbT!==null&&climbT>10)?'降落':'導覽';}
 {const a=$('mNav'),b=$('mHud');if(a)a.onclick=e=>{e.stopPropagation();a.blur();if(sealOn||inMode!=='explore')return;perch=null;glide=null;climbT=(nav.alt>12)?0:36;mNavLbl();};if(b)b.onclick=e=>{e.stopPropagation();b.blur();setHud(false);};
  if(matchMedia('(pointer:coarse)').matches){document.addEventListener('contextmenu',e=>e.preventDefault());setInterval(mNavLbl,1000);}}
+/* 錄影模式的收尾鏡頭（按 0）：先把所有介面藏起來，鏡頭用 4 秒平滑拉遠、升高，停在洞府全景不動，給剪接疊片尾字卡。再按一次 0 回到原來的位置、介面回來 */
+let outro=null;const ease3=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+function outroGo(){if(!REC||sealOn)return;const H=document.documentElement;if(outro){const f=outro.from;nav.x=f.x;nav.z=f.z;nav.alt=f.alt;nav.yaw=look.yaw=f.yaw;nav.pitch=look.pitch=f.pitch;outro=null;H.classList.remove('recOut');return;}
+ if(inMode==='inspect')relics.release();resetInput();perch=null;glide=null;FIELD.cam=null;let y=nav.yaw%6.2832;if(y>3.1416)y-=6.2832;if(y<-3.1416)y+=6.2832;nav.yaw=look.yaw=y;
+ outro={t:0,from:{x:nav.x,z:nav.z,alt:nav.alt,yaw:y,pitch:nav.pitch},to:{x:0,z:27,alt:26,yaw:0,pitch:-.3}};H.classList.add('recOut');}
+function outroTick(dt){if(!outro)return;if(inMode!=='explore'){return;}outro.t=Math.min(1,outro.t+dt/4);const k=ease3(outro.t),a=outro.from,b=outro.to;for(const q of ['x','z','alt','yaw','pitch'])nav[q]=a[q]+(b[q]-a[q])*k;look.yaw=nav.yaw;look.pitch=nav.pitch;vel.x=vel.z=0;flyV=0;look.inert=false;}
 function wheelTick(dt){if(Math.abs(WH.q)<1e-3){WH.q=0;return;}const a=WH.q*(1-Math.exp(-dt*14));WH.q-=a;if(inMode==='inspect')relics.input.wheelN(a);else{flyV=Math.max(-46,Math.min(46,flyV-a*(7+nav.alt*.35)));glide=null;}}
 cv.addEventListener('wheel',e=>{e.preventDefault();FIELD.cam=null;if(sealOn){breakSeal();return;}WH.q=Math.max(-6,Math.min(6,WH.q+wheelNotch(e)));},{passive:false});
 addEventListener('wheel',e=>{if(e.ctrlKey)e.preventDefault();},{passive:false});   /* 觸控板捏合（wheel 加 ctrlKey）壓在按鈕或面板上時，不要讓瀏覽器把整個網頁放大 */
@@ -373,6 +379,7 @@ const KEYNAME={escape:'Escape',enter:'Enter',arrowleft:'ArrowLeft',arrowright:'A
 window.addEventListener('keydown',e=>{const k=KN(e);if(!k)return;const tg=e.target&&e.target.tagName;if(tg==='INPUT'||tg==='TEXTAREA')return;
  if(sealOn){if(k==='enter'||k===' ')breakSeal();return;}
  if(k===' '||k.startsWith('arrow'))e.preventDefault();
+ if(REC&&k==='0'&&!e.repeat){outroGo();return;}if(outro)return;   /* 收尾鏡頭停住的時候其他按鍵都不理，免得畫面被動到 */
  if(k==='h'&&!e.repeat&&!e.ctrlKey&&!e.metaKey){setHud(document.body.classList.contains('hudOff'));return;}
  if(k==='f'&&!e.repeat){toggleParty();return;}if('wasdc '.includes(k)||k.startsWith('arrow'))FIELD.cam=null;
  if(k==='escape'&&kiln&&kiln.on){kiln.cancel();return;}
@@ -484,7 +491,7 @@ function frame(dt,t){if(!(dt>0)||!isFinite(dt))dt=.016;for(const k of ['x','z','
  {const ib=$('insBack'),w=inMode==='inspect'&&matchMedia('(pointer:coarse)').matches;if(ib.classList.contains('on')!==w)ib.classList.toggle('on',w);}
  {const hi=Math.min(1,nav.alt/ALT_MAX);scene.fog.density=.02-.0135*Math.min(1,nav.alt/22);safe('plates',()=>plates.update(hi));}
   {/* 桌機細看時玉簡佔掉右邊一塊：把取景往左移半張卡片的寬度，法寶才會在剩下的畫面正中間 */const sl=$('slip'),w=innerWidth>760&&sl.classList.contains('on')&&relics.ins.on?sl.getBoundingClientRect().width+Math.max(14,innerWidth*.03):0;VOFF.x+=(w/2-VOFF.x)*Math.min(1,dt*4);const px=Math.round(VOFF.x);if(px!==VOFF.px){VOFF.px=px;if(px)camera.setViewOffset(innerWidth,innerHeight,px,0,innerWidth,innerHeight);else camera.clearViewOffset();}}
-  wheelTick(dt);climbTick(dt);{const dk=cast.playing()||(!REC&&!!(party&&party.on));if(dk!==duckWas){duckWas=dk;music.duck(dk);}}
+  wheelTick(dt);climbTick(dt);outroTick(dt);{const dk=cast.playing()||(!REC&&!!(party&&party.on));if(dk!==duckWas){duckWas=dk;music.duck(dk);}}
   // 機器音效：啟動播點火、接穩態循環，停機播停機聲。玉簡開著是正常音量，走遠了變小（5 m 內全音量，50 m 外聽不到）
   safe('fx',()=>{for(const r of relics.list){const w=r.pw,k=r.it.snd;if(!w||!k)continue;const on=w.dir>0;if(on!==!!w.sOn){w.sOn=on;if(on)music.fxOn(k);else music.fxOff(k);}
     if(on||w.p>0){const mine=relics.ins.on&&relics.ins.r===r,d=Math.hypot(nav.x-r.it.pos[0],nav.z-r.it.pos[1]),a=Math.max(0,Math.min(1,1-(d-5)/45));music.fxVol(k,.85*(mine?1:a*a));}}});
@@ -536,4 +543,4 @@ try{const objs=[];scene.traverseVisible(o=>{if((o.isMesh||o.isPoints||o.isLine||
  objs.forEach((o,j)=>{o.visible=true;o.frustumCulled=fc[j];});window.__dfWarm={n:objs.length,ms:Math.round(performance.now()-t0)};}catch(e){console.warn('warm',e);}
 setProgAll(1);
 loop();
-window.__df={REC,get joy(){return joy;},get wheel(){return WH;},get flyV(){return flyV;},rig,realm,zipnet,zipGo,get zr(){return zr;},get perch(){return perch;},kiln,music,perf:PERF,renderer,setHud,palaceObj:palace,treeObj:tree,get towers(){return FIELD.towers;},why:(nx,ny)=>{mv.set(nx,ny);ray.setFromCamera(mv,camera);return ray.intersectObjects(hot,false).map(h=>{const u=h.object.userData,it=u.id==='relic'?relics.list[u.idx].it:null;return [it?it.id:u.id,+h.distance.toFixed(1),it?blocked(h,Math.max(1.5,it.size*.5),it.roof,it.wall):blocked(h,1.5),it?+(it.size*1.2+26+nav.alt*2+(it.roof?30:0)).toFixed(1):0];});},zip,music,plates,ear,toggleEar,get earB(){return earB;},get party(){return party;},toggleParty,loadParty,PARTY,cast,scene,ws,pick:(x,y)=>{const o=pickAt(x,y);return o&&o.userData.id;},sealed:()=>sealOn,manual:v=>{manual=v;},step:(dt)=>{mt+=dt;frame(dt,mt);},info:()=>({...renderer.info.render,geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures}),snap:()=>{nav.y=groundY(nav.x,nav.z)+1.7;syncLook();},look,nav,relics,camera,scene,renderer,endBreak:()=>{breakT=99;},act,setHover:o=>{hover=o;},breakSeal,wsWorld,WS,THREE};
+window.__df={REC,outroGo,get outro(){return outro;},get joy(){return joy;},get wheel(){return WH;},get flyV(){return flyV;},rig,realm,zipnet,zipGo,get zr(){return zr;},get perch(){return perch;},kiln,music,perf:PERF,renderer,setHud,palaceObj:palace,treeObj:tree,get towers(){return FIELD.towers;},why:(nx,ny)=>{mv.set(nx,ny);ray.setFromCamera(mv,camera);return ray.intersectObjects(hot,false).map(h=>{const u=h.object.userData,it=u.id==='relic'?relics.list[u.idx].it:null;return [it?it.id:u.id,+h.distance.toFixed(1),it?blocked(h,Math.max(1.5,it.size*.5),it.roof,it.wall):blocked(h,1.5),it?+(it.size*1.2+26+nav.alt*2+(it.roof?30:0)).toFixed(1):0];});},zip,music,plates,ear,toggleEar,get earB(){return earB;},get party(){return party;},toggleParty,loadParty,PARTY,cast,scene,ws,pick:(x,y)=>{const o=pickAt(x,y);return o&&o.userData.id;},sealed:()=>sealOn,manual:v=>{manual=v;},step:(dt)=>{mt+=dt;frame(dt,mt);},info:()=>({...renderer.info.render,geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures}),snap:()=>{nav.y=groundY(nav.x,nav.z)+1.7;syncLook();},look,nav,relics,camera,scene,renderer,endBreak:()=>{breakT=99;},act,setHover:o=>{hover=o;},breakSeal,wsWorld,WS,THREE};
