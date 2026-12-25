@@ -203,14 +203,14 @@ function fieldStep(dt,t){if(!!FIELD.cam!==FIELD.fc){FIELD.fc=!!FIELD.cam;documen
     顏色：冷白、青、洋紅、琥珀輪替，每 8 拍換一組（休息段 16 拍），drop 後四小節每拍換；都落在拍點上。
     休息段只留兩道光束慢慢掃；手機省電檔只做明暗，不開光束。燈還是原本那幾盞，沒有加。 */
  const kind=on?party.kind:'idle',bf=on?party.beatf:0,kick=on?party.kickE:0,S=({idle:.3,rest:.05,verse:.5,build:.6,peak:.85,drop:.9})[kind]??.5,da=on?party.dropAge:99,fast=on&&!calm&&da>=0&&da<7.5;
- {const step=fast?1:kind==='rest'?16:8,idx=Math.floor(bf/step)+(fast?1e4:0);if(idx!==SHOW.last){SHOW.last=idx;SHOW.ci=(SHOW.ci+1)%SHOW.pal.length;}}
- const idle=kind==='idle',pc=idle?SHOW.idle:SHOW.pal[SHOW.ci];tc0.setRGB(pc[0],pc[1],pc[2]);   /* 待機（還沒進樂段）沒有鼓點：維持原本的紫色常亮，不然會一直暗著 */FIELD.gl.lerp(tc0,Math.min(1,dt*(calm?.8:fast?30:9)));
- let L=calm?S*.55:idle?S:S*(.1+.9*Math.pow(kick,1.2));if(fast&&da<2)L=Math.max(L*.3,(da*3)%1<.5?1:.12);FIELD.lum+=(L*k-FIELD.lum)*Math.min(1,dt*(calm?.6:L*k>FIELD.lum?40:9));
+ {const step=fast?1:kind==='rest'?16:8,idx=kind==='idle'?2e4+Math.floor(t/8):Math.floor(bf/step)+(fast?1e4:0);if(idx!==SHOW.last){SHOW.last=idx;SHOW.ci=(SHOW.ci+1)%SHOW.pal.length;}}
+ const idle=kind==='idle',pc=SHOW.pal[SHOW.ci];tc0.setRGB(pc[0],pc[1],pc[2]);   /* 待機（還沒進樂段）沒有鼓點：很暗、慢慢呼吸，8 秒一個循環，最暗的時候換下一個顏色（里子：不能一直紫底） */FIELD.gl.lerp(tc0,Math.min(1,dt*(calm||idle?.8:fast?30:9)));
+ let L=idle?.22*(.12+.88*(.5-.5*Math.cos(t*.7854))):calm?S*.55:S*(.1+.9*Math.pow(kick,1.2));if(fast&&da<2)L=Math.max(L*.3,(da*3)%1<.5?1:.12);FIELD.lum+=(L*k-FIELD.lum)*Math.min(1,dt*(idle?3:calm?.6:L*k>FIELD.lum?40:9));
  const bt=on?(calm?Math.min(.25,party.bolt*.25):party.bolt):0;FIELD.bolt+=(bt-FIELD.bolt)*Math.min(1,dt*(calm?1:30));const dp=on&&da<1.2&&!calm?Math.exp(-da*3):0;
  sky.u.glow.value.set(FIELD.gl.r,FIELD.gl.g,FIELD.gl.b).multiplyScalar(FIELD.lum*(.5+.9*dp));sky.u.bolt.value=FIELD.bolt;
  hemi.color.copy(HEMI0).lerp(FIELD.gl,Math.min(.75,FIELD.lum));hemi.intensity=.55*(1-.85*k)+FIELD.lum*.8+FIELD.bolt*.5;moon.intensity=.7*(1-.6*k);
  for(const pl of FIELD.lights){pl.color.copy(FIELD.gl);pl.intensity=FIELD.lum*420+FIELD.bolt*500;}
- if(party){SHOW.s.tint[0]=FIELD.gl.r;SHOW.s.tint[1]=FIELD.gl.g;SHOW.s.tint[2]=FIELD.gl.b;SHOW.s.gain=on?Math.max(fast&&da<2?.6:0,.05+.95*Math.min(1,FIELD.lum/Math.max(k,.01))):1;   /* drop 開頭兩秒燈條不跟著頻閃暗到底，雷擊那一下才夠亮 */party.setShow(on&&!idle?SHOW.s:null);}
+ if(party){SHOW.s.tint[0]=FIELD.gl.r;SHOW.s.tint[1]=FIELD.gl.g;SHOW.s.tint[2]=FIELD.gl.b;SHOW.s.gain=on?Math.max(fast&&da<2?.6:0,idle?FIELD.lum/Math.max(k,.01)*2.2:.05+.95*Math.min(1,FIELD.lum/Math.max(k,.01))):1;   /* drop 開頭兩秒燈條不跟著頻閃暗到底，雷擊那一下才夠亮 */party.setShow(on?SHOW.s:null);}
  if(!SHOW.cl){SHOW.cl=[];scene.traverse(o=>{const u=o.material&&o.material.uniforms;if(u&&u.br&&u.cut&&u.sp)SHOW.cl.push({u,b:u.k.value});});}for(const c of SHOW.cl)c.u.k.value=c.b*(1-k+k*(.07+.9*FIELD.lum));   /* 殿後面那幾層雲：原本一直亮著灰藍色，開陣後跟著明暗走 */
  scene.fog.color.copy(SHOW.fog0).multiplyScalar(1-.93*k).add(tc0.copy(FIELD.gl).multiplyScalar(FIELD.lum*.16));scene.background.copy(scene.fog.color);
  {const mult=calm?.12:({rest:.2,verse:.75,build:1,peak:1.5,drop:2})[kind]??.5,ph0=on?bf*.7854*mult:t*.3,nb=FIELD.beams.length;
