@@ -1,3 +1,4 @@
+import {liteLoader} from './lite.js';
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/GLTFLoader.js';
 import {DRACOLoader} from 'three/addons/DRACOLoader.js';
@@ -7,7 +8,7 @@ const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
 // 鎮府法寶：巨型道具立在洞府四周；走近才載入、亮起並浮出玉簡；點選後原地飛昇細看
 export function createRelics(ctx){
  const {scene,camera,items,ui,glowTex,wsMatrix,env}=ctx;
- const loader=new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath('./vendor/draco/')),texL=new THREE.TextureLoader();
+ const loader=liteLoader(new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath('./vendor/draco/')),!!globalThis.__dfPhone),texL=new THREE.TextureLoader();
  const list=[],hits=[];let active=0,idleReq=false;
  const stone=new THREE.MeshStandardMaterial({color:0x23262e,roughness:.95,flatShading:true});
  const roam=new THREE.PointLight(0xffffff,0,26,1.6);scene.add(roam);
@@ -440,7 +441,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.04,.1,.5),kIce);`)
  function update(dt,t,hoverIdx){
   let best=-1,bd=1e9,qi=-1,qd=1e9,pi=-1,pd=1e9;const high=ctx.high&&ctx.high();frM.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);fr.setFromProjectionMatrix(frM);stat.seen=0;stat.lod=0;
   list.forEach((r,i)=>{const it=r.it;r.g.getWorldPosition(v);const d=Math.hypot(v.x-camera.position.x,v.z-camera.position.z);
-   if(r.state==='idle'&&!r.failed&&!r.p){if(d<(it.small?16:32)||(high&&!it.small)){if(d<qd){qd=d;qi=i;}}else if(!it.small&&d<pd){pd=d;pi=i;}}else if(r.state==='loading'&&r.prog<.85)r.prog+=(.85-r.prog)*Math.min(1,dt*.1);   /* 伺服器沒給檔案大小時，進度照時間慢慢走 */
+   if(r.state==='idle'&&!r.failed&&!r.p){if(d<(it.small?16:globalThis.__dfPhone?20:32)||(high&&!it.small)){if(d<qd){qd=d;qi=i;}}else if(!it.small&&d<pd){pd=d;pi=i;}}else if(r.state==='loading'&&r.prog<.85)r.prog+=(.85-r.prog)*Math.min(1,dt*.1);   /* 伺服器沒給檔案大小時，進度照時間慢慢走 */
    const reach=it.small?4.2:it.size*.7+7;camera.getWorldDirection(fw);const front=((v.x-camera.position.x)*fw.x+(v.z-camera.position.z)*fw.z)/(d||1);if(!high&&d<reach&&d<bd&&(front>.55||d<2.5)&&!((it.small||it.hall)&&!ctx.inside())&&!(!(it.small||it.hall)&&ctx.inside())){bd=d;best=i;}
    const tgt=(i===nearIdx||i===hoverIdx||(ins.on&&ins.r===r))?1:0;r.glow+=(tgt-r.glow)*Math.min(1,dt*3);
    if(r.g.userData.ring)r.g.userData.ring.material.color.copy(r.tone).multiplyScalar(.45+1.6*r.glow+.12*Math.sin(t*2+r.ph));

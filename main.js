@@ -1,3 +1,4 @@
+import {liteLoader} from './lite.js';
 import * as THREE from 'three';
 import {createEar} from './ear.js';
 import {createMusic} from './music.js';
@@ -21,7 +22,9 @@ const $=id=>document.getElementById(id),tick=()=>new Promise(r=>setTimeout(r,0))
 const QS=new URLSearchParams(location.search);
 // 小鋰烯解封版開關：預設關閉（封印剪影）。2/2 之後把 false 改成 true。草稿可用 ?unseal=1 預覽。
 const UNSEALED=false;
-const gltfL=new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath('./vendor/draco/'));
+/* 手機輕量版資源（lite.js）：手機、平板才開；?texlite=0 關掉、?texlite=1 在電腦上強制開（測試用） */
+const PHONE=QS.get('texlite')==='1'||(QS.get('texlite')!=='0'&&(/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)));globalThis.__dfPhone=PHONE;
+const gltfL=liteLoader(new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath('./vendor/draco/')),PHONE);
 const cv=$('c');let renderer;
 try{renderer=new THREE.WebGLRenderer({canvas:cv,antialias:false,powerPreference:'high-performance'});}catch(e){throw new Error('WebGL 起不來：'+(e&&e.message||e));}   /* index.html 的 import().catch 會接住，改顯示 2D 備援頁（fallback.js） */
 const mobile=matchMedia('(pointer:coarse)').matches||innerWidth<760;
@@ -142,7 +145,7 @@ function rigTick(dt){if(!rig.n)return;const want=nav.x<-24&&W.realmD(nav.x,nav.z
  if(far){rig.pt=(rig.pt||0)+dt;if(rig.pt>.5){rig.pt=0;rigPick();}for(const q of rig.L){if(q.nx){q.f-=dt*3;if(q.f<=0){q.f=0;q.t=q.nx;q.nx=null;rigPut(q);}}else if(q.f<1)q.f=Math.min(1,q.f+dt*3);}}
  const k=far?(rig.p-.5)*2:1-rig.p*2;for(const q of rig.L)q.l.intensity=(far?q.t.i*RIGK*q.f:q.int)*k;}
 const RIGK=+(QS.get('rigk')||1);
-/* 劍境：西側另外挖出來的一區（swordrealm.js）。入口牌樓點了會走進去 */const realm=buildRealm({lite:LITE,env,loader:gltfL,qs:QS});scene.add(realm.group);hot.push(realm.hit);rigInit();
+/* 劍境：西側另外挖出來的一區（swordrealm.js）。入口牌樓點了會走進去 */const realm=buildRealm({lite:LITE,env,loader:PHONE&&QS.get('stageglb')!=='1'?null:gltfL,qs:QS});   /* 手機：第一座舞台用程式拼的版本，不載 2 MB、20 萬面的模型檔（?stageglb=1 強制載） */scene.add(realm.group);hot.push(realm.hit);rigInit();
 /* 滑索網（zipnet.js）：六座索塔、六條鋼索，點鋼索端的掛鉤就滑過去。原本那條滑索兩端我自己拼的鐵塔拿掉，換成模型的索塔（塔上那兩盞燈留著，燈數不變） */
 for(const t of zip.children)if(t.children.some(c=>c.isPointLight))for(const c of [...t.children])if(c.isMesh)t.remove(c);
 const zipnet=buildZipNet({loader:gltfL,lite:LITE,extra:[{x:zip.userData.pa.x,z:zip.userData.pa.z,top:zip.userData.pa.y},(()=>{const p=zip.userData.pb,dx=p.x+5.5,dz=p.z-14.5,l=Math.hypot(dx,dz)||1;return {x:p.x+dx/l*.3,z:p.z+dz/l*.3,top:p.y,ry:.45};})()]});scene.add(zipnet.group);hot.push(...zipnet.hits);
@@ -282,7 +285,7 @@ const label=$('label'),joyEl=$('joy'),PMAX=1.396;let hover=null,hvx=0,hvy=0;
  $('volIco').onclick=e=>{e.stopPropagation();$('volBox').classList.toggle('open');};$('slipMore').onclick=e=>{e.stopPropagation();const o=slip.classList.toggle('open');$('slipMore').textContent=o?'收起':'說明';};
  new MutationObserver(()=>{if(!slip.classList.contains('on')&&slip.classList.contains('open')){slip.classList.remove('open');$('slipMore').textContent='說明';}})   /* 要先確認真的有 open 才改：改同一個屬性會再觸發自己，變成無限迴圈 */.observe(slip,{attributes:true,attributeFilter:['class']});}
 // 轉向：目標角度＋一點平滑
-const look={yaw:0,pitch:.1,ex:0,ey:0,over:false,last:null,mx:-1,my:-1};
+const look={vy:0,vp:0,inert:false,tt:0,yaw:0,pitch:.1,ex:0,ey:0,over:false,last:null,mx:-1,my:-1};
 const turn=(dx,dy,k)=>{look.yaw-=dx*k;look.pitch=Math.max(-PMAX,Math.min(PMAX,look.pitch-dy*k));};
 const syncLook=()=>{look.yaw=nav.yaw;look.pitch=nav.pitch;};
 const zoomBy=()=>{};
@@ -317,7 +320,7 @@ cv.addEventListener('pointermove',e=>{
  if(inMode==='inspect'){const q=ptrs.get(e.pointerId);if(q){q.x=e.clientX;q.y=e.clientY;}if(ptrs.size===2){const [m,n]=[...ptrs.values()],d=Math.hypot(m.x-n.x,m.y-n.y),an=Math.atan2(n.y-m.y,n.x-m.x),mx=(m.x+n.x)/2,my=(m.y+n.y)/2;relics.input.pinch(d/(pinch||d));if(pinch&&g2){let da=an-g2.an;if(da>Math.PI)da-=6.2832;if(da<-Math.PI)da+=6.2832;if(Math.abs(da)<.5)relics.input.twist(da);if(Math.abs(mx-g2.mx)<80&&Math.abs(my-g2.my)<80)relics.input.pan(mx-g2.mx,my-g2.my);}pinch=d;g2={an,mx,my};}else if(ptrs.size===1)relics.input.move(e);return;}
  if(e.pointerId===jid){setJoy(e.clientX-jc[0],e.clientY-jc[1]);return;}
  const L=[...tch].filter(([id])=>id!==jid).map(x=>x[1]);
- if(L.length===1){turn(dx,dy,.0046);if(p.moved>10)glide=null;}
+ if(L.length===1){turn(dx,dy,.0046);if(p.moved>10)glide=null;/* 記下轉頭的速度，放開後帶一點慣性滑出去 */const now=performance.now(),ddt=Math.max(8,now-(look.tt||now-16))/1000;look.tt=now;look.vy=look.vy*.5-dx*.0046/ddt*.5;look.vp=look.vp*.5-dy*.0046/ddt*.5;look.inert=false;}
  else if(L.length===2){const d=Math.hypot(L[0].x-L[1].x,L[0].y-L[1].y),an=Math.atan2(L[1].y-L[0].y,L[1].x-L[0].x),mx=(L[0].x+L[1].x)/2,my=(L[0].y+L[1].y)/2;
   if(pinch&&g2){flyV=Math.max(-46,Math.min(46,flyV+(d-pinch)*.5));let da=an-g2.an;if(da>Math.PI)da-=6.2832;if(da<-Math.PI)da+=6.2832;if(Math.abs(da)<.5)look.yaw+=da;
    const k=.02*(1+nav.alt*.06),ddx=mx-g2.mx,ddy=my-g2.my,cy=Math.cos(nav.yaw),sy=Math.sin(nav.yaw);if(Math.abs(ddx)<80&&Math.abs(ddy)<80){walk(-cy*ddx*k,sy*ddx*k);nav.alt=Math.max(0,Math.min(ALT_MAX,nav.alt-ddy*k*1.6));}}
@@ -330,7 +333,7 @@ cv.addEventListener('pointerup',e=>{
   if(drag&&e.button===0){if(drag.moved<7&&!sealOn){const o=pickHot(e);if(o)act(o.userData);}drag=null;}return;}
  const p=tch.get(e.pointerId);tch.delete(e.pointerId);
  if(inMode==='inspect'){ptrs.delete(e.pointerId);pinch=0;g2=null;relics.input.up(e);return;}ptrs.delete(e.pointerId);
- if(e.pointerId===jid)endJoy();pinch=0;g2=null;
+ if(e.pointerId===jid)endJoy();else if(tch.size===0&&p&&p.moved>10&&!RMOTION){look.inert=true;look.go=false;look.vy=Math.max(-4,Math.min(4,look.vy));look.vp=Math.max(-3,Math.min(3,look.vp));}pinch=0;g2=null;
  if(p&&p.moved<10&&performance.now()-p.t<250&&!sealOn){const o=pickHot(e);if(o)act(o.userData);}});
 cv.addEventListener('pointercancel',e=>{tch.delete(e.pointerId);ptrs.delete(e.pointerId);if(e.pointerId===jid)endJoy();drag=null;pinch=0;endM();});
 /* 滾輪（里子 12/25：「MAC滑行縮放太快好難操作」）。以前每個 wheel 事件不管大小都算一格，Mac 觸控板一次滑動會送幾十個事件，等於滾了幾十格。
@@ -406,7 +409,9 @@ $('hudBack').onclick=e=>{e.stopPropagation();setHud(true);};
 // ---- 破禁 ----
 let sealOn=true,breakT=-1,pjDone=false;$('sealTxt').classList.add('on');
 if(PJ){if(window.__pjOver){pjDone=true;document.documentElement.classList.remove('pjLive');}/* 網路慢：破禁已經先演完，改由原本的結界接手 */PJ.onDone=()=>{pjDone=true;window.__pjOver=1;document.documentElement.classList.remove('pjLive');if(window.__dfFailed&&window.__dfFallback)window.__dfFallback();else breakSeal('pj');};window.addEventListener('keydown',e=>{if(e.code==='Escape'&&!pjDone){pjDone=true;document.documentElement.classList.remove('pjLive');const el=document.getElementById('pj');if(el)el.style.display='none';breakSeal('pj');}});}
-function breakSeal(quick){if(!sealOn)return;if(PJ&&!pjDone&&quick!=='pj'&&quick!==true)return;if(quick==='pj')quick=undefined;sealOn=false;try{sessionStorage.setItem('df_open','1');}catch(e){}if(quick===true){$('seal').style.transition='none';$('seal').classList.add('gone');breakT=1.8;}else{$('seal').classList.add('gone');boom47();breakT=0;}ui.hint(HINT0);if(quick!==true)setTimeout(showTip,quick===undefined&&!PJ?1900:300);setTimeout(()=>{if(inMode==='explore')$('hint').classList.add('fade');},6500);
+/* 手機：破禁演完 2 秒後把它那個 WebGL context 放掉（破禁有自己的畫布，和洞府同時佔兩份顯示記憶體）。不改 pojin.js，從外面放 */
+function pjFree(){if(!PHONE)return;setTimeout(()=>{try{const el=document.getElementById('pj');if(!el)return;el.style.display='none';for(const c of el.querySelectorAll('canvas')){const g=c.getContext('webgl2')||c.getContext('webgl'),x=g&&g.getExtension('WEBGL_lose_context');if(x)x.loseContext();c.width=c.height=1;}}catch(e){}},2000);}
+function breakSeal(quick){if(!sealOn)return;if(PJ&&!pjDone&&quick!=='pj'&&quick!==true)return;if(quick==='pj'){quick=undefined;pjFree();}sealOn=false;try{sessionStorage.setItem('df_open','1');}catch(e){}if(quick===true){$('seal').style.transition='none';$('seal').classList.add('gone');breakT=1.8;}else{$('seal').classList.add('gone');boom47();breakT=0;}ui.hint(HINT0);if(quick!==true)setTimeout(showTip,quick===undefined&&!PJ?1900:300);setTimeout(()=>{if(inMode==='explore')$('hint').classList.add('fade');},6500);
  texL.loadAsync('img/xiaolixi_sil.webp').then(t=>{attachSilhouette(palace,t);}).catch(()=>{});}
 $('seal').addEventListener('pointerdown',()=>breakSeal());
 // 同一個分頁已經破過禁：跳過結界，回到離開時站的地方。想重看結界：網址加 ?intro=1，或按角落的「重入結界」
@@ -420,9 +425,9 @@ addEventListener('resize',size);size();
 // ---- loop ----
 const clock=new THREE.Clock();let nextFlash=4,flashT=0,focus=14;const pv=new THREE.Vector3();
 /* 動態解析度：連續 2 秒平均低於 40 fps 就把解析度調低一級（最低 0.55 倍）；調到最低還不夠就關掉光暈。連續 6 秒都在 56 fps 以上再慢慢調回，調回後又掉下來就不再往上試 */
-const PERF={rs:1,cap:1,bloom:true,n:0,t:0,good:0,lastUp:-99,lite:LITE,pr0:PR0,half:false,
+const PERF={low:0,rs:1,cap:1,bloom:true,n:0,t:0,good:0,lastUp:-99,lite:LITE,pr0:PR0,half:false,
  apply(){renderer.setPixelRatio(PR0*this.rs);if(composer)composer.setPixelRatio(PR0*this.rs);size();if(bloom)bloom.enabled=this.bloom;},
- sample(fps,now){/* 剛降過解析度卻沒有變快（提升不到一成）：卡的是 CPU 不是顯示卡，降解析度沒用，調回去，30 秒內不再試 */if(this.down){const d=this.down;this.down=null;if(fps<d.fps*1.1){this.rs=d.rs;this.hold=now+30;this.apply();return;}}if(now<(this.hold||0))return;if(fps<40){this.good=0;if(now-this.lastUp<12)this.cap=this.rs;if(this.rs>.56){if(now-this.lastUp<12)this.cap=Math.max(.55,this.rs*.85);this.down={fps,rs:this.rs};this.rs=Math.max(.55,this.rs*.85);this.apply();}else if(this.bloom&&fps<30){this.bloom=false;this.apply();}}
+ sample(fps,now){/* 手機：解析度已經降到底、光暈也關了，還連續 8 秒不到 18 fps，就改看備案頁（index.html 的 ?mfb=low），不讓人卡在跑不動的 3D 裡。?force3d=1 不導 */if(PHONE&&QS.get('force3d')!=='1'&&now>20&&(!navigator.webdriver||QS.get('m3d')==='1')){if(fps<18&&this.rs<=.56&&!this.bloom){if(++this.low>=4){try{localStorage.removeItem('df_boot3d');}catch(e){}location.replace(location.pathname+'?mfb=low');return;}}else this.low=0;}/* 剛降過解析度卻沒有變快（提升不到一成）：卡的是 CPU 不是顯示卡，降解析度沒用，調回去，30 秒內不再試 */if(this.down){const d=this.down;this.down=null;if(fps<d.fps*1.1){this.rs=d.rs;this.hold=now+30;this.apply();return;}}if(now<(this.hold||0))return;if(fps<40){this.good=0;if(now-this.lastUp<12)this.cap=this.rs;if(this.rs>.56){if(now-this.lastUp<12)this.cap=Math.max(.55,this.rs*.85);this.down={fps,rs:this.rs};this.rs=Math.max(.55,this.rs*.85);this.apply();}else if(this.bloom&&fps<30){this.bloom=false;this.apply();}}
   else if(fps>56){if(++this.good>=3&&this.rs<this.cap-.01){this.good=0;this.rs=Math.min(this.cap,this.rs/.92);this.lastUp=now;this.apply();}else if(this.good>=6&&!this.bloom&&this.rs>=this.cap-.01&&this.cap>=1){this.good=0;this.bloom=true;this.apply();}}else this.good=0;},
  tick(dt,now){if(dt>.25||document.hidden){this.n=0;this.t=0;this.mx=0;return;}this.n++;this.t+=dt;if(dt>(this.mx||0))this.mx=dt;if(this.t>=2){/* 這 2 秒裡有單格卡頓（載入、編譯）就不算，只看穩定偏慢的情況 */if(this.mx<.12||this.n/this.t>50)this.sample(this.n/this.t,now);this.n=0;this.t=0;this.mx=0;}}};
 let castOpen=false,castChk=0,fcnt=0,plast=performance.now();
@@ -447,7 +452,7 @@ function frame(dt,t){if(!(dt>0)||!isFinite(dt))dt=.016;for(const k of ['x','z','
   if(ln>0)glide=null;vel.x+=(tx-vel.x)*ak;vel.z+=(tz-vel.z)*ak;if(!glide&&Math.abs(vel.x)+Math.abs(vel.z)>.02){const px=nav.x,pz=nav.z;walk(vel.x*dt,vel.z*dt);if(nav.x===px)vel.x=0;if(nav.z===pz)vel.z=0;}
   // 轉向：方向鍵、游標在畫面邊緣 8% 時持續轉；目標角度平滑跟上
   if(nav.yaw!==look.ny||nav.pitch!==look.np)syncLook();
-  if(glide)syncLook();else{look.yaw+=(((keys.arrowleft?1:0)-(keys.arrowright?1:0))*1.6-look.ex*1.5)*dt;look.pitch=Math.max(-PMAX,Math.min(PMAX,look.pitch+(((keys.arrowup?1:0)-(keys.arrowdown?1:0))*1.1-look.ey*1.0)*dt));const sk=Math.min(1,dt*22);nav.yaw+=(look.yaw-nav.yaw)*sk;nav.pitch+=(look.pitch-nav.pitch)*sk;}look.ny=nav.yaw;look.np=nav.pitch;
+  if(glide)syncLook();else{look.yaw+=(((keys.arrowleft?1:0)-(keys.arrowright?1:0))*1.6-look.ex*1.5)*dt;look.pitch=Math.max(-PMAX,Math.min(PMAX,look.pitch+(((keys.arrowup?1:0)-(keys.arrowdown?1:0))*1.1-look.ey*1.0)*dt));if(look.inert){if(performance.now()-look.tt>120&&!look.go){look.inert=false;}else{look.go=true;look.yaw+=look.vy*dt;look.pitch=Math.max(-PMAX,Math.min(PMAX,look.pitch+look.vp*dt));const dk=Math.exp(-5*dt);look.vy*=dk;look.vp*=dk;if(Math.abs(look.vy)+Math.abs(look.vp)<.02){look.inert=false;look.go=false;}}}const sk=Math.min(1,dt*(mobile?14:22));nav.yaw+=(look.yaw-nav.yaw)*sk;nav.pitch+=(look.pitch-nav.pitch)*sk;}look.ny=nav.yaw;look.np=nav.pitch;
   if(look.over&&(look.ex||look.ey||vel.x||vel.z||flyV)&&look.mx>=0)hover=pickAt(look.mx/innerWidth*2-1,-(look.my/innerHeight)*2+1);
   {const bf=innerWidth<innerHeight?72:60,tf=bf*fovZoom;if(Math.abs(camera.fov-tf)>.05){camera.fov+=(tf-camera.fov)*Math.min(1,dt*10);camera.updateProjectionMatrix();}}
   if(breakT>=0&&breakT<1.8){breakT+=dt;const k=Math.min(1,breakT/1.8);nav.z=25-8*(1-Math.pow(1-k,3));}

@@ -126,7 +126,16 @@ body.hudOff #hudBack{display:block}body.hudOff #partyBtn,body.hudOff #desk,body.
  /* 手機保底（里子 12/25：iPhone 12 mini 一進去就被系統砍掉）：手機、平板先不進 3D，直接顯示備案頁（fallback.js），不演破禁、不下載 three.js 和模型。
     網址加 ?force3d=1 照樣進 3D（測試用）。自動化測試預設照舊進 3D，?mfb=1 才走備案頁。 */
  var ua=navigator.userAgent||'',mob=/Android|iPhone|iPad|iPod|Mobile/i.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);
- window.__dfLite=q.get('mfb')==='1'||(mob&&q.get('force3d')!=='1'&&!navigator.webdriver);
+ /* 手機要不要進 3D：
+    MOBILE_3D=false（現在）：手機一律先看備案頁。?m3d=1 模擬開放之後的行為（里子用 12 mini 實測用），?force3d=1 無條件進 3D。
+    開放之後（MOBILE_3D 改 true）：手機照常進 3D；上一次進 3D 沒有正常離開（被系統砍掉重載）或太卡（main.js 會導到 ?mfb=low）就改看備案頁，備案頁上有「再試一次 3D」。
+    df_boot3d：進 3D 時寫下，正常離開或切到背景時清掉；重載時還在就代表上次是被砍掉的。 */
+ var MOBILE_3D=false,want3d=MOBILE_3D||q.get('m3d')==='1',crashed=false;try{crashed=!!localStorage.getItem('df_boot3d');}catch(e){}
+ var lite=q.get('mfb')?true:q.get('force3d')==='1'?false:(mob&&!navigator.webdriver||q.get('m3d')==='1')?(!want3d||crashed):false;
+ window.__dfLite=lite;window.__dfLiteWhy=lite?(q.get('mfb')==='low'?'low':crashed&&want3d?'crash':''):'';
+ if(!lite&&(mob||q.get('m3d')==='1')){try{localStorage.setItem('df_boot3d',String(Date.now()));}catch(e){}
+  var clr=function(){try{localStorage.removeItem('df_boot3d');}catch(e){}};addEventListener('pagehide',clr);document.addEventListener('visibilitychange',function(){if(document.hidden)clr();else{try{localStorage.setItem('df_boot3d',String(Date.now()));}catch(e){}}});}
+ else if(lite){try{localStorage.removeItem('df_boot3d');}catch(e){}}
  if(window.__dfLite){var e0=document.getElementById('pj');if(e0)e0.remove();return;}
  var skip=q.get('intro')==='1'?false:(seen||(navigator.webdriver&&q.get('pj')!=='1'));var el=document.getElementById('pj');
  if(skip||!el){if(el)el.remove();return;}document.documentElement.classList.add('pjOn','pjLive');document.write('<script src="pojin/pojin.js"><\/script>');})();
