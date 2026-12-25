@@ -1,0 +1,62 @@
+// 圖鑑資料結構（不碰畫面、不碰 three.js，node 也能直接測）。
+// 紀錄只存在訪客自己的瀏覽器（localStorage 的 df_play），不上傳。格式：
+//   {v:1, seen:{法寶 id:第一次細看的時間}, eggs:{藏寶點 id:找到的時間}, mem:{best:秒, tries:按錯次數, at:時間, n:過關次數}}
+export const KEY='df_play',VER=1;
+export const QUOTE='https://lilicocostudio.github.io/quote?src=dongfu';
+
+// 分頁：四頁。鋰烯殿內部 12/26 取消，大鋰烯併進外場大型。紀錄只認法寶 id，不記區域，之後改分法不用搬紀錄。FINAL=false 會退回只有一頁。
+export const FINAL=true;
+export const AREAS=[
+ {id:'field',name:'外場大型',ids:['lixi1','dragon','throne','jasmine','beacon','pipewall','zipline','kexing','lieji','memory']},
+ {id:'tech',name:'科技區',ids:['tokamak','stellarator','cockpit']},
+ {id:'realm',name:'劍境',ids:['sword','sword_a','sword_b','sword_c','asura','dagger','flame','pestle']},
+ {id:'forge',name:'煉器工房',ids:['ritual','armor','badge','clip','case','claw','censer','spectro','token']}];
+
+// 名稱和工法照 LILICOCO 官網作品集（12/26 對過）。kind＝官網的分類，spec＝官網的工法那一行。
+// 官網沒列的作品不寫客戶名，只寫東西本身；說明用圖鑑自己的，不沿用玉簡裡的內部備註。
+const OWN={
+ throne:{name:'《寒霜啟示錄》龍座',kind:'大型展覽模型',spec:'3D列印 × 分件組裝 × 手工塗裝',text:'金色的龍盤在椅背上，兩側是冰翅膀和冰柱。重建 3D 模型、標出實際尺寸，再分件雕刻與上色。'},
+ dragon:{name:'《寒霜啟示錄》霜龍',kind:'大型展覽模型',spec:'3D列印 × 分件組裝 × 手工質感塗裝',text:'深灰藍的身體，胸腹是亮藍色大鱗片，角和背脊是帶裂冰紋的冰晶。模型原高約 1.8 公尺。'},
+ jasmine:{name:'《寒霜啟示錄》茉莉',kind:'角色模型',spec:'3D列印 × 分件組裝 × 手工塗裝',text:'真人尺寸的角色立像。'},
+ beacon:{name:'《鳴潮》信標塔',kind:'大型場景裝置',spec:'大型保麗龍 × FRP玻璃纖維 × 3D列印 × 燈條',text:'實體高 3.5 公尺。'},
+ ritual:{name:'Netflix《乩身》人頭燭台',kind:'影視特殊道具',spec:'3D列印 × 竹筷骨架 × 黑蠟塑形 × 電路燈光',text:'人臉蠟燭燭台，燭台裡有燭光電路。'},
+ pestle:{name:'Netflix《乩身》魔杵',kind:'影視特殊道具',spec:'3D列印 × 表面處理 × 金屬質感塗裝',text:'暗色的舊銀，只有稜線、刃緣和骷髏凸起的地方擦出銀光，凹處壓黑。'},
+ token:{name:'Netflix《乩身》黑令牌',kind:'影視特殊道具',spec:'3D 雕刻 × 翻模 × 做舊塗裝',text:'黑色石頭質感的浮雕，「令」字填紅漆，框線和火焰紋描金。'},
+ badge:{name:'《逆水寒》× SUPER JUNIOR 銀赫・東海 專屬胸章',kind:'遊戲 IP 周邊',spec:'3D 雕刻 × 金屬胸章 × 藝人廣告配戴',text:'金屬件與藍寶石分件製作。'},
+ tokamak:{name:'核融合 × AI 資料中心互動模型',kind:'科技展示模型',spec:'平板一鍵切換待機、點火、運轉',text:'3D 模擬，實體製作中。反應爐廠房、托卡馬克與線圈、發電區、變電儲能、AI 資料中心與地景。'},
+ stellarator:{name:'仿星器 W7-X 精密展示模型',kind:'科技展示模型',spec:'50 組扭曲線圈，內建燈光呈現電漿點火到穩定',text:'3D 模擬，實體製作中。'},
+ cockpit:{text:'原創座艙，展場道具的 3D 模型。'},
+ armor:{text:'胸甲與護肩：人台打版、泡棉成形、鉚釘織帶、多層做舊。這件是照實物和設計稿復刻的 3D 版本。'},
+ asura:{text:'影視道具。原型完成後開矽膠模翻製多把，再做金屬質感塗裝與做舊。'},
+ clip:{text:'夾面嵌一顆藍寶石的領口夾。'},
+ case:{text:'牙套收納盒，上下蓋用插銷連著開合，透明牙套放在盒裡。3D 列印原型。'},
+ censer:{text:'影視道具：玉質檀香爐，實物約 6 × 6 × 15 公分。3D 建模、列印、塗裝做舊。'},
+ dagger:{name:'Netflix《乩身》盤龍劍',kind:'影視特殊道具',spec:'3D 數位雕刻 × 列印白胚',text:'亮黑的握柄和護手，深藍的龍身盤在護手上，波浪形的刀身是亮面鋼。'},
+ flame:{text:'影視道具。刀身做成一道道火舌，護手是古銅金。'}};
+// 保險：之後新增的法寶如果說明裡帶書名號、又沒在上面寫好官網寫法，整句先拿掉
+const safe=s=>(String(s||'').match(/[^。]+。?/g)||[]).filter(x=>!/[《》]/.test(x)).join('');
+export function entry(it){const o=OWN[it.id]||{};return {id:it.id,name:o.name||it.name,en:it.en||'',kind:o.kind||'',spec:o.spec||'',year:/待/.test(it.year||'')?'':it.year||'',text:o.text||safe(it.note)};}
+
+export const blank=()=>({v:VER,seen:{},eggs:{},mem:null});
+const obj=x=>x&&typeof x==='object'&&!Array.isArray(x)?x:{};
+const times=x=>{const o={};for(const [k,v] of Object.entries(obj(x)))if(typeof v==='number'&&isFinite(v))o[k]=v;return o;};
+const goodMem=m=>m&&typeof m==='object'&&isFinite(m.best)&&m.best>0?{best:+m.best,tries:+m.tries||0,at:+m.at||0,n:+m.n||1}:null;
+// 讀進來的東西壞掉也不能讓洞府打不開：認得的留、不認得的丟
+export function parse(txt){let j;try{j=JSON.parse(txt);}catch(e){return blank();}j=obj(j);return {v:VER,seen:times(j.seen),eggs:times(j.eggs),mem:goodMem(j.mem)};}
+// 開兩個分頁時互相合併：時間取最早的，成績取最好的
+export function merge(a,b){const early=(x,y)=>{const o={...x};for(const k in y)o[k]=k in o?Math.min(o[k],y[k]):y[k];return o;};
+ const m=a.mem&&b.mem?{...(b.mem.best<a.mem.best?b.mem:a.mem),n:Math.max(a.mem.n,b.mem.n)}:a.mem||b.mem;return {v:VER,seen:early(a.seen,b.seen),eggs:early(a.eggs,b.eggs),mem:m};}
+
+export function createStore(ls){let st=blank(),ok=true;const read=()=>{const t=ls.getItem(KEY);return t?parse(t):blank();};
+ try{st=read();ls.setItem(KEY+'_t','1');ls.removeItem(KEY+'_t');}catch(e){ok=false;}   /* 無痕模式或關掉儲存：這次逛的還是會記，關掉網頁就沒了 */
+ const save=()=>{if(!ok)return;try{st=merge(st,read());ls.setItem(KEY,JSON.stringify(st));}catch(e){ok=false;}};
+ return {get data(){return st;},get persistent(){return ok;},
+  collect(id,now=Date.now()){if(st.seen[id])return false;st.seen[id]=now;save();return true;},
+  egg(id,now=Date.now()){if(st.eggs[id])return false;st.eggs[id]=now;save();return true;},
+  // 回傳 {first, record, prev, best}
+  mem(sec,tries,now=Date.now()){if(!(sec>0)||!isFinite(sec))return null;sec=Math.round(sec*10)/10;const p=st.mem,rec=!p||sec<p.best;st.mem=rec?{best:sec,tries,at:now,n:(p?p.n:0)+1}:{...p,n:p.n+1};save();return {first:!p,record:rec,prev:p?p.best:null,best:st.mem.best};}};}
+
+// 公開的法寶分到各頁；沒列在 AREAS 的放最後一頁「其他」，不會消失
+export function pages(items,final=FINAL){const L=items.filter(x=>x&&x.id&&!x.pending);if(!final)return [{id:'all',name:'全部',items:L}];
+ const by=new Map(L.map(x=>[x.id,x])),out=AREAS.map(a=>({id:a.id,name:a.name,items:a.ids.map(i=>by.get(i)).filter(Boolean)}));const used=new Set(AREAS.flatMap(a=>a.ids)),rest=L.filter(x=>!used.has(x.id));if(rest.length)out.push({id:'other',name:'其他',items:rest});return out.filter(p=>p.items.length);}
+export function progress(list,seen){const n=list.filter(x=>seen[x.id]).length;return {n,total:list.length,full:list.length>0&&n===list.length};}

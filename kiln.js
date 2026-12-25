@@ -4,6 +4,7 @@ import * as THREE from 'three';
 const STEPS=[['象','象成於心'],['骨','點線為筋，曲面為骨'],['絲','千層吐絲，寸寸成形'],['魄','幽光入液，魄凝於池'],['礪','去其糙疵，乃見鋒芒'],['彩','五色敷之，形神始具'],['光','一燈入竅，萬象生輝'],['音','低吟若雷，萬籟同震'],['啟','爐火既成，法寶自出']];
 const DUR=2.6,LAST=2.4,LINKS={works:'https://lilicocostudio.github.io/?src=dongfu',quote:'https://lilicocostudio.github.io/quote?src=dongfu'};   /* 和手機備案頁同一組網址 */
 const NOTE=[196,220,247,262,294,330,370,392,523];
+import {createKilnSfx} from './kilnsfx.js';
 export function createKiln(O){const {ws,relics,camera,glowTex,lite,nav,mode,center=[0,7.3,-14.5]}=O;
  const S={on:false,t:0,step:-1,near:false,last:null,fired:false,shown:false};ws.userData.kiln={k:0,hide:false};
  // ---- 環心的晶體 ----
@@ -35,9 +36,10 @@ export function createKiln(O){const {ws,relics,camera,glowTex,lite,nav,mode,cent
  word.querySelector('#kilnSkip').addEventListener('click',e=>{e.stopPropagation();cancel();});
  btn.addEventListener('click',e=>{e.stopPropagation();start();});
  const wp=new THREE.Vector3(),v=new THREE.Vector3(),C1=new THREE.Color(.66,.6,.8),C2=new THREE.Color(1,.76,.48);
+ const sfx=createKilnSfx(()=>O.music&&O.music.ac,()=>O.music.fxBus);S.sfx=sfx;
  function reset(){K.visible=false;RG.visible=false;for(const u of RU)u.k.value=0;beam.material.opacity=scan.material.opacity=shock.material.opacity=0;if(O.music&&O.music.hum)O.music.hum(false);ws.userData.kiln.k=0;ws.userData.kiln.hide=false;word.style.opacity=0;S.on=false;S.step=-1;wire.material.opacity=0;solidM.opacity=0;liquid.material.opacity=0;sparks.material.opacity=0;flash.material.opacity=0;}
- function start(){if(S.on||!S.near||mode()!=='explore')return false;S.on=true;S.t=0;S.step=-1;S.fired=false;K.visible=true;RG.visible=true;if(O.music&&O.music.hum)O.music.hum(true);K.scale.setScalar(1);solid.scale.set(1,1,1);solidM.color.setHex(0x8f9aa6);solidM.emissive.setHex(0x6fd8c0);solidM.emissiveIntensity=.22;solidM.roughness=.5;flash.material.color.setHex(0xffffff);ws.userData.kiln.hide=true;btn.style.display='none';return true;}
- function cancel(){if(!S.on)return false;reset();return true;}
+ function start(){if(S.on||!S.near||mode()!=='explore')return false;S.on=true;S.t=0;S.step=-1;S.fired=false;K.visible=true;RG.visible=true;if(O.music&&O.music.hum)O.music.hum(true);sfx.start();K.scale.setScalar(1);solid.scale.set(1,1,1);solidM.color.setHex(0x8f9aa6);solidM.emissive.setHex(0x6fd8c0);solidM.emissiveIntensity=.22;solidM.roughness=.5;flash.material.color.setHex(0xffffff);ws.userData.kiln.hide=true;btn.style.display='none';return true;}
+ function cancel(){if(!S.on)return false;if(!S.fired)sfx.stop();/* 略過、走遠：音效馬上停。已經出爐的話讓終章那一下響完 */reset();return true;}
  function pick(){const L=relics.list.map((r,i)=>[r,i]).filter(([r])=>!r.it.pending&&!r.failed&&r.it.id!==S.last&&(r.it.glb||r.it.proc));if(!L.length)return -1;const [r,i]=L[Math.floor(Math.random()*L.length)];S.last=r.it.id;S.name=r.it.name;return i;}
  function tick(t,dt){
   ws.localToWorld(wp.set(center[0],1.3,center[2]));const d=Math.hypot(nav.x-wp.x,nav.z-wp.z),explore=mode()==='explore';S.near=explore&&d<10&&nav.alt<6;   /* 里子 12/26：「開爐要靠很近才能按」→ 6.5 m 放寬到 10 m（中央平台範圍內都按得到） */
@@ -49,7 +51,7 @@ export function createKiln(O){const {ws,relics,camera,glowTex,lite,nav,mode,cent
   if(S.wait&&mode()==='inspect')S.wait=false;
   if(!S.on)return;if(!explore||d>15){cancel();return;}
   S.t+=dt;const total=DUR*8+LAST,i=Math.min(8,Math.floor(S.t/DUR)),u=i<8?(S.t-i*DUR)/DUR:Math.min(1,(S.t-DUR*8)/LAST),e=u*u*(3-2*u);
-  if(i!==S.step){S.step=i;word.querySelector('b').textContent=STEPS[i][0];word.querySelector('span').textContent=STEPS[i][1];word.style.opacity=1;if(O.music&&O.music.blip)O.music.blip(NOTE[i],i===8?1.6:.6,i===8?.07:.045);}
+  if(i!==S.step){S.step=i;word.querySelector('b').textContent=STEPS[i][0];word.querySelector('span').textContent=STEPS[i][1];word.style.opacity=1;sfx.step(i);   /* 每道配破禁同一重的擊破聲（取代原本的提示音） */}
   ws.userData.kiln.k=Math.min(1,S.t/(DUR*3));K.rotation.y+=dt*(.6+ws.userData.kiln.k*1.6);
   for(let j=0;j<8;j++){const tg=i>=8?(1.05+.2*Math.sin(t*9+j))*(1-e*.7):j<i?.6:j===i?Math.min(1.,u*5):0;RU[j].k.value+=(tg-RU[j].k.value)*Math.min(1,dt*8);}RG.rotation.z+=dt*.1;
   beam.material.opacity=(.02+.09*Math.min(1,S.t/(DUR*8)))*(1+.25*Math.sin(t*7))*(i>=8?1-e:1);scan.material.opacity=0;shock.material.opacity=0;
@@ -62,7 +64,7 @@ export function createKiln(O){const {ws,relics,camera,glowTex,lite,nav,mode,cent
   else if(i===6){solidM.emissive.setHex(0x6fd8c0).lerp(C2,e);solidM.emissiveIntensity=.22+e*.55;flash.scale.setScalar(3+2*e);flash.material.opacity=.3*e;}                          // 光：亮燈
   else if(i===7){flash.material.opacity=.3;const w=(u*3)%1;shock.scale.setScalar(1+w*5.5);shock.material.opacity=.8*(1-w);const s=1+.05*Math.sin(t*46)*e;K.scale.set(s,1/s,s);solidM.emissiveIntensity=.77+.18*Math.sin(t*23);}   // 音：震動
   else{K.scale.setScalar(1);flash.material.color.setHex(0xffffff);flash.scale.setScalar(.5+e*16);flash.material.opacity=u<.35?u/.35:Math.max(0,1-(u-.35)/.65);solidM.opacity=.9*(1-e);wire.material.opacity=.35*(1-e);
-   if(u>.5&&!S.fired){S.fired=true;const j=pick();word.style.opacity=0;if(j>=0){if(sk){sk.textContent='此爐煉出：'+S.name;sk.style.display='block';}if(so)so.style.display='inline-block';S.shown=true;S.wait=true;relics.inspect(j);}}
+   if(u>.5&&!S.fired){S.fired=true;sfx.fin();const j=pick();word.style.opacity=0;if(j>=0){if(sk){sk.textContent='此爐煉出：'+S.name;sk.style.display='block';}if(so)so.style.display='inline-block';S.shown=true;S.wait=true;relics.inspect(j);}}
    if(u>=1){reset();}}
   if(S.t>=total+.1&&S.on)reset();}
- return {tick,start,cancel,get on(){return S.on;},get near(){return S.near;},get step(){return S.step;},S};}
+ return {tick,start,cancel,get on(){return S.on;},get near(){return S.near;},get step(){return S.step;},get sfx(){return sfx.state;},S};}

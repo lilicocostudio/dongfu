@@ -1,10 +1,10 @@
 // 洞府的聲音匯流排：環境 BGM（loop）、機器音效（fx：點火 → 穩態循環 → 停機）。track() 留給之後的曲子。
 // 全部聲音先過總音量（可到 150%）→ 壓縮器（防爆音）→ 喇叭。放送（SoundCloud）播放時呼叫 duck(true)，洞府自己的聲音全部停。
 export function createMusic(){
- const AC=window.AudioContext||window.webkitAudioContext;let ac=null,master=null,fxBus=null,loopBus=null,vol=1,ducked=false,bgm=null,trk=null;
+ const AC=window.AudioContext||window.webkitAudioContext;let ac=null,master=null,fxBus=null,loopBus=null,vol=1,ducked=false,hushed=false,bgm=null,trk=null;
  try{const v=parseFloat(localStorage.getItem('df_vol'));if(isFinite(v))vol=Math.min(1.5,Math.max(0,v));}catch(e){}
  function ctx(){if(!ac&&AC){ac=new AC();master=ac.createGain();const cp=ac.createDynamicsCompressor();cp.threshold.value=-10;cp.knee.value=6;cp.ratio.value=12;cp.attack.value=.003;cp.release.value=.2;master.connect(cp).connect(ac.destination);fxBus=ac.createGain();fxBus.connect(cp);loopBus=ac.createGain();loopBus.connect(fxBus);/* 一直響的背景音（機器的穩態循環、開爐的嗡聲）另外走 loopBus：放派對歌或放送時淡出到 0，停了再淡回來（里子 12/25：「放派對歌的時候背景音一直持續很吵應該要切掉」）。單次音效和滑索聲留著，壓低一半 *//* 機器音效走自己的路：放送、開陣放音樂時洞府的 BGM 會讓路靜音，但機器啟動的聲音要照樣聽得到 */apply();}if(ac&&ac.state==='suspended')ac.resume().catch(()=>{});return ac;}
- function apply(){if(master){const g=master.gain,t=ac.currentTime;g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);if(ducked)g.linearRampToValueAtTime(0,t+1);else g.setTargetAtTime(vol,t,.9);/* 讓路：1 秒內線性淡到完全 0（以前是指數趨近，1 秒時還剩 6%）；回來約 2–3 秒淡入 */fxBus.gain.setTargetAtTime(vol*(ducked?.5:1),ac.currentTime,.2);loopBus.gain.setTargetAtTime(ducked?0:1,ac.currentTime,ducked?.35:.9);}}   // 讓路時約 1 秒淡出，回來約 2–3 秒淡入
+ function apply(){if(master){const g=master.gain,t=ac.currentTime;g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);if(ducked||hushed)g.linearRampToValueAtTime(0,t+1);else g.setTargetAtTime(vol,t,.9);/* 讓路：1 秒內線性淡到完全 0（以前是指數趨近，1 秒時還剩 6%）；回來約 2–3 秒淡入 */fxBus.gain.setTargetAtTime(vol*(ducked?.3:1),ac.currentTime,.2);/* 放歌時單次音效壓到 30%（里子 12/26） */loopBus.gain.setTargetAtTime(ducked?0:1,ac.currentTime,ducked?.35:.9);}}   // 讓路時約 1 秒淡出，回來約 2–3 秒淡入
  async function load(url){const a=ctx();const buf=await (await fetch(url)).arrayBuffer();return await a.decodeAudioData(buf);}
  function start(buf,loop){const s=ac.createBufferSource();s.buffer=buf;s.loop=loop;const g=ac.createGain(),an=ac.createAnalyser();an.fftSize=2048;s.connect(g).connect(an).connect(master);s.start();return {s,g,an,t0:ac.currentTime,stop(){try{s.stop();}catch(e){}}};}
  // ---- 機器音效：audio/fx/<名字>_ignite.ogg、_loop.ogg、_off.ogg。第一次啟動才下載 ----
@@ -32,7 +32,7 @@ export function createMusic(){
   blip(f,d=.6,g=.045){try{if(!ctx()||ac.state!=='running')return;const t=ac.currentTime,o=ac.createOscillator(),o2=ac.createOscillator(),gn=ac.createGain();o.type='sine';o.frequency.value=f;o2.type='triangle';o2.frequency.value=f*2.01;gn.gain.setValueAtTime(0,t);gn.gain.linearRampToValueAtTime(g,t+.02);gn.gain.exponentialRampToValueAtTime(.0005,t+d);o.connect(gn);o2.connect(gn);gn.connect(fxBus||master);o.start(t);o2.start(t);o.stop(t+d+.05);o2.stop(t+d+.05);}catch(e){}},
   fxOn,fxOff,fxVol,fxState(k){const f=FX[k];return f?{state:f.state||'',want:f.want,loaded:!!f.b,v:+f.v.toFixed(3),live:!!f.g}:null;},
   get volume(){return vol;},set volume(v){vol=Math.min(1.5,Math.max(0,+v||0));try{localStorage.setItem('df_vol',String(vol));}catch(e){}apply();},
-  duck(on){ducked=!!on;apply();},resume(){if(ac)ctx();},
+  duck(on){ducked=!!on;apply();},/* 開爐音效播放時只讓 BGM 淡出（音效線路照常），結束淡回來 */hush(on){hushed=!!on;apply();},get hushed(){return hushed;},get fxBus(){ctx();return fxBus;},resume(){if(ac)ctx();},
   // 環境 BGM：無縫循環的 ogg
   async loop(url){const buf=await load(url);if(bgm)bgm.stop();bgm=start(buf,true);bgm.g.gain.setValueAtTime(0,ac.currentTime);bgm.g.gain.linearRampToValueAtTime(.8,ac.currentTime+3);return bgm;},stopLoop(){if(!bgm)return;const b=bgm;bgm=null;b.g.gain.setTargetAtTime(0,ac.currentTime,.25);setTimeout(()=>b.stop(),1200);},get looping(){return !!bgm;},get ducked(){return ducked;},get buses(){return master?{bgm:master.gain.value,loop:loopBus.gain.value,fx:fxBus.gain.value,vol}:null;},
   // 派對陣法曲：固定 BPM，beats 是節拍時間表（秒）。回傳的物件有 an（AnalyserNode）和 time()，給燈網當節拍來源
