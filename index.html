@@ -171,6 +171,12 @@ html.rec,html.rec *{cursor:none!important}html.rec #whBox,html.rec #volBox,html.
  if(!lite&&(mob||q.get('m3d')==='1')){try{localStorage.setItem('df_boot3d',String(Date.now()));}catch(e){}
   var clr=function(){try{localStorage.removeItem('df_boot3d');}catch(e){}};addEventListener('pagehide',clr);document.addEventListener('visibilitychange',function(){if(document.hidden)clr();else{try{localStorage.setItem('df_boot3d',String(Date.now()));}catch(e){}}});}
  else if(lite){try{localStorage.removeItem('df_boot3d');}catch(e){}}
+ /* 手機進 3D 載入超過 8 秒：等待畫面下方浮出一顆「改看影片版」，按了才去備案頁，不按就繼續等（12/25 指揮官轉：網路慢但跑得動的人不踢走，等不下去的人有出口）。洞府載好就收掉 */
+ if(!lite&&(mob||q.get('m3d')==='1')){/* 破禁頁在視窗層攔觸控（觸碰破禁）。這裡比它早註冊：手指落在這顆按鈕上的事件不往下傳，放開就去備案頁 */
+  ['pointerdown','pointerup','touchstart','touchend','mousedown','mouseup','click'].forEach(function(k){window.addEventListener(k,function(ev){var t=ev.target;if(!t||t.id!=='dfSlow')return;ev.stopImmediatePropagation();if(k==='pointerup'||k==='touchend'||k==='click'){if(ev.cancelable)ev.preventDefault();location.replace(location.pathname+'?mfb=1');}},{capture:true,passive:false});});
+  setTimeout(function(){if(window.__df||!document.body)return;var b=document.createElement('button');b.id='dfSlow';b.type='button';b.textContent='改看影片版';
+   b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(22px + env(safe-area-inset-bottom));z-index:2147483000;min-height:48px;padding:0 22px;font:400 15px "NotoSansTC",sans-serif;letter-spacing:.1em;color:#e9e4d6;background:rgba(8,12,18,.78);border:1px solid rgba(216,197,142,.6);border-radius:2px';
+   b.onclick=function(){location.replace(location.pathname+'?mfb=1');};b.style.setProperty('visibility','visible','important');b.style.setProperty('pointer-events','auto','important');b.style.setProperty('display','block','important');/* 破禁演出時洞府的按鈕全部被藏起來，這顆要看得到 */document.body.appendChild(b);var iv=setInterval(function(){if(window.__df){clearInterval(iv);b.remove();}},500);},8000);}
  if(window.__dfLite){var e0=document.getElementById('pj');if(e0)e0.remove();return;}
  var skip=q.get('intro')==='1'?false:(seen||(navigator.webdriver&&q.get('pj')!=='1'));var el=document.getElementById('pj');
  if(skip||!el){if(el)el.remove();return;}document.documentElement.classList.add('pjOn','pjLive');document.write('<script src="pojin/pojin.js"><\/script>');})();
