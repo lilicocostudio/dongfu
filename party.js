@@ -105,7 +105,7 @@ export function createParty({scene,glowTex,center,groundY,mobile,leds,sound}){
   const la=Math.max(b0[0],b0[1],b0[2]),lb=Math.max(r,g,b),w=ss(-.15,.15,lb-la);
   c[0]=(b0[0]+.25*r)*(1-w)+(r+.25*b0[0])*w;c[1]=(b0[1]+.25*g)*(1-w)+(g+.25*b0[1])*w;c[2]=(b0[2]+.25*b)*(1-w)+(b+.25*b0[2])*w;b0[0]=c[0];b0[1]=c[1];b0[2]=c[2];}
  function render(dt){const t=st.t,K=st.K,pal=PALETTES[st.pal],cov=st.dens,idle=st.kind==='idle'||st.kind==='rest';
-  const strobeOn=!st.calm&&st.clock<st.strobe,sdim=strobeOn&&fr(st.clock*9)>.5?1:0,hf=st.calm?0:st.hitflash,blind=st.calm?Math.min(st.blinder,.25):st.blinder;
+  const strobeOn=!st.calm&&st.clock<st.strobe,sdim=strobeOn&&fr(st.clock*(globalThis.__SHOWX?3:9))>.5?1:0   /* 頻閃每秒最多 3 次（光敏感，里子 12/25） */,hf=st.calm?0:st.hitflash,blind=st.calm?Math.min(st.blinder,.25):st.blinder;
   const sw=st.sweep*1.6,smooth=st.calm?Math.min(1,dt*3):1;let lowSum=0,gR=0,gG=0,gB=0;
   for(let i=0;i<N;i++){const x=P[i*3],y=P[i*3+1],z=P[i*3+2],port=PORT[i],al=AL[i],len=LEN[i],kind=KIND[i],rnd=RND[i],s=al*len;
    c[0]=c[1]=c[2]=b0[0]=b0[1]=b0[2]=bolt[0]=bolt[1]=bolt[2]=0;
@@ -170,5 +170,5 @@ export function createParty({scene,glowTex,center,groundY,mobile,leds,sound}){
  return {root,st,HITS,update,open,close,toggle(){st.on?close():open();return st.on;},hit,
   set(k,v){st.manual[k]=st.clock;if(k==='pal')st.pal=((v|0)%PALETTES.length+PALETTES.length)%PALETTES.length;else if(k==='auto')st.auto=!!v;else if(k==='calm')st.calm=!!v;else st[k]=+v;},
   setSource(fn){source=fn;},jump(sec){st.clock=sec*SEC_BEATS*BEAT-.05;st.beat=-1;st.sec=-1;st.hb=-1;st.strobe=0;st.dropT=-99;st.flashSeq=[];st.cascade=null;st.focusUntil=0;st.nextBolt=0;for(const k in st.manual)st.manual[k]=-99;},count:N,
-  get on(){return st.on;},get k(){return st.k;},get low(){return st.low*st.k;},get flash(){return st.flash;},get strips(){return STRIPS;},get glow(){return st.glow;},get bolt(){return st.bolt*st.k;},get dropAge(){return st.clock-st.dropT;},towers:leds.towers||[],get airLive(){return air.filter(b=>b.age<b.life).length;},airBolt};
+  get on(){return st.on;},get k(){return st.k;},get low(){return st.low*st.k;},get flash(){return st.flash;},get strips(){return STRIPS;},get glow(){return st.glow;},get bolt(){return st.bolt*st.k;},get dropAge(){return st.clock-st.dropT;},get kind(){return st.kind;},get kickE(){return st.low;},get hatE(){return st.hat;},get beatf(){return st.clock/BEAT;},towers:leds.towers||[],get airLive(){return air.filter(b=>b.age<b.life).length;},airBolt};
 }
