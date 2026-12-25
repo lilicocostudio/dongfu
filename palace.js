@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {H,rng,sm,fbm,vnoise,PALACE_Z,makePoints} from './world.js';
 function taperTube(curve,segs,rad,rFn){
  const fr=curve.computeFrenetFrames(segs,false),P=[],I=[];
- for(let i=0;i<=segs;i++){const t=i/segs,pt=curve.getPoint(t),rr=rFn(t);for(let j=0;j<=rad;j++){const a=j/rad*6.2832,n=fr.normals[i].clone().multiplyScalar(Math.cos(a)).addScaledVector(fr.binormals[i],Math.sin(a));P.push(pt.x+n.x*rr,pt.y+n.y*rr,pt.z+n.z*rr);}}
+ for(let i=0;i<=segs;i++){const t=i/segs,pt=curve.getPoint(t),u=Math.max(0,(t-.8)/.2),rr=rFn(t)*(1-u*u);   /* 里子 12/26：「尖端要收成真的尖的 不要留圓洞」→ 每根管子最後 20% 半徑平滑縮到 0（末端是一個點，沒有開口也不用加蓋） */for(let j=0;j<=rad;j++){const a=j/rad*6.2832,n=fr.normals[i].clone().multiplyScalar(Math.cos(a)).addScaledVector(fr.binormals[i],Math.sin(a));P.push(pt.x+n.x*rr,pt.y+n.y*rr,pt.z+n.z*rr);}}
  for(let i=0;i<segs;i++)for(let j=0;j<rad;j++){const a=i*(rad+1)+j,b=a+rad+1;I.push(a,b,a+1,b,b+1,a+1);}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setIndex(I);g.computeVertexNormals();return g;}
 // 體積光：加法混合的光錐

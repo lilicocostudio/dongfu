@@ -25,3 +25,5 @@ body.photoOn>*:not(canvas):not(#photoBar):not(#photoShot):not(#fade){display:non
 #photoShot{position:fixed;inset:0;z-index:47;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:calc(14px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));background:rgba(5,7,12,.9)}body.photoOn #photoShot.on{display:flex}
 #photoShot img{flex:0 1 auto;min-height:0;max-width:100%;max-height:calc(100% - 110px);object-fit:contain;border:1px solid rgba(233,228,214,.4);-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}.phRow{display:flex;gap:10px}
 @media (max-width:760px){.top .btns{gap:5px}#bCodex,#bPhoto{padding:0 8px!important;letter-spacing:.02em;font-size:12px!important}.cxPaper{padding:14px 12px 10px}.cxGrid{grid-template-columns:repeat(2,1fr)}#photoBar input{width:84px}}
+
+/* 藏寶點的照片 */.cxPhoto{display:block;max-width:100%;max-height:52vh;margin-bottom:14px;border:1px solid rgba(201,178,111,.55)}.cxPhoto.none{display:grid;place-items:center;width:min(100%,420px);aspect-ratio:4/3;background:linear-gradient(135deg,#12332e,#1d2a3a);font:400 16px "NotoSansTC",sans-serif;color:#9fd9c3}

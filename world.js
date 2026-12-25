@@ -13,7 +13,8 @@ export const SPRING={x:-4.5,z:4}, POUCH=new THREE.Vector3(-4.5,3.3,4), PALACE_Z=
 export const REALM={x:-48,z:-3,rx:21,rz:17,gate:[-16.5,-2.4],hw:3.2};
 export function realmD(x,z){const R=REALM,e=(Math.hypot((x-R.x)/R.rx,(z-R.z)/R.rz)-1)*R.rz;const x0=R.x+R.rx-3,x1=R.gate[0],cx=Math.max(x0,Math.min(x1,x)),c=Math.hypot(x-cx,z-R.gate[1])-R.hw;return Math.min(e,c);}
 // ---------- terrain ----------
-export const corridor=(x,z)=>{const hw=7+Math.max(0,-z-16)*.7;return(1-sm(hw-3,hw+3,Math.abs(x)))*sm(-7,-13,z);};
+/* 里子 12/26：「有些管子穿過山壁了 把山壁讓開」→ 鋰烯殿兩側（z -34…-43）的山壁往外退到 |x| 33.5 以外（殿體最外側的管子到 32.6），管子和山壁之間留 1 m 左右 */
+export const corridor=(x,z)=>{const hw=7+Math.max(0,-z-16)*.7,c=(1-sm(hw-3,hw+3,Math.abs(x)))*sm(-7,-13,z),nt=(1-sm(33.5,37.5,Math.abs(x)))*sm(-31,-34.5,z)*(1-sm(-43,-46,z));return Math.max(c,nt);};
 export function H(x,z){
  const d=Math.hypot(x/23,(z-2)/21),n=fbm(x*.08,z*.08);
  let hv=.35*(fbm(x*.15,z*.15)-.5)+24*sm(.8,1.12,d)*(.7+.6*n);
@@ -55,7 +56,10 @@ export function buildSky(){
  float n(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
  float fb(vec2 q){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*n(q);q*=2.03;a*=.5;}return s;}
  void main(){vec3 d=normalize(p);float y=d.y;vec3 base=mix(vec3(.10,.07,.07),vec3(.02,.03,.07),smoothstep(-.05,.6,y));
-  vec2 q=d.xz/(max(y,.05)+.35)*1.3+vec2(t*.01,0.);float c=fb(q*2.);base=mix(base,vec3(.015,.02,.04),smoothstep(.35,.75,c)*.8);
+  vec2 q=d.xz/(max(y,.05)+.35)*1.3+vec2(t*.01,0.);float c=fb(q*2.);
+  /* 里子 12/26：「這些雲破掉了沒有連貫」。地平線附近和以下，雲的取樣座標不再隨高度變，會被拉成一條條直紋。
+     雲只畫在地平線以上：仰角約 17° 往下淡出，到地平線剩 0；以下只有底色漸層，被燈染色的部分也改成均勻的霧 */
+  float cw=smoothstep(.02,.30,y);c=mix(.42,c,cw);base=mix(base,vec3(.015,.02,.04),smoothstep(.35,.75,c)*.8*cw);
   base+=vec3(.25,.32,.55)*flash*(.4+c);float low=1.-smoothstep(.0,.75,y);base+=glow*(.1+.55*c)*(.35+.65*low);base+=vec3(.55,.6,1.)*bolt*(.12+.5*c)*(.4+.6*low);gl_FragColor=vec4(base,1.);}`}));
  return {mesh:m,u};}
 // ---------- particles ----------
