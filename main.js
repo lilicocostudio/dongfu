@@ -363,7 +363,7 @@ function mNavLbl(){const b=$('mNav');if(b)b.textContent=nav.alt>12||(climbT!==nu
 let outro=null;const ease3=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
 function outroGo(){if(!REC||sealOn)return;const H=document.documentElement;if(outro){const f=outro.from;nav.x=f.x;nav.z=f.z;nav.alt=f.alt;nav.yaw=look.yaw=f.yaw;nav.pitch=look.pitch=f.pitch;outro=null;H.classList.remove('recOut');return;}
  if(inMode==='inspect')relics.release();resetInput();perch=null;glide=null;FIELD.cam=null;let y=nav.yaw%6.2832;if(y>3.1416)y-=6.2832;if(y<-3.1416)y+=6.2832;nav.yaw=look.yaw=y;
- outro={t:0,from:{x:nav.x,z:nav.z,alt:nav.alt,yaw:y,pitch:nav.pitch},to:{x:0,z:27,alt:26,yaw:0,pitch:-.3}};H.classList.add('recOut');}
+ outro={t:0,from:{x:nav.x,z:nav.z,alt:nav.alt,yaw:y,pitch:nav.pitch},to:{x:0,z:29,alt:33,yaw:0,pitch:-.4}};H.classList.add('recOut');}
 function outroTick(dt){if(!outro)return;if(inMode!=='explore'){return;}outro.t=Math.min(1,outro.t+dt/4);const k=ease3(outro.t),a=outro.from,b=outro.to;for(const q of ['x','z','alt','yaw','pitch'])nav[q]=a[q]+(b[q]-a[q])*k;look.yaw=nav.yaw;look.pitch=nav.pitch;vel.x=vel.z=0;flyV=0;look.inert=false;}
 function wheelTick(dt){if(Math.abs(WH.q)<1e-3){WH.q=0;return;}const a=WH.q*(1-Math.exp(-dt*14));WH.q-=a;if(inMode==='inspect')relics.input.wheelN(a);else{flyV=Math.max(-46,Math.min(46,flyV-a*(7+nav.alt*.35)));glide=null;}}
 cv.addEventListener('wheel',e=>{e.preventDefault();FIELD.cam=null;if(sealOn){breakSeal();return;}WH.q=Math.max(-6,Math.min(6,WH.q+wheelNotch(e)));},{passive:false});
