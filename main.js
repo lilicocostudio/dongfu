@@ -131,10 +131,16 @@ const hot=[];palace.traverse(o=>{if(o.userData.id==='palace')hot.push(o)});ws.tr
    四支兵器各一盞正面光、一盞輪廓光；走出劍境或飛高就還回去。同一時間亮著的燈數不變。 */
 const rig={p:0,away:false,L:[],n:0};
 function rigInit(){const c=[];ws.traverse(o=>{if(o.isPointLight&&o.intensity>0)c.push(o);});c.sort((a,b)=>a.intensity-b.intensity);   /* 先借暗的，亮的主燈留到最後 */
- realm.lights.slice(0,c.length).forEach((t,i)=>{const l=c[i];rig.L.push({l,t,par:l.parent,pos:l.position.clone(),col:l.color.clone(),int:l.intensity,dist:l.distance,dec:l.decay});});rig.n=rig.L.length;}
+ const T=realm.lights;c.slice(0,T.length).forEach((l,i)=>{rig.L.push({l,t:T[i],nx:null,f:1,par:l.parent,pos:l.position.clone(),col:l.color.clone(),int:l.intensity,dist:l.distance,dec:l.decay});});rig.n=rig.L.length;rig.T=T;}
+const rigPut=q=>{q.l.position.set(q.t.p[0],q.t.p[1],q.t.p[2]);q.l.color.set(q.t.c);q.l.distance=q.t.d;q.l.decay=1.6;};
+/* 目標（四支兵器的正面光和輪廓光、三座舞台的正面光，共 11 個）比借得到的燈（8 盞）多：每半秒看人站在哪，把燈分給最近的 8 個目標，正面光優先。
+   要換位置的燈先暗下去、搬過去、再亮起來，不會看到燈在空中滑。 */
+function rigPick(){const T=rig.T,sc=t=>Math.hypot(t.p[0]-nav.x,t.p[2]-nav.z)-(t.key?9:0),want=T.slice().sort((a,b)=>sc(a)-sc(b)).slice(0,rig.n),held=new Set(rig.L.map(q=>q.nx||q.t)),free=want.filter(t=>!held.has(t));
+ for(const q of rig.L){if(!free.length)break;const cur=q.nx||q.t;if(!want.includes(cur))q.nx=free.shift();}}
 function rigTick(dt){if(!rig.n)return;const want=nav.x<-24&&W.realmD(nav.x,nav.z)<1.5&&nav.alt<9?1:0;if(rig.p===want&&!want)return;rig.p+=Math.sign(want-rig.p)*Math.min(Math.abs(want-rig.p),dt*1.8);
- const far=rig.p>=.5;if(far!==rig.away){rig.away=far;for(const q of rig.L){if(far){scene.add(q.l);q.l.position.set(q.t.p[0],q.t.p[1],q.t.p[2]);q.l.color.set(q.t.c);q.l.distance=q.t.d;q.l.decay=1.6;}else{q.par.add(q.l);q.l.position.copy(q.pos);q.l.color.copy(q.col);q.l.distance=q.dist;q.l.decay=q.dec;}}}
- const k=far?(rig.p-.5)*2:1-rig.p*2;for(const q of rig.L)q.l.intensity=(far?q.t.i*RIGK:q.int)*k;}
+ const far=rig.p>=.5;if(far!==rig.away){rig.away=far;if(far)rigPick();for(const q of rig.L){if(far){if(q.nx){q.t=q.nx;q.nx=null;}q.f=1;scene.add(q.l);rigPut(q);}else{q.par.add(q.l);q.l.position.copy(q.pos);q.l.color.copy(q.col);q.l.distance=q.dist;q.l.decay=q.dec;}}}
+ if(far){rig.pt=(rig.pt||0)+dt;if(rig.pt>.5){rig.pt=0;rigPick();}for(const q of rig.L){if(q.nx){q.f-=dt*3;if(q.f<=0){q.f=0;q.t=q.nx;q.nx=null;rigPut(q);}}else if(q.f<1)q.f=Math.min(1,q.f+dt*3);}}
+ const k=far?(rig.p-.5)*2:1-rig.p*2;for(const q of rig.L)q.l.intensity=(far?q.t.i*RIGK*q.f:q.int)*k;}
 const RIGK=+(QS.get('rigk')||1);
 /* 劍境：西側另外挖出來的一區（swordrealm.js）。入口牌樓點了會走進去 */const realm=buildRealm({lite:LITE,env,loader:gltfL,qs:QS});scene.add(realm.group);hot.push(realm.hit);rigInit();
 /* 滑索網（zipnet.js）：六座索塔、六條鋼索，點鋼索端的掛鉤就滑過去。原本那條滑索兩端我自己拼的鐵塔拿掉，換成模型的索塔（塔上那兩盞燈留著，燈數不變） */
@@ -243,13 +249,24 @@ function blocked(h,slack,roof,wall){const o=ray.ray.origin,d=ray.ray.direction,D
  for(let i=1;i<=30;i++){const s=D*i/30,x=o.x+d.x*s,z=o.z+d.z*s;if(roof)break;/* 屋頂上的法寶不比公式算的山高（煉器坊一帶的地形是另外挖平的，公式不準）；有沒有被擋交給下面的煉器坊外牆和樹、殿去判斷 *//* 屋頂上的法寶：大廠房範圍的地形是挖掉的，公式算出來的山高不準，這段不算 */if(!onFloor(x,z)&&W.H(x,z)>o.y+d.y*s+.6)return 1;}
  if(!isInside()&&!wall){wsInvP.copy(ws.matrixWorld).invert();bo.copy(o).applyMatrix4(wsInvP);be.copy(o).addScaledVector(d,D).applyMatrix4(wsInvP);for(const b of WSBOX)if(segBox(bo,be,b))return 2;}
  const far=ray.far;ray.far=D;const x=ray.intersectObjects(OCC,true).some(q=>q.object.visible&&q.object.material&&q.object.material.visible!==false&&!q.object.isPoints&&!(q.object.material.transparent&&q.object.material.depthWrite===false));ray.far=far;return x?3:0;}   /* 回傳 1 山、2 煉器坊、3 樹或殿、0 沒被擋 */
+const pkV=new THREE.Vector3(),pkB=new THREE.Box3();
 function pickAt(nx,ny){mv.set(nx,ny);ray.setFromCamera(mv,camera);const inside=isInside();
  const r=ray.intersectObjects(hot,false).filter(h=>{const u=h.object.userData;if(u.id==='workshop')return !inside;if(u.id==='site')return inside;if(u.id==='sign')return !inside;if(u.id==='relic'){const it=relics.list[u.idx].it;if(it.small||it.hall)return inside;if(it.wall){const n=tvW.set(0,0,1).transformDirection(ws.matrixWorld),g=relics.list[u.idx].g.position;if((camera.position.x-g.x)*n.x+(camera.position.z-g.z)*n.z<1.5)return false;}/* 嵌在立面上的：要在立面正面那一側才點得到 */return !inside&&h.distance<it.size*1.2+26+nav.alt*2+(it.roof?30:0)&&!blocked(h,Math.max(1.5,it.size*.5),it.roof,it.wall);}if(inside)return false;   /* 在煉器坊裡只能點室內的東西 */
   if(u.id==='party')return !blocked(h,1.5);return true;});
+ /* 點擊誤判（里子 12/25：「滑鼠點擊物件都會點到旁邊不相干的物件」）：法寶的點擊範圍是一根隱形的圓柱，比模型胖，會蓋到旁邊的東西，以前誰的圓柱近就算誰。
+    現在：滑鼠真的壓在某件法寶的模型上時，就以模型為準（距離用模型上那一點），其他只是「圓柱蓋到」的法寶都不算；
+    滑鼠沒有壓在任何一件的模型上（點在細長法寶的空隙、或還沒顯形的）才照舊用圓柱。煉器坊室內的小件、嵌牆的照舊。 */
+ {let solid=false;for(const h of r){const u=h.object.userData;if(u.id!=='relic')continue;const q=relics.list[u.idx],it=q.it;if(!q.model||it.small||it.hall||it.wall){h.keep=true;continue;}
+   const x=ray.intersectObject(q.model,true).find(o=>o.object.visible);if(x){h.distance=x.distance;h.solid=true;solid=true;}}
+  if(solid)for(let i=r.length-1;i>=0;i--){const h=r[i];if(h.object.userData.id==='relic'&&!h.solid&&!h.keep)r.splice(i,1);}
+  else{/* 滑鼠沒壓在任何一件的模型上（例如點在環的洞裡、兩座塔中間），而且落在兩件以上的圓柱裡：看滑鼠在畫面上離哪一件的中心最近（照各自的大小比），不是看誰的圓柱近 */
+   const ps=r.filter(h=>h.object.userData.id==='relic'&&!h.keep);if(ps.length>1){let best=null,bs=1e9;for(const h of ps){const q=relics.list[h.object.userData.idx];pkB.setFromObject(q.model).getCenter(pkV);const d3=pkV.distanceTo(camera.position);pkV.project(camera);const sc=Math.hypot((pkV.x-nx)*camera.aspect,pkV.y-ny)*d3/q.it.size;if(sc<bs){bs=sc;best=h;}}
+    for(let i=r.length-1;i>=0;i--){const h=r[i];if(ps.includes(h)&&h!==best)r.splice(i,1);}best.one=true;}}}
+ r.sort((a,b)=>a.distance-b.distance);
  {const wq=r.findIndex(h=>h.object.userData.id==='relic'&&relics.list[h.object.userData.idx].it.wall);if(wq>0&&r.slice(0,wq).every(h=>h.object.userData.id==='sign'||h.object.userData.id==='workshop')){const md=relics.list[r[wq].object.userData.idx].model;if(!md||ray.intersectObject(md,true).length)return r[wq].object;}}   /* 嵌在煉器坊立面上的法寶（托卡馬克）跟招牌、煉器坊的點擊範圍前後重疊時，滑鼠壓在它上面就算它的 */
  if(r.length>1&&r[0].object.userData.soft){const q=r.find(h=>{if(h.object.userData.id!=='relic')return false;const md=relics.list[h.object.userData.idx].model;return !md||ray.intersectObject(md,true).length>0;});if(q)return q.object;}   /* 要真的壓在法寶的模型上才讓：只是落在它隱形的點擊範圍裡（例如殼行者剛好走到光柱後面）不算 */   /* 光柱後面有法寶（滑鼠壓在它的點擊範圍裡）就讓給法寶 */
  // 兩件法寶的點擊範圍前後重疊時（例如仿星器浮在座艙正上方），看滑鼠實際壓在哪一件的模型上，不是看誰的隱形範圍比較近
- if(r.length>1&&r[0].object.userData.id==='relic'){const cs=r.filter(h=>h.object.userData.id==='relic'&&!relics.list[h.object.userData.idx].it.small);if(cs.length>1&&cs.every(h=>relics.list[h.object.userData.idx].model)){/* 有哪一件還沒顯形就不比模型，照點擊範圍誰近算誰（不然會跳過近的那件、選到後面已經載好的） */let best=null,bd=1e9;for(const h of cs){const m=relics.list[h.object.userData.idx].model;if(!m)continue;const x=ray.intersectObject(m,true)[0];if(x&&x.distance<bd){bd=x.distance;best=h;}}if(best)return best.object;const bx=new THREE.Box3(),tv=new THREE.Vector3();for(const h of cs){const m=relics.list[h.object.userData.idx].model;if(m&&ray.ray.intersectBox(bx.setFromObject(m),tv))return h.object;}}}
+ if(r.length>1&&r[0].object.userData.id==='relic'&&!r[0].one){const cs=r.filter(h=>h.object.userData.id==='relic'&&!relics.list[h.object.userData.idx].it.small);if(cs.length>1&&cs.every(h=>relics.list[h.object.userData.idx].model)){/* 有哪一件還沒顯形就不比模型，照點擊範圍誰近算誰（不然會跳過近的那件、選到後面已經載好的） */let best=null,bd=1e9;for(const h of cs){const m=relics.list[h.object.userData.idx].model;if(!m)continue;const x=ray.intersectObject(m,true)[0];if(x&&x.distance<bd){bd=x.distance;best=h;}}if(best)return best.object;const bx=new THREE.Box3(),tv=new THREE.Vector3();for(const h of cs){const m=relics.list[h.object.userData.idx].model;if(m&&ray.ray.intersectBox(bx.setFromObject(m),tv))return h.object;}}}
  if(r.length&&r[0].object.userData.id==='workshop'){const s=r.find(h=>h.object.userData.id==='sign');if(s)return s.object;}
  return r.length?r[0].object:null;}
 /* 燈陣的燈塔、鋼索、燈條是舞台器材，不能點：滑鼠滑過去顯示一行小字，免得以為是壞掉的法寶 */
@@ -257,7 +274,7 @@ function gearTip(e,free){const el=$('gear');let on=false;if(free&&FIELD.im&&part
   else{/* 燈條：看滑鼠在螢幕上離哪一條燈最近（每條取頭尾和中點） */const S=FIELD.strips||[];for(let i=0;i<S.length&&!on;i++){const s=S[i];for(let j=0;j<s.length;j+=3){pvG.set(s[j],s[j+1],s[j+2]);const d3=pvG.distanceTo(camera.position);if(d3>45)continue;pvG.project(camera);if(pvG.z<1&&Math.hypot((pvG.x*.5+.5)*innerWidth-e.clientX,(-pvG.y*.5+.5)*innerHeight-e.clientY)<Math.max(14,260/d3)){on=true;break;}}}}}
  if(on){el.style.transform='translate('+Math.min(innerWidth-170,e.clientX+16)+'px,'+(e.clientY+18)+'px)';}el.classList.toggle('on',on);}
 const pvG=new THREE.Vector3();
-const pickHot=e=>pickAt(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);
+const pickHot=e=>{const b=cv.getBoundingClientRect();return pickAt((e.clientX-b.left)/b.width*2-1,-((e.clientY-b.top)/b.height)*2+1);};   /* 照畫布實際的位置和大小換算，視窗縮放或畫布不是滿版時也對得準 */
 const label=$('label'),joyEl=$('joy'),PMAX=1.396;let hover=null,hvx=0,hvy=0;
 {const B=document.body,desk=$('desk'),slip=$('slip'),cb=$('castBar'),bs=$('bSnd'),sync=()=>{const d=desk.classList.contains('on'),i=slip.classList.contains('on');B.classList.toggle('deskOn',d);B.classList.toggle('insOn',i);B.classList.toggle('castOn',cb.classList.contains('on'));
    const hgt=i?slip.offsetHeight:d?desk.offsetHeight:44;B.style.setProperty('--dock',hgt+'px');bs.dataset.on=/關閉/.test(bs.textContent)?'1':'0';};
@@ -316,7 +333,17 @@ cv.addEventListener('pointerup',e=>{
  if(e.pointerId===jid)endJoy();pinch=0;g2=null;
  if(p&&p.moved<10&&performance.now()-p.t<250&&!sealOn){const o=pickHot(e);if(o)act(o.userData);}});
 cv.addEventListener('pointercancel',e=>{tch.delete(e.pointerId);ptrs.delete(e.pointerId);if(e.pointerId===jid)endJoy();drag=null;pinch=0;endM();});
-cv.addEventListener('wheel',e=>{e.preventDefault();FIELD.cam=null;if(sealOn){breakSeal();return;}if(inMode==='inspect'){relics.input.wheel(e);return;}flyV=Math.max(-46,Math.min(46,flyV+(e.deltaY>0?-1:1)*(7+nav.alt*.35)));glide=null;},{passive:false});
+/* 滾輪（里子 12/25：「MAC滑行縮放太快好難操作」）。以前每個 wheel 事件不管大小都算一格，Mac 觸控板一次滑動會送幾十個事件，等於滾了幾十格。
+   現在：先換算成像素、每個事件最多算 ±40 px；滑鼠滾輪（一格一格、每格 100 px 左右）照舊一個事件一格；觸控板照滑動的距離算（100 px 一格），捏合（ctrlKey）另外算；
+   算出來的格數先放進 WH.q，每一格畫面吃掉一部分（平滑），不直接跳。靈敏度滑桿存在 localStorage（df_wheel）。 */
+const WH={q:0,pad:0,sens:1};try{const v=parseFloat(localStorage.getItem('df_wheel'));if(isFinite(v))WH.sens=Math.min(2,Math.max(.3,v));}catch(e){}
+function wheelNotch(e){let px=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?400:1);const now=performance.now(),pad=e.ctrlKey||(e.deltaMode===0&&(Math.abs(px)<50||px%1!==0||Math.abs(e.deltaX)>0));if(pad)WH.pad=now;
+ if(!pad&&now-WH.pad>400)return Math.sign(px)*WH.sens;   /* 滑鼠滾輪：一個事件一格 */
+ px=Math.max(-40,Math.min(40,px));return px/100*(e.ctrlKey?2.5:1)*WH.sens;}
+function wheelTick(dt){if(Math.abs(WH.q)<1e-3){WH.q=0;return;}const a=WH.q*(1-Math.exp(-dt*14));WH.q-=a;if(inMode==='inspect')relics.input.wheelN(a);else{flyV=Math.max(-46,Math.min(46,flyV-a*(7+nav.alt*.35)));glide=null;}}
+cv.addEventListener('wheel',e=>{e.preventDefault();FIELD.cam=null;if(sealOn){breakSeal();return;}WH.q=Math.max(-6,Math.min(6,WH.q+wheelNotch(e)));},{passive:false});
+addEventListener('wheel',e=>{if(e.ctrlKey)e.preventDefault();},{passive:false});   /* 觸控板捏合（wheel 加 ctrlKey）壓在按鈕或面板上時，不要讓瀏覽器把整個網頁放大 */
+{const el=$('wh');if(el){el.value=Math.round(WH.sens*100);el.addEventListener('input',()=>{WH.sens=el.value/100;try{localStorage.setItem('df_wheel',String(WH.sens));}catch(e){}});el.addEventListener('change',()=>el.blur());}}
 $('insBack').onclick=()=>relics.release();
 // 第一次進場的操作提示：3 秒後自己關，點一下也關，之後不再出現
 function showTip(){let seen=false;try{seen=localStorage.getItem('df_tip')==='1';}catch(e){}if(seen||(navigator.webdriver&&QS.get('tip')!=='1'))return;const el=$('tip');el.classList.add('on',matchMedia('(pointer:coarse)').matches?'touch':'mouse');const off=()=>{el.classList.remove('on');try{localStorage.setItem('df_tip','1');}catch(e){}};el.style.pointerEvents='none';addEventListener('pointerdown',off,{once:true,capture:true});/* 卡片不擋點擊：第一下就能點到法寶，同時把卡片收掉 */setTimeout(off,QS.get('tip')==='1'?60000:3000);}
@@ -436,7 +463,7 @@ function frame(dt,t){if(!(dt>0)||!isFinite(dt))dt=.016;for(const k of ['x','z','
  {const ib=$('insBack'),w=inMode==='inspect'&&matchMedia('(pointer:coarse)').matches;if(ib.classList.contains('on')!==w)ib.classList.toggle('on',w);}
  {const hi=Math.min(1,nav.alt/ALT_MAX);scene.fog.density=.02-.0135*Math.min(1,nav.alt/22);safe('plates',()=>plates.update(hi));}
   {/* 桌機細看時玉簡佔掉右邊一塊：把取景往左移半張卡片的寬度，法寶才會在剩下的畫面正中間 */const sl=$('slip'),w=innerWidth>760&&sl.classList.contains('on')&&relics.ins.on?sl.getBoundingClientRect().width+Math.max(14,innerWidth*.03):0;VOFF.x+=(w/2-VOFF.x)*Math.min(1,dt*4);const px=Math.round(VOFF.x);if(px!==VOFF.px){VOFF.px=px;if(px)camera.setViewOffset(innerWidth,innerHeight,px,0,innerWidth,innerHeight);else camera.clearViewOffset();}}
-  {const dk=cast.playing()||!!(party&&party.on);if(dk!==duckWas){duckWas=dk;music.duck(dk);}}
+  wheelTick(dt);{const dk=cast.playing()||!!(party&&party.on);if(dk!==duckWas){duckWas=dk;music.duck(dk);}}
   // 機器音效：啟動播點火、接穩態循環，停機播停機聲。玉簡開著是正常音量，走遠了變小（5 m 內全音量，50 m 外聽不到）
   safe('fx',()=>{for(const r of relics.list){const w=r.pw,k=r.it.snd;if(!w||!k)continue;const on=w.dir>0;if(on!==!!w.sOn){w.sOn=on;if(on)music.fxOn(k);else music.fxOff(k);}
     if(on||w.p>0){const mine=relics.ins.on&&relics.ins.r===r,d=Math.hypot(nav.x-r.it.pos[0],nav.z-r.it.pos[1]),a=Math.max(0,Math.min(1,1-(d-5)/45));music.fxVol(k,.85*(mine?1:a*a));}}});
@@ -488,4 +515,4 @@ try{const objs=[];scene.traverseVisible(o=>{if((o.isMesh||o.isPoints||o.isLine||
  objs.forEach((o,j)=>{o.visible=true;o.frustumCulled=fc[j];});window.__dfWarm={n:objs.length,ms:Math.round(performance.now()-t0)};}catch(e){console.warn('warm',e);}
 setProgAll(1);
 loop();
-window.__df={rig,realm,zipnet,zipGo,get zr(){return zr;},get perch(){return perch;},kiln,music,perf:PERF,renderer,setHud,palaceObj:palace,treeObj:tree,get towers(){return FIELD.towers;},why:(nx,ny)=>{mv.set(nx,ny);ray.setFromCamera(mv,camera);return ray.intersectObjects(hot,false).map(h=>{const u=h.object.userData,it=u.id==='relic'?relics.list[u.idx].it:null;return [it?it.id:u.id,+h.distance.toFixed(1),it?blocked(h,Math.max(1.5,it.size*.5),it.roof,it.wall):blocked(h,1.5),it?+(it.size*1.2+26+nav.alt*2+(it.roof?30:0)).toFixed(1):0];});},zip,music,plates,ear,toggleEar,get earB(){return earB;},get party(){return party;},toggleParty,loadParty,PARTY,cast,scene,ws,pick:(x,y)=>{const o=pickAt(x,y);return o&&o.userData.id;},sealed:()=>sealOn,manual:v=>{manual=v;},step:(dt)=>{mt+=dt;frame(dt,mt);},info:()=>({...renderer.info.render,geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures}),snap:()=>{nav.y=groundY(nav.x,nav.z)+1.7;syncLook();},look,nav,relics,camera,scene,renderer,endBreak:()=>{breakT=99;},act,setHover:o=>{hover=o;},breakSeal,wsWorld,WS,THREE};
+window.__df={get wheel(){return WH;},get flyV(){return flyV;},rig,realm,zipnet,zipGo,get zr(){return zr;},get perch(){return perch;},kiln,music,perf:PERF,renderer,setHud,palaceObj:palace,treeObj:tree,get towers(){return FIELD.towers;},why:(nx,ny)=>{mv.set(nx,ny);ray.setFromCamera(mv,camera);return ray.intersectObjects(hot,false).map(h=>{const u=h.object.userData,it=u.id==='relic'?relics.list[u.idx].it:null;return [it?it.id:u.id,+h.distance.toFixed(1),it?blocked(h,Math.max(1.5,it.size*.5),it.roof,it.wall):blocked(h,1.5),it?+(it.size*1.2+26+nav.alt*2+(it.roof?30:0)).toFixed(1):0];});},zip,music,plates,ear,toggleEar,get earB(){return earB;},get party(){return party;},toggleParty,loadParty,PARTY,cast,scene,ws,pick:(x,y)=>{const o=pickAt(x,y);return o&&o.userData.id;},sealed:()=>sealOn,manual:v=>{manual=v;},step:(dt)=>{mt+=dt;frame(dt,mt);},info:()=>({...renderer.info.render,geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures}),snap:()=>{nav.y=groundY(nav.x,nav.z)+1.7;syncLook();},look,nav,relics,camera,scene,renderer,endBreak:()=>{breakT=99;},act,setHover:o=>{hover=o;},breakSeal,wsWorld,WS,THREE};

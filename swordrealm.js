@@ -187,6 +187,10 @@ function sceneEmber(lite,gt,env,U){const g=dais(0xff9a4a,env),r=rng(53);
  const n=lite?40:110,pp=new Float32Array(n*3),ph=new Float32Array(n);for(let i=0;i<n;i++){const a=r()*6.283,R=Math.sqrt(r())*2.1;pp[i*3]=Math.cos(a)*R;pp[i*3+1]=0;pp[i*3+2]=Math.sin(a)*R;ph[i]=r();}
  const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.BufferAttribute(pp,3));sg.setAttribute('ph',new THREE.BufferAttribute(ph,1));
  const sp=new THREE.Points(sg,new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{t:U.t},vertexShader:'attribute float ph;uniform float t;varying float va;void main(){float k=fract(t*(.08+.1*ph)+ph*7.);vec3 p=position;p.y=.15+k*6.;p.x+=.25*sin(t*1.3+ph*40.)*k;p.z+=.25*cos(t*1.1+ph*31.)*k;va=(1.-k)*smoothstep(0.,.08,k);vec4 mv=modelViewMatrix*vec4(p,1.);gl_PointSize=(2.+3.*ph)*(18./-mv.z);gl_Position=projectionMatrix*mv;}',fragmentShader:'varying float va;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(1.,.55,.18,va*smoothstep(.5,.1,d));}'}));sp.frustumCulled=false;g.add(sp);
+ // 熱浪：便宜的版本。不是真的折射（那要多畫一次場景），是兩片交叉的直立透明片，上面一道道扭動往上竄的熱氣紋，很淡，疊在刀身和背景前面看起來像空氣在晃。省電檔不放
+ if(!lite){const hm=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,uniforms:{t:U.t},vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+   fragmentShader:'varying vec2 v;uniform float t;'+NOISE+'void main(){float w=fb(vec2(v.x*3.+.6*sin(v.y*7.-t*1.7),v.y*2.2-t*.5));float x=v.x+.09*(w-.5)+.03*sin(v.y*23.-t*3.1);float s=smoothstep(.5,.85,fb(vec2(x*9.,v.y*1.6-t*.9)));float e=smoothstep(0.,.25,v.x)*smoothstep(1.,.75,v.x)*smoothstep(0.,.12,v.y)*smoothstep(1.,.35,v.y);gl_FragColor=vec4(vec3(1.,.62,.3)*s*e*.16,1.);}'});
+  for(const ry of [.5,-1.07]){const h=new THREE.Mesh(new THREE.PlaneGeometry(3.4,5.2),hm);h.position.y=2.9;h.rotation.y=ry;h.renderOrder=3;g.add(h);}}
  // 身後的火紋：一圈直立的環，環上的火舌往外竄
  const ring=new THREE.Mesh(new THREE.RingGeometry(1.5,3.1,64,1),new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,uniforms:{t:U.t},vertexShader:'varying vec2 vp;void main(){vp=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader:'varying vec2 vp;uniform float t;'+NOISE+'void main(){float r=length(vp),a=atan(vp.y,vp.x);float f=fb(vec2(a*3.2,r*2.4-t*.55));float band=smoothstep(1.5,1.85,r)*smoothstep(1.95+f*1.1,1.8,r);float line=smoothstep(.05,0.,abs(r-1.82));vec3 c=mix(vec3(1.,.28,.04),vec3(1.,.72,.3),f);gl_FragColor=vec4(c,(band*f*.55+line*.5)*smoothstep(-.6,.4,vp.y+1.6));}'}));ring.position.set(0,3.2,-1.5);g.add(ring);
@@ -243,6 +247,8 @@ export function buildRealm({lite=false,env=null,loader=null,qs=null}={}){const u
   let y=-9;for(const [dx,dz] of [[0,0],[SR,0],[-SR,0],[0,SR],[0,-SR]])y=Math.max(y,H(p.x+dx,p.z+dz));y+=.12;sc.g.position.set(p.x,y,p.z);sc.g.rotation.y=ry;G.add(sc.g);sc.y=y;sc.key=k;scenes.push(sc);p.y=y;p.ry=ry;
   // 面光和輪廓光的位置（main.js 借現成的燈來用，這裡不加燈）
   const fx=Math.sin(ry),fz=Math.cos(ry);lights.push({key:1,p:[p.x+fx*4.4-fz*1.6,y+4.4,p.z+fz*4.4+fx*1.6],c:kc,i:{rite:22,ember:14,ichor:14,night:30}[k],d:17});lights.push({key:0,p:[p.x-fx*2.4+fz*1.5,y+5.6,p.z-fz*2.4-fx*1.5],c:rc,i:34,d:12});}
+ // 三座舞台的大劍也各一盞正面光（從步道那側斜上方打過來）。目標比借得到的燈多，main.js 會照人站的位置把燈分給最近的幾個
+ for(const st of stages){const p=SPOTS[st.key],fx=Math.sin(p.ry),fz=Math.cos(p.ry);lights.push({key:1,stage:st.key,p:[p.x+fx*5.6-fz*2.2,st.y+5.8,p.z+fz*5.6+fx*2.2],c:{A:0xdff2ff,B:0xffe9d2,C:0xece4ff}[st.key],i:26,d:20});}
  lights.sort((a,b)=>b.key-a.key);
  let T0=-1;
  return {group:G,hit,stages,scenes,lights,

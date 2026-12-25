@@ -35,12 +35,12 @@ export function buildZipNet({loader,lite=false,extra=[]}={}){
   G.add(new THREE.Mesh(new THREE.TubeGeometry(curve,Math.max(24,Math.round(len*(lite?.8:1.6))),.035,5),mat));
   const c={i,a:A,b:B,len,curve};cables.push(c);A.links.push({c,end:0,to:B});B.links.push({c,end:1,to:A});
   // 兩端的掛鉤：看得到的小琥珀球，外面包一顆看不見的大球當點擊範圍
-  for(const end of [0,1]){const p=curve.getPoint(end?.93:.07),m=new THREE.Mesh(new THREE.SphereGeometry(.24,10,8),amber);m.position.copy(p);G.add(m);const h=new THREE.Mesh(new THREE.SphereGeometry(1.5,8,6),hm);h.position.copy(p);h.userData={id:'zip',c:i,end};G.add(h);hits.push(h);
+  for(const end of [0,1]){const p=curve.getPoint(end?.93:.07),m=new THREE.Mesh(new THREE.SphereGeometry(.24,10,8),amber);m.position.copy(p);G.add(m);const h=new THREE.Mesh(new THREE.SphereGeometry(.9,8,6),hm);h.position.copy(p);h.userData={id:'zip',c:i,end};G.add(h);hits.push(h);
    // 塔頂的掛鉤站在塔邊要抬頭才看得到，所以再垂一條細索下來，尾端一個伸手就到的握把（琥珀色的環），點握把也一樣
    const S=end?B:A,T=end?A:B,dx=T.x-S.x,dz=T.z-S.z,l=Math.hypot(dx,dz)||1,hx=S.x+dx/l*1.9,hz=S.z+dz/l*1.9,hy=Math.max(H(hx,hz),S.y)+2.1,q=curve.getPoint(end?.985:.015);
    const ring=new THREE.Mesh(new THREE.TorusGeometry(.2,.035,6,16),amber);ring.position.set(hx,hy,hz);ring.rotation.y=Math.atan2(dx,dz);G.add(ring);
    const ln=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,1,4),new THREE.MeshBasicMaterial({color:0x2aa594,fog:false})),top=new THREE.Vector3(hx,hy+.2,hz),mid=top.clone().add(q).multiplyScalar(.5);ln.position.copy(mid);ln.scale.y=top.distanceTo(q);ln.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),q.clone().sub(top).normalize());G.add(ln);
-   const h2=new THREE.Mesh(new THREE.SphereGeometry(.75,8,6),hm);h2.position.set(hx,hy,hz);h2.userData={id:'zip',c:i,end,low:true};G.add(h2);hits.push(h2);}});
+   const h2=new THREE.Mesh(new THREE.SphereGeometry(.5,8,6),hm);h2.position.set(hx,hy,hz);h2.userData={id:'zip',c:i,end,low:true};G.add(h2);hits.push(h2);}});
  // 路牌：站名和可以去的地方，立在塔旁邊（不改模型本體）
  for(const s of STN){const lines=[s.n,...s.links.map(l=>'往 '+l.to.n)],hh=.36+.27*(lines.length-1),m=new THREE.Mesh(new THREE.PlaneGeometry(1.45,hh),new THREE.MeshBasicMaterial({map:signTexture(lines),fog:false,side:THREE.DoubleSide}));
   const dx=s.sx-s.x,dz=s.sz-s.z,l=Math.hypot(dx,dz)||1,px=s.x+dx/l*1.5-dz/l*1.5,pz=s.z+dz/l*1.5+dx/l*1.5;m.position.set(px,H(px,pz)+1.55,pz);m.rotation.y=Math.atan2(dx,dz);G.add(m);

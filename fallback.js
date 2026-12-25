@@ -8,13 +8,23 @@ function pjOn(){var el=document.getElementById('pj');return !!(window.PoJin&&el&
 function el(tag,css,txt){var d=document.createElement(tag);if(css)d.style.cssText=css;if(txt)d.textContent=txt;return d;}
 var GOLD='#d8c58e',SANS='font-family:NotoSansTC,sans-serif;font-weight:400;',SERIF='font-family:NotoSerifTC,serif;font-weight:400;',GW='font-family:GenWan,serif;font-weight:600;';
 function link(href,txt,css){var a=el('a',(css||'')+'color:'+GOLD+';text-decoration:none;border-bottom:1px solid rgba(216,197,142,.35);',txt);a.href=href;a.target='_blank';a.rel='noopener';return a;}
+var LINKS={works:'https://lilicocostudio.github.io/?src=dongfu',quote:'https://lilicocostudio.github.io/quote?src=dongfu'};   /* ?src=dongfu 是追蹤用的，要留著 */
 function head(t){return el('h2',GW+'font-size:17px;margin:26px 0 10px;color:#e9e4d6;letter-spacing:.08em',t);}
 function show(){if(shown)return;shown=true;
  ['pj','seal','nogl','tip','hint'].forEach(function(i){var e=document.getElementById(i);if(e)e.style.display='none';});
  var d=el('div','position:fixed;inset:0;z-index:99;overflow:auto;-webkit-overflow-scrolling:touch;background:#07080d;color:#e9e4d6;'+SERIF+'line-height:1.8;touch-action:pan-y;user-select:text');d.id='dfFallback';
- var w=el('div','max-width:560px;margin:0 auto;padding:44px 22px 60px;text-align:center');d.appendChild(w);
- w.appendChild(el('h1',GW+'font-size:30px;margin:0 0 12px;letter-spacing:.1em','里子洞府'));
- var p=el('p','margin:0;font-size:15px');p.appendChild(document.createTextNode(window.__dfNoGL?'這個瀏覽器沒有開啟 3D，洞府打不開。':'洞府載入失敗。'));p.appendChild(el('br'));
+ /* 手機備案：最上面一段預錄影片（media/fallback.mp4，15 秒循環、靜音；檔案還沒放進去或播不了就只顯示 poster 那張圖），加「看作品」「估價」兩顆按鈕 */
+ if(window.__dfLite){var hero=el('div','position:relative;width:100%;height:78vh;height:78svh;min-height:420px;overflow:hidden;background:#07080d url(media/poster.webp) center/cover no-repeat');hero.id='dfHero';
+  var v=document.createElement('video');v.muted=true;v.loop=true;v.autoplay=true;v.playsInline=true;v.setAttribute('playsinline','');v.setAttribute('muted','');v.setAttribute('loop','');v.poster='media/poster.webp';v.preload='metadata';v.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none';
+  v.addEventListener('loadeddata',function(){v.style.display='block';var pr=v.play();if(pr&&pr.catch)pr.catch(function(){});});v.addEventListener('error',function(){v.style.display='none';});v.src='media/fallback.mp4';hero.appendChild(v);
+  hero.appendChild(el('div','position:absolute;left:0;right:0;bottom:0;height:55%;background:linear-gradient(rgba(7,8,13,0),#07080d)'));
+  var hb=el('div','position:absolute;left:0;right:0;bottom:0;padding:0 22px 18px;text-align:center');hb.appendChild(el('h1',GW+'font-size:30px;margin:0 0 6px;letter-spacing:.1em;color:#e9e4d6','里子洞府'));
+  hb.appendChild(el('p',SANS+'margin:0 0 16px;font-size:14px;opacity:.8','手機版 3D 還在調整，請用電腦走進洞府。'));
+  var bs=el('div','display:flex;gap:12px;justify-content:center;flex-wrap:wrap'),BT='display:inline-flex;align-items:center;justify-content:center;min-width:132px;min-height:48px;padding:0 22px;font-size:16px;letter-spacing:.12em;text-decoration:none;box-sizing:border-box;'+GW;
+  var b1=el('a',BT+'background:'+GOLD+';color:#14110a;border:1px solid '+GOLD,'看作品');b1.href=LINKS.works;b1.id='dfBtnWorks';var b2=el('a',BT+'background:rgba(7,8,13,.55);color:'+GOLD+';border:1px solid '+GOLD,'估價');b2.href=LINKS.quote;b2.id='dfBtnQuote';bs.appendChild(b1);bs.appendChild(b2);hb.appendChild(bs);hero.appendChild(hb);d.appendChild(hero);}
+ var w=el('div','max-width:560px;margin:0 auto;padding:'+(window.__dfLite?'10px 22px':'44px 22px')+' calc(60px + env(safe-area-inset-bottom));text-align:center');d.appendChild(w);
+ if(!window.__dfLite)w.appendChild(el('h1',GW+'font-size:30px;margin:0 0 12px;letter-spacing:.1em','里子洞府'));
+ var p=el('p','margin:0;font-size:15px'+(window.__dfLite?';display:none':''));p.appendChild(document.createTextNode(window.__dfNoGL?'這個瀏覽器沒有開啟 3D，洞府打不開。':'洞府載入失敗。'));p.appendChild(el('br'));
  p.appendChild(document.createTextNode(window.__dfNoGL?'請開啟瀏覽器的「硬體加速」，或換一個瀏覽器再來。':'請重新整理，或換一個瀏覽器再來。'));w.appendChild(p);
  var nav=el('p','margin:18px 0 0;font-size:14px;display:flex;flex-wrap:wrap;gap:10px 22px;justify-content:center;'+SANS);
  nav.appendChild(link('https://lithiumsoundsystem.github.io/','LITHIUM SOUNDSYSTEM',GW+'letter-spacing:.2em;white-space:nowrap;'));
@@ -29,7 +39,7 @@ function show(){if(shown)return;shown=true;
   function mark(){rows.forEach(function(b,i){b.style.color=i===cur?GOLD:'#e9e4d6';b.firstChild.style.background=i===cur&&!au.paused?GOLD:'transparent';});}
   function play(i){if(i===cur){au.paused?au.play().catch(function(){}):au.pause();return;}cur=i;au.style.display='block';au.src='./audio/ny/'+encodeURIComponent(L[i].file);au.play().catch(function(){});mark();}
   au.addEventListener('play',mark);au.addEventListener('pause',mark);au.addEventListener('ended',function(){if(cur<L.length-1)play(cur+1);});
-  L.forEach(function(t,i){var b=el('button',row);b.type='button';b.appendChild(el('i','flex:none;width:8px;height:8px;transform:rotate(45deg);border:1px solid '+GOLD));b.appendChild(el('span','flex:1;'+GW+'letter-spacing:.04em',t.title));/* 曲名用源雲明體：Noto Serif TC 缺「对、说、册」三個簡體字 */if(t.note)b.appendChild(el('span',SANS+'font-size:12px;opacity:.6;white-space:nowrap',String(t.note).split('（')[0]));b.onclick=function(){play(i);};s1.appendChild(b);rows.push(b);});
+  L.forEach(function(t,i){var b=el('button',row);b.type='button';b.appendChild(el('i','flex:none;width:8px;height:8px;transform:rotate(45deg);border:1px solid '+GOLD));b.appendChild(el('span','flex:1;'+GW+'letter-spacing:.04em',t.title));/* 曲名用源雲明體：Noto Serif TC 缺「对、说、册」三個簡體字 */if(t.note)b.appendChild(el('span',SANS+'font-size:'+(window.__dfLite?14:12)+'px;opacity:.6;white-space:nowrap',String(t.note).split('（')[0]));b.onclick=function(){play(i);};s1.appendChild(b);rows.push(b);});
  }).catch(function(){});
  fetch('./mixes.json').then(function(r){return r.json();}).then(function(j){var ok=/^https:\/\/(on\.)?soundcloud\.com\/[^\s"'<>]+$/;
   var L=(Array.isArray(j)?j:j.tracks||[]).filter(function(m){return m&&m.title&&ok.test(m.url||'');});if(!L.length)return;s2.appendChild(head('放送・SoundCloud'));
@@ -38,7 +48,7 @@ function show(){if(shown)return;shown=true;
  fetch('./models/relics.json').then(function(r){return r.json();}).then(function(j){var L=(Array.isArray(j)?j:[]).filter(function(r){return r&&r.name&&!r.pending;});if(!L.length)return;
   s3.appendChild(head('洞府裡的法寶'));var box=el('p','margin:0;font-size:15px;display:flex;flex-wrap:wrap;gap:6px 18px');
   L.forEach(function(r){box.appendChild(/^https:\/\//.test(r.link||'')?link(r.link,r.name):el('span','',r.name));});s3.appendChild(box);
-  s3.appendChild(el('p',SANS+'margin:14px 0 0;font-size:13px;opacity:.65','法寶的 3D 模型要開啟 3D 才看得到。'));
+  s3.appendChild(el('p',SANS+'margin:14px 0 0;font-size:14px;opacity:.65',window.__dfLite?'法寶的 3D 模型請用電腦開洞府看。':'法寶的 3D 模型要開啟 3D 才看得到。'));
  }).catch(function(){});
 }
 function fail(why){if(failed)return;failed=true;window.__dfFailed=true;try{console.warn('洞府 3D 起不來，改用備援頁：',why&&why.message||why);}catch(e){}
