@@ -101,6 +101,8 @@ body.deskOn #partyBtn,body.deskOn #reintro,body.insOn #desk,body.insOn #partyBtn
 #slipMore{display:block;float:right;margin:0 0 0 8px!important;min-height:34px!important;font-size:12px!important}
 #insBack{display:none!important}#hint{bottom:calc(var(--dock,52px) + 8px)}body.castOn #hint{display:none}
 }
+/* 手機直放：底部提示字不要被右下的「導覽／隱藏介面／重置視角」蓋住 */
+@media (pointer:coarse) and (orientation:portrait){#hint{padding-right:calc(var(--mact,0px) + 22px)}}
 /* 手機橫放：卡片、控燈台靠右，寬度不超過 35% */
 @media (max-height:520px) and (orientation:landscape){
 #slip{right:0;top:0;bottom:0;transform:none;width:35vw;max-height:none;overflow-y:auto;padding:12px 14px;background:linear-gradient(rgba(14,40,36,.92),rgba(10,26,28,.96))}#slip::before,#slip::after{display:none}

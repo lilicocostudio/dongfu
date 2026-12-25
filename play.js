@@ -1,15 +1,16 @@
 // 洞府玩法的接線：圖鑑、拍照模式、記憶挑戰紀錄。main.js 只呼叫一次 attachPlay。
-import {createStore} from './codex_data.js';
+import {createStore,CARRY} from './codex_data.js';
 import {createCodex} from './codex.js';
 import {createPhoto} from './photo.js';
 import {attachCracks} from './seal.js';
 import {EGGS,activeEggs} from './eggs_data.js';
 import {placeEggs} from './eggs.js';
+import {createFlySword} from './flysword.js';
 export function attachPlay({df,ui,relics,items,composer,phone,hot,ground}){
  let ls=null;try{ls=window.localStorage;}catch(e){}const store=createStore(ls);
  const kd=k=>e=>{const c=e.code||'';return c===k||(k==='Escape'&&e.key==='Escape');},isEsc=kd('Escape'),isK=kd('KeyK');
- const eggs=activeEggs(EGGS,{host:location.hostname,query:location.search});
- const codex=createCodex({items,store,eggs,inspecting:()=>relics.ins.on,revisit:id=>{const i=relics.list.findIndex(r=>r.it.id===id);if(i>=0)relics.inspect(i);}});
+ let fly=null;const eggs=activeEggs(EGGS,{host:location.hostname,query:location.search});
+ const codex=createCodex({items,store,eggs,carry:()=>fly?CARRY:[],inspecting:()=>relics.ins.on,revisit:id=>{const i=relics.list.findIndex(r=>r.it.id===id);if(i>=0)relics.inspect(i);}});
  const photo=createPhoto({df,renderer:df.renderer,composer,camera:df.camera,scene:df.scene,canvas:df.renderer.domElement,perf:df.perf,phone,onEnter:()=>codex.hide()});
  const btns=document.querySelector('.top .btns');btns.append(codex.btn,photo.btn);
  // 記憶挑戰：玉簡上一行「你的最佳」
@@ -28,5 +29,7 @@ export function attachPlay({df,ui,relics,items,composer,phone,hot,ground}){
  // 封印裂痕：?crack=0–28 可以預覽某一天的樣子
  const cq=new URLSearchParams(location.search).get('crack'),calmQ=matchMedia('(prefers-reduced-motion: reduce)'),calm=()=>calmQ.matches;let cracks=null;try{cracks=attachCracks(df.THREE,df.palaceObj,{phone,force:/^\d+$/.test(cq||'')?+cq:null,calm});}catch(e){console.warn('play seal',e);}
  // 藏寶點：點到就記下來，直接翻開那張照片。晚一點點才打開，免得手機同一下點擊又把圖鑑關掉
- let spots=null;try{spots=placeEggs({THREE:df.THREE,scene:df.scene,camera:df.camera,hot,ground,eggs,calm,found:id=>!!store.data.eggs[id],onOpen:id=>{store.egg(id);spots.paint();setTimeout(()=>codex.showEgg(id),80);}});}catch(e){console.warn('play eggs',e);}
- df.play={store,codex,photo,cracks,spots};return df.play;}
+ let spots=null;try{spots=placeEggs({THREE:df.THREE,scene:df.scene,camera:df.camera,hot,ground,eggs,calm,found:id=>!!store.data.eggs[id],onOpen:id=>{store.egg(id);spots.paint();fly&&fly.paint();setTimeout(()=>codex.showEgg(id),80);}});}catch(e){console.warn('play eggs',e);}
+ // 層羽御劍：main.js 沒有飛行開關（setFly）時整個不出現
+ try{fly=createFlySword({df,THREE:df.THREE,scene:df.scene,camera:df.camera,hot,ground,phone,calm,ui,eggs,found:id=>!!store.data.eggs[id],owned:()=>!!store.data.own.fly,onTake:()=>{store.take('fly');codex.refresh();}});}catch(e){console.warn('play fly',e);}
+ df.play={store,codex,photo,cracks,spots,fly};return df.play;}

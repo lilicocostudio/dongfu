@@ -7,7 +7,7 @@ export const EGGS=[
  {id:'egg3',pos:[9.5,14.5],h:.9,title:'',text:'',photo:''},
  {id:'egg4',pos:[-5,-20.5],h:1.2,title:'',text:'',photo:''},
  {id:'egg5',pos:[-41,-3],h:1.2,title:'',text:'',photo:''},
- {id:'egg6',pos:[-57,-6.5],h:1.4,title:'',text:'',photo:''},
+ {id:'egg6',pos:[-51.5,-7],h:1.4,title:'',text:'',photo:''},
  {id:'egg7',pos:[3,-9.5],h:1.6,title:'',text:'',photo:''},
  {id:'egg8',pos:[-49,3],h:1.2,title:'',text:'',photo:''}];
 export const isReady=e=>!!(e.title&&e.photo);

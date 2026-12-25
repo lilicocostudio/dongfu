@@ -1,6 +1,6 @@
 // 圖鑑資料結構（不碰畫面、不碰 three.js，node 也能直接測）。
 // 紀錄只存在訪客自己的瀏覽器（localStorage 的 df_play），不上傳。格式：
-//   {v:1, seen:{法寶 id:第一次細看的時間}, eggs:{藏寶點 id:找到的時間}, mem:{best:秒, tries:按錯次數, at:時間, n:過關次數}}
+//   {v:1, seen:{法寶 id:第一次細看的時間}, eggs:{藏寶點 id:找到的時間}, own:{隨身法寶 id:拿到的時間}, mem:{best:秒, tries:按錯次數, at:時間, n:過關次數}}
 export const KEY='df_play',VER=1;
 export const QUOTE='https://lilicocostudio.github.io/quote?src=dongfu';
 
@@ -37,15 +37,17 @@ const OWN={
 const safe=s=>(String(s||'').match(/[^。]+。?/g)||[]).filter(x=>!/[《》]/.test(x)).join('');
 export function entry(it){const o=OWN[it.id]||{};return {id:it.id,name:o.name||it.name,en:it.en||'',kind:o.kind||'',spec:o.spec||'',year:/待/.test(it.year||'')?'':it.year||'',text:o.text||safe(it.note)};}
 
-export const blank=()=>({v:VER,seen:{},eggs:{},mem:null});
+// 隨身法寶：不算在作品件數裡
+export const CARRY=[{id:'fly',title:'層羽御劍',en:'LAYERED PLUME · FLIGHT',text:'在劍境盡頭取得的層羽劍影，踩著它就能在洞府裡飛。原作「原創大劍・層羽」還在劍境的展台上。',clue:'劍境盡頭有一把發光的劍'}];
+export const blank=()=>({v:VER,seen:{},eggs:{},own:{},mem:null});
 const obj=x=>x&&typeof x==='object'&&!Array.isArray(x)?x:{};
 const times=x=>{const o={};for(const [k,v] of Object.entries(obj(x)))if(typeof v==='number'&&isFinite(v))o[k]=v;return o;};
 const goodMem=m=>m&&typeof m==='object'&&isFinite(m.best)&&m.best>0?{best:+m.best,tries:+m.tries||0,at:+m.at||0,n:+m.n||1}:null;
 // 讀進來的東西壞掉也不能讓洞府打不開：認得的留、不認得的丟
-export function parse(txt){let j;try{j=JSON.parse(txt);}catch(e){return blank();}j=obj(j);return {v:VER,seen:times(j.seen),eggs:times(j.eggs),mem:goodMem(j.mem)};}
+export function parse(txt){let j;try{j=JSON.parse(txt);}catch(e){return blank();}j=obj(j);return {v:VER,seen:times(j.seen),eggs:times(j.eggs),own:times(j.own),mem:goodMem(j.mem)};}
 // 開兩個分頁時互相合併：時間取最早的，成績取最好的
 export function merge(a,b){const early=(x,y)=>{const o={...x};for(const k in y)o[k]=k in o?Math.min(o[k],y[k]):y[k];return o;};
- const m=a.mem&&b.mem?{...(b.mem.best<a.mem.best?b.mem:a.mem),n:Math.max(a.mem.n,b.mem.n)}:a.mem||b.mem;return {v:VER,seen:early(a.seen,b.seen),eggs:early(a.eggs,b.eggs),mem:m};}
+ const m=a.mem&&b.mem?{...(b.mem.best<a.mem.best?b.mem:a.mem),n:Math.max(a.mem.n,b.mem.n)}:a.mem||b.mem;return {v:VER,seen:early(a.seen,b.seen),eggs:early(a.eggs,b.eggs),own:early(a.own,b.own),mem:m};}
 
 export function createStore(ls){let st=blank(),ok=true;const read=()=>{const t=ls.getItem(KEY);return t?parse(t):blank();};
  try{st=read();ls.setItem(KEY+'_t','1');ls.removeItem(KEY+'_t');}catch(e){ok=false;}   /* 無痕模式或關掉儲存：這次逛的還是會記，關掉網頁就沒了 */
@@ -53,6 +55,7 @@ export function createStore(ls){let st=blank(),ok=true;const read=()=>{const t=l
  return {get data(){return st;},get persistent(){return ok;},
   collect(id,now=Date.now()){if(st.seen[id])return false;st.seen[id]=now;save();return true;},
   egg(id,now=Date.now()){if(st.eggs[id])return false;st.eggs[id]=now;save();return true;},
+  take(id,now=Date.now()){if(st.own[id])return false;st.own[id]=now;save();return true;},
   // 回傳 {first, record, prev, best}
   mem(sec,tries,now=Date.now()){if(!(sec>0)||!isFinite(sec))return null;sec=Math.round(sec*10)/10;const p=st.mem,rec=!p||sec<p.best;st.mem=rec?{best:sec,tries,at:now,n:(p?p.n:0)+1}:{...p,n:p.n+1};save();return {first:!p,record:rec,prev:p?p.best:null,best:st.mem.best};}};}
 
