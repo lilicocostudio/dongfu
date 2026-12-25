@@ -107,6 +107,36 @@ html.pjOn #seal{display:none}html.pjLive body>*:not(#pj):not(script){visibility:
 #hudBack{display:none;position:fixed;right:10px;top:calc(10px + env(safe-area-inset-top));z-index:45;padding:8px 14px 8px 12px;font-family:"NotoSansTC",sans-serif;font-size:13px;letter-spacing:.08em;color:#e9e4d6;background:rgba(8,12,18,.72);border:1px solid rgba(216,197,142,.6);cursor:pointer}#hudBack i{display:inline-block;width:7px;height:7px;margin-right:9px;transform:rotate(45deg);border:1px solid #d8c58e;vertical-align:1px}
 body.hudOff #hudBack{display:block}body.hudOff #partyBtn,body.hudOff #desk,body.hudOff #castBar,body.hudOff #bSnd,body.hudOff #volIco,body.hudOff #volBox,body.hudOff #label,body.hudOff #mini,body.hudOff #plates,body.hudOff #hint,body.hudOff #reintro,body.hudOff #gear{display:none!important}
 #gear{position:fixed;z-index:11;left:0;top:0;padding:3px 9px;font-family:"NotoSansTC",sans-serif;font-size:12px;letter-spacing:.06em;color:#cfd6e4;background:rgba(8,12,18,.62);border:1px solid rgba(207,214,228,.25);pointer-events:none;opacity:0;transition:opacity .2s;white-space:nowrap}#gear.on{opacity:1}
+
+/* ---- 手機操作（里子 12/25：「手機板要做成合適的操作」）：按鈕至少 48 px、字至少 14 px、避開瀏海和底部手勢區；左下角畫出搖桿的位置；鍵盤才有的功能（導覽、隱藏介面）給按鈕 ---- */
+#joyGhost,#mAct{display:none}
+@media (pointer:coarse){
+ html,body{overscroll-behavior:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+ button,a.btn{min-height:48px;min-width:48px;font-size:14px!important}
+ .top{padding-top:calc(10px + env(safe-area-inset-top));padding-left:calc(12px + env(safe-area-inset-left));padding-right:calc(12px + env(safe-area-inset-right))}
+ .top h1,.brand{font-size:14px!important}#hint span,#mini,#mini *,#gear,#slip dl,#slip .en,.deskNote,#desk h2,.deskRow label,#castNow,#tip p,#tip li,#plates button{font-size:14px!important}
+ #volIco,#bSnd{width:48px;height:48px}
+ #joyGhost{display:block;position:fixed;left:calc(22px + env(safe-area-inset-left));bottom:calc(84px + env(safe-area-inset-bottom));width:104px;height:104px;border-radius:50%;border:1px dashed rgba(200,225,255,.3);background:rgba(10,20,34,.18);z-index:9;pointer-events:none;transition:opacity .3s}
+ #joyGhost i{position:absolute;left:50%;top:50%;width:40px;height:40px;margin:-20px;border-radius:50%;background:rgba(200,225,255,.22)}
+ #joyGhost span{position:absolute;left:0;right:0;bottom:-24px;text-align:center;font:400 14px "NotoSansTC",sans-serif;color:rgba(200,225,255,.55)}
+ #joy.on~#joyGhost,body.insOn #joyGhost,body.deskOn #joyGhost,body.hudOff #joyGhost,html.pjLive #joyGhost,body.sealed #joyGhost{opacity:0}
+ #mAct{display:flex;flex-direction:column;gap:8px;position:fixed;right:calc(10px + env(safe-area-inset-right));bottom:calc(64px + env(safe-area-inset-bottom));z-index:12}
+ #mAct button{padding:0 14px;background:rgba(8,12,18,.72);border:1px solid rgba(216,197,142,.5);color:#e9e4d6;font-family:"NotoSansTC",sans-serif;letter-spacing:.08em}
+ body.insOn #mAct,body.deskOn #mAct,body.hudOff #mAct,html.pjLive #mAct,body.sealed #mAct{display:none}
+ #slip button{min-height:48px;padding:8px 18px}
+ .top #bSnd{font-size:0!important}#slipMore,#deskFold{min-height:48px!important;font-size:14px!important}#tip i,#hint i{font-size:14px!important}
+ #joyGhost{bottom:calc(120px + env(safe-area-inset-bottom))}
+}
+/* 手機橫放：控燈台改成右側一條、可以自己捲，不要蓋滿整個畫面 */
+@media (pointer:coarse) and (max-height:520px) and (orientation:landscape){#desk{top:0;bottom:0;right:0;left:auto;transform:none;width:min(320px,40vw);max-height:none;overflow-y:auto;padding:10px calc(12px + env(safe-area-inset-right)) 10px 12px}#desk.fold{top:auto;bottom:0;overflow:hidden}#mAct{flex-direction:row;bottom:calc(8px + env(safe-area-inset-bottom));right:calc(120px + env(safe-area-inset-right))}}
+/* 手機橫放寬度超過 760：音量、靈音一樣用圖示（不然靈音鈕的字被縮成 0、只剩空白方塊） */
+@media (pointer:coarse) and (max-height:520px) and (orientation:landscape){
+#volBox{font-size:0;gap:0;margin-right:0}#volN{display:none}#vol{display:none;width:118px}#volBox.open #vol{display:block}
+#volIco{display:block;width:44px;height:44px;padding:0;background:rgba(8,12,18,.5) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 9h4l5-4v14l-5-4H4z' fill='%23cfe3ff'/%3E%3Cpath d='M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12' stroke='%23cfe3ff' stroke-width='1.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E") center/22px no-repeat}
+#bSnd{font-size:0;width:44px;height:44px;padding:0;background:rgba(8,12,18,.5) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 18V6l10-2v11' stroke='%23cfe3ff' stroke-width='1.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='6.5' cy='18' r='2.6' fill='%23cfe3ff'/%3E%3Ccircle cx='16.5' cy='15' r='2.6' fill='%23cfe3ff'/%3E%3C/svg%3E") center/22px no-repeat;opacity:.5}#bSnd[data-on="1"]{opacity:1;border-color:#c9b26f}
+#volIco,#bSnd{width:48px;height:48px}
+}
+
 </style><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2307080d'/%3E%3Cpath d='M16 4 28 16 16 28 4 16Z' fill='none' stroke='%23d8c58e' stroke-width='2.5'/%3E%3Cpath d='M16 11 21 16 16 21 11 16Z' fill='%23d8c58e'/%3E%3C/svg%3E"><link rel="stylesheet" href="pojin/pojin.css"></head><body>
 <!--PJ--><div id="pj">
   <canvas id="pjc"></canvas>
@@ -130,7 +160,9 @@ body.hudOff #hudBack{display:block}body.hudOff #partyBtn,body.hudOff #desk,body.
     MOBILE_3D=false（現在）：手機一律先看備案頁。?m3d=1 模擬開放之後的行為（里子用 12 mini 實測用），?force3d=1 無條件進 3D。
     開放之後（MOBILE_3D 改 true）：手機照常進 3D；上一次進 3D 沒有正常離開（被系統砍掉重載）或太卡（main.js 會導到 ?mfb=low）就改看備案頁，備案頁上有「再試一次 3D」。
     df_boot3d：進 3D 時寫下，正常離開或切到背景時清掉；重載時還在就代表上次是被砍掉的。 */
- var MOBILE_3D=false,want3d=MOBILE_3D||q.get('m3d')==='1',crashed=false;try{crashed=!!localStorage.getItem('df_boot3d');}catch(e){}
+ /* 里子 12/25 用 12 mini 實測：進得去、沒被砍，但很卡，她決定手機預設維持備案頁。只有看起來夠力的手機（瀏覽器回報記憶體 ≥6 GB、核心 ≥6；iPhone 不回報記憶體，所以都算不夠）自動進 3D，其他人在備案頁按「試試 3D」自己進 */
+ var strong=(navigator.deviceMemory||0)>=6&&(navigator.hardwareConcurrency||0)>=6;
+ var MOBILE_3D=false,want3d=MOBILE_3D||strong||q.get('m3d')==='1',crashed=false;try{crashed=!!localStorage.getItem('df_boot3d');}catch(e){}
  var lite=q.get('mfb')?true:q.get('force3d')==='1'?false:(mob&&!navigator.webdriver||q.get('m3d')==='1')?(!want3d||crashed):false;
  window.__dfLite=lite;window.__dfLiteWhy=lite?(q.get('mfb')==='low'?'low':crashed&&want3d?'crash':''):'';
  if(!lite&&(mob||q.get('m3d')==='1')){try{localStorage.setItem('df_boot3d',String(Date.now()));}catch(e){}
@@ -148,7 +180,7 @@ body.hudOff #hudBack{display:block}body.hudOff #partyBtn,body.hudOff #desk,body.
 <div id="card"><div class="paper"><h2>傳音符</h2>
 <a class="btn" href="#" data-t="音響租借">音響租借</a><a class="btn" href="#" data-t="道具、展場詢價">道具・展場詢價</a><a class="btn" href="#" data-t="直接傳訊">直接傳訊</a>
 <p id="cardMsg">草稿：連結待里子提供，這裡不收任何個資。</p><button id="cardClose">收起</button></div></div>
-<button id="hudBack"><i></i>顯示介面（H）</button><div id="gear">燈陣燈塔・舞台器材</div><div id="plates"></div><div id="joy"><i></i></div><button id="insBack">返回</button><div id="tip"><div class="tipCard"><h3>操作方式</h3><ul class="tm"><li><b>W A S D</b>移動</li><li><b>按住右鍵拖曳</b>轉頭</li><li><b>滾輪</b>前進後退</li><li><b>按住中鍵拖曳</b>平移</li><li><b>左鍵</b>點選法寶</li><li><b>空白／C</b>升空、下降</li></ul><ul class="tt"><li><b>左下按住拖曳</b>移動</li><li><b>右邊單指拖曳</b>轉頭</li><li><b>輕點</b>選取法寶</li><li><b>雙指撥開、捏合</b>前進後退</li><li><b>雙指一起上下</b>升降</li></ul><p>點一下關閉</p></div></div><div id="hint"><span></span></div>
+<button id="hudBack"><i></i>顯示介面（H）</button><div id="gear">燈陣燈塔・舞台器材</div><div id="plates"></div><div id="joy"><i></i></div><div id="joyGhost" aria-hidden="true"><i></i><span>移動</span></div><div id="mAct"><button id="mNav" type="button">導覽</button><button id="mHud" type="button">隱藏介面</button></div><button id="insBack">返回</button><div id="tip"><div class="tipCard"><h3>操作方式</h3><ul class="tm"><li><b>W A S D</b>移動</li><li><b>按住右鍵拖曳</b>轉頭</li><li><b>滾輪</b>前進後退</li><li><b>按住中鍵拖曳</b>平移</li><li><b>左鍵</b>點選法寶</li><li><b>空白／C</b>升空、下降</li></ul><ul class="tt"><li><b>左下按住拖曳</b>移動</li><li><b>右邊單指拖曳</b>轉頭</li><li><b>輕點</b>選取法寶</li><li><b>雙指撥開、捏合</b>前進後退</li><li><b>雙指一起上下</b>升降</li></ul><p>點一下關閉</p></div></div><div id="hint"><span></span></div>
 <div id="seal"><svg viewBox="-200 -200 400 400" id="sealSvg"></svg><div id="sealTxt">觸碰破禁</div><div class="small brand">LOADING</div></div>
 <div id="fade"></div>
 <div id="nogl"><div><h2 class="brand">里子洞府</h2><p style="margin:14px 0 22px">這台裝置跑不動 3D，請直接選擇：</p><a class="btn" href="https://lithiumsoundsystem.github.io/">鋰烯</a> <a class="btn" href="https://lilicocostudio.github.io/">鋰鋰釦釦</a></div></div>
