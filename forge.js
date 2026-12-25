@@ -53,7 +53,7 @@ export function buildWorkshop(signTex,opt={}){
  box(2.6,.12,1.3,2.6,1.86,.4,plate);box(2.62,.03,.03,2.6,1.9,1.05,teal);for(const [x,z] of[[1.5,-.1],[3.7,-.1],[1.5,.9],[3.7,.9]])box(.1,.95,.1,x,1.37,z,trim);
  box(.1,1,1.5,-5.03,2.75,1.6,plate);const term=box(.04,.86,1.36,-4.96,2.75,1.6,screen);box(.4,.9,.5,-4.8,1.4,1.6,hull2);rune(1.3,.2,-4.93,3.42,1.6,1.5708,TEAL,.8,.5);
  const fhit=new THREE.Mesh(new THREE.BoxGeometry(.7,1.5,1.9),new THREE.MeshBasicMaterial({visible:false}));fhit.position.set(-4.75,2.7,1.6);fhit.userData.id='site';add(fhit);
- const rl=new THREE.PointLight(0xc8fff0,48,15);rl.position.set(.4,4.4,.4);add(rl);const cold=new THREE.PointLight(0x55d0ff,16,8);cold.position.set(-3.9,2.8,1.6);add(cold);
+ const rl=new THREE.PointLight(0xc8fff0,48,15);rl.position.set(.4,4.4,.4);rl.userData.shelf=true;/* 照架子的主燈：手機 6 盞燈時留這盞 */add(rl);const cold=new THREE.PointLight(0x55d0ff,16,8);cold.position.set(-3.9,2.8,1.6);add(cold);
  box(3.4,.06,.5,-1,5.36,.6,N(0xbffff0));box(.5,.06,3.4,3,5.36,-.6,N(0xbffff0));   // 天花板燈條
 
  // ================= 山門立面：小房間後上方立起來的高牆（從谷地看到的主要外觀）=================

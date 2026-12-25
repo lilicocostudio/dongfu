@@ -101,7 +101,16 @@ const talHit=new THREE.Mesh(new THREE.SphereGeometry(1.4,8,6),new THREE.MeshBasi
 const gc=document.createElement('canvas');gc.width=gc.height=128;const gx=gc.getContext('2d'),gr=gx.createRadialGradient(64,64,0,64,64,64);gr.addColorStop(0,'rgba(255,255,255,.9)');gr.addColorStop(.4,'rgba(255,255,255,.25)');gr.addColorStop(1,'rgba(255,255,255,0)');gx.fillStyle=gr;gx.fillRect(0,0,128,128);
 const glowTex=new THREE.CanvasTexture(gc);
 // ---- 導航 ----
-const nav={x:0,z:25,yaw:0,pitch:.1,y:0,alt:0};let inMode='explore',glide=null,flyV=0;const ALT_MAX=58,insCam={dir:new THREE.Vector3(),dist:6};
+const nav={x:0,z:25,yaw:0,pitch:.1,y:0,alt:0};let inMode='explore',glide=null,flyV=0;/* 里子 12/26：預設不能自由升空，只能走路和搭滑索；拿到飛天法寶（玩法分頁的御劍）才打開。
+   canFly 關著時擋掉：空白鍵、滾輪和中鍵拖曳的升降、雙指上下、手機「導覽」升空、名牌飛過去、返回時還原的高度。
+   程式控制的鏡頭照舊可以離地：招來細看、重置視角的滑回地面、錄影路線、收尾全景、滑索和山壁站。
+   接口（window.__df）：setFly(開關)、setFlyMax(公尺)、onFlyDenied（想飛但不能飛時呼叫，玩法用來顯示線索） */
+let canFly=false,FLYMAX=58,flyDenyT=0,savedAlt=0;
+function flyDeny(){const n=performance.now();if(n-flyDenyT<1500)return;flyDenyT=n;try{const f=window.__df&&window.__df.onFlyDenied;if(f)f();}catch(e){}}
+function altSet(v){if(!canFly){if(v>nav.alt+1e-3)flyDeny();return;}nav.alt=Math.max(0,Math.min(FLYMAX,v));}
+function setFly(on){canFly=!!on;document.body.classList.toggle('canFly',canFly);if(canFly&&savedAlt>0&&performance.now()<savedAltT){nav.alt=Math.min(FLYMAX,savedAlt);}savedAlt=0;}
+let savedAltT=0;
+const ALT_MAX=58,insCam={dir:new THREE.Vector3(),dist:6};
 const groundY=(x,z)=>onFloor(x,z)?ws.position.y+.9:W.H(x,z);nav.y=groundY(nav.x,nav.z)+1.7;
 const blocks=[[tree.position.x,tree.position.z,1.7],...items.filter(i=>!i.small&&i.pos&&!i.float&&!i.creature&&!i.roof).map(i=>[i.pos[0],i.pos[1],Math.min(3.2,i.size*.3)])];
 /* 煉器坊小房間的牆角（世界座標 21.2, 0.8 附近）是直角，人貼著牆走會卡進去。切一個看不見的圓角，沿牆走會被帶出來（Mac 12/26：只改這個角落，不動全域的脫困門檻） */
@@ -118,29 +127,32 @@ const allowedG=allowed;
    3. 一直按著方向卻走不動：stuckTick 把人送到最近的空曠處。 */
 const SLIDE=[.52,-.52,1.05,-1.05,1.48,-1.48];
 function walk(dx,dz){if(rescue)return;/* 正在被送回空曠處：先不吃方向鍵，不然邊推邊走永遠到不了 */const allowed=nav.alt>4?allowedAir:allowedG;if(allowed(nav.x+dx,nav.z+dz)){nav.x+=dx;nav.z+=dz;return;}
+ /* 低空飛行（離地 4 m 以下）套用的是地面的可走範圍，飛到牆邊、屋簷下會被擋住卡死（隨機亂走抓到 24.3, 7.3）。
+    能飛的時候：前面地面不能走、但空中過得去，就自動拉高到 4 m 以上越過去 */
+ if(canFly&&nav.alt>.3&&nav.alt<=4&&allowedAir(nav.x+dx,nav.z+dz)){nav.alt=Math.min(4.1,nav.alt+.3);return;}
  if(!allowed(nav.x,nav.z)){const s=safeSpot(nav.x,nav.z);if(s){const d0=Math.hypot(s[0]-nav.x,s[1]-nav.z),d1=Math.hypot(s[0]-nav.x-dx,s[1]-nav.z-dz);if(d1<d0){nav.x+=dx;nav.z+=dz;}}return;}
  for(const a of SLIDE){const c=Math.cos(a),s=Math.sin(a),k=Math.cos(a),x=(dx*c-dz*s)*k,z=(dx*s+dz*c)*k;if(allowed(nav.x+x,nav.z+z)){nav.x+=x;nav.z+=z;return;}}}
 // 最近的可走位置：一圈一圈往外找（0.5 m 一圈、每圈 16 個方向）。open=true 時要周圍 1 m 也都能走（空曠處，不是貼著牆或夾在兩件中間）
 function safeSpot(x,z,open){const ok=(px,pz)=>{if(!allowedG(px,pz))return false;if(!open)return true;for(let i=0;i<8;i++){const a=i*Math.PI/4;if(!allowedG(px+Math.cos(a)*1.1,pz+Math.sin(a)*1.1))return false;}return true;};
  if(ok(x,z))return [x,z];for(let r=.5;r<=60;r+=.5)for(let i=0;i<16;i++){const a=i*Math.PI/8+r,px=x+Math.cos(a)*r,pz=z+Math.sin(a)*r;if(ok(px,pz))return [px,pz];}return null;}
 /* 出界拉回：人在地面附近、站在不能走的地方、按了方向卻動不了，就往最近的可走位置平順推回去（每秒 9 m，快到時減速）。飛在高處不管，降下來才算 */
-let resP=[0,0],stuckLT=0,stuckL=[0,0,0],stuckW='',hushWas=false,rescue=null,stuckT=0,stuckP=[0,0,0],stuckN=0,outN=0;
+let resP=[0,0],stuckLT=0,stuckH=[],stuckW='',hushWas=false,rescue=null,stuckT=0,stuckP=[0,0,0],stuckN=0,outN=0;
 function rescueTick(dt,pushing){if(inMode!=='explore'||glide||zr||sealOn){rescue=null;return;}
  /* 只有「人想走、卻一步也動不了」才出手：站著不動（導覽、飛到定點看東西）不會被拉走 */
  const blocked=pushing&&Math.abs(nav.x-resP[0])+Math.abs(nav.z-resP[1])<1e-4;resP=[nav.x,nav.z];
  if(!rescue&&blocked&&nav.alt<=4&&!allowedG(nav.x,nav.z)){const s=safeSpot(nav.x,nav.z,true)||safeSpot(nav.x,nav.z);if(s){rescue={x:s[0],z:s[1]};outN++;}}
  if(!rescue)return;rescue.t=(rescue.t||0)+dt;const dx=rescue.x-nav.x,dz=rescue.z-nav.z,d=Math.hypot(dx,dz);if(d<.05||rescue.t>8){rescue=null;return;}const st=Math.min(d,Math.max(1.2,Math.min(9,d*4))*dt);nav.x+=dx/d*st;nav.z+=dz/d*st;vel.x=vel.z=0;}
 /* 自動脫困：一直按著方向（鍵盤或搖桿）1.2 秒，位置卻動不到 60 公分（貼著牆慢慢蹭也算）（正常走路這段時間會走 5 m） → 送到最近的空曠處（至少離現在 1.5 m），並提示一次 */
-function stuckTick(dt,pushing){if(inMode!=='explore'||glide||zr||rescue||sealOn||!pushing){stuckW=[inMode,!!glide,!!zr,!!rescue,sealOn,pushing].join();stuckLT=0;stuckL=[nav.x,nav.z,nav.alt];stuckT=0;stuckP=[nav.x,nav.z,nav.alt];return;}
- /* 在牆角來回蹭（一下滑左、一下滑右）：每 2.5 秒看一次，整段下來離原地不到 1 m 也算卡住 */
- stuckLT+=dt;if(stuckLT>=2.5){const far=Math.hypot(nav.x-stuckL[0],nav.z-stuckL[1])+Math.abs(nav.alt-stuckL[2]);stuckLT=0;stuckL=[nav.x,nav.z,nav.alt];if(far<1)stuckT=9;}
+function stuckTick(dt,pushing){if(inMode!=='explore'||glide||zr||rescue||sealOn||!pushing){stuckW=[inMode,!!glide,!!zr,!!rescue,sealOn,pushing].join();stuckLT=0;stuckH.length=0;stuckT=0;stuckP=[nav.x,nav.z,nav.alt];return;}
+ /* 在牆角來回蹭（一下滑左、一下滑右）：按著方向 2 秒，離 2 秒前的位置不到 1 m 也算卡住 */
+ stuckLT+=dt;if(stuckLT>=.5){stuckLT=0;stuckH.push([nav.x,nav.z,nav.alt]);if(stuckH.length>4){const o=stuckH.shift();if(Math.hypot(nav.x-o[0],nav.z-o[1])+Math.abs(nav.alt-o[2])<1){stuckT=9;stuckH.length=0;}}}   /* 每半秒記一次位置，和 2 秒前比 */
  if(stuckT<9&&Math.hypot(nav.x-stuckP[0],nav.z-stuckP[1])+Math.abs(nav.alt-stuckP[2])>.6){stuckW='moved '+Math.hypot(nav.x-stuckP[0],nav.z-stuckP[1]).toFixed(2)+' alt '+(nav.alt-stuckP[2]).toFixed(2);stuckT=0;stuckP=[nav.x,nav.z,nav.alt];return;}
  stuckT+=dt;if(stuckT<1.2)return;stuckW='fired';stuckT=0;let best=null;for(let r=1.5;r<=40&&!best;r+=.5)for(let i=0;i<16;i++){const a=i*Math.PI/8+r,px=nav.x+Math.cos(a)*r,pz=nav.z+Math.sin(a)*r;const s=safeSpot(px,pz,true);if(s&&Math.hypot(s[0]-nav.x,s[1]-nav.z)>=1.4){best=s;break;}}
  if(best){rescue={x:best[0],z:best[1]};stuckN++;if(nav.alt>4)nav.alt=Math.min(nav.alt,3.5);ui.hint('這裡走不過去，帶你回到空曠的地方');setTimeout(()=>{if(inMode==='explore')ui.hint('');},2600);}}
 /* 第一次來、在地面逛了 25 秒還沒升空過：提示一次怎麼看全景（百謙 12/26：別人不熟地圖會卡在外面）。只出現一次，錄影模式不出現 */
 let guideT=0,guideDone=REC;try{if(localStorage.getItem('df_guide'))guideDone=true;}catch(e){}
-function guideTick(dt){if(guideDone)return;if(nav.alt>12){guideDone=true;try{localStorage.setItem('df_guide','1');}catch(e){}return;}if(inMode!=='explore'||sealOn||glide||zr||rescue)return;guideT+=dt;if(guideT<25)return;guideDone=true;try{localStorage.setItem('df_guide','1');}catch(e){}
- const ph=matchMedia('(pointer:coarse)').matches;ui.hint(ph?'不知道去哪？按右下的「導覽」從高處看整個洞府':'不知道去哪？按住空白鍵升空看全景，按 0 回到地面');const b=$('mNav');if(b)b.classList.add('pulse');setTimeout(()=>{if(inMode==='explore')ui.hint('');if(b)b.classList.remove('pulse');},7000);}
+function guideTick(dt){if(guideDone)return;if(zr||nav.alt>12){guideDone=true;try{localStorage.setItem('df_guide','1');}catch(e){}return;}if(inMode!=='explore'||sealOn||glide||zr||rescue)return;guideT+=dt;if(guideT<25)return;guideDone=true;try{localStorage.setItem('df_guide','1');}catch(e){}
+ const ph=matchMedia('(pointer:coarse)').matches;ui.hint(canFly?(ph?'不知道去哪？按右下的「導覽」從高處看整個洞府':'不知道去哪？按住空白鍵升空看全景，按 0 回到地面'):'不知道去哪？找發光的索塔，點掛鉤搭滑索上山壁看全景');const b=$('mNav');if(b)b.classList.add('pulse');setTimeout(()=>{if(inMode==='explore')ui.hint('');if(b)b.classList.remove('pulse');},7000);}
 /* 重置視角（按 0，或畫面上的「重置視角」）：視線放平、降回地面；站的地方不能走就拉回最近的走道 */
 function resetView(){if(inMode!=='explore'||sealOn||zr)return;glide=null;flyV=0;vel.x=vel.z=0;const s=safeSpot(nav.x,nav.z,true)||safeSpot(nav.x,nav.z)||[0,17];glide={x0:nav.x,z0:nav.z,yaw0:nav.yaw,p0:nav.pitch,a0:nav.alt,x:s[0],z:s[1],yaw:nav.yaw,pitch:.06,t:0,d:.8,reset:1};}
 function applyNav(dt){let gy=groundY(nav.x,nav.z);if(nav.alt>4)gy=Math.min(gy,2.5);const ty=gy+1.7+nav.alt;nav.y+=(ty-nav.y)*Math.min(1,dt*6);camera.position.set(nav.x,nav.y,nav.z);camera.rotation.set(nav.pitch,nav.yaw,0,'YXZ');}
@@ -169,7 +181,7 @@ const hot=[];palace.traverse(o=>{if(o.userData.id==='palace')hot.push(o)});ws.tr
 /* 劍境兵器的面光：不加新的燈（燈數一變，全場 shader 都要重編）。人走進劍境、沒有飛高的時候，把煉器坊室內的燈（從劍境裡完全看不到）借過來，
    四支兵器各一盞正面光、一盞輪廓光；走出劍境或飛高就還回去。同一時間亮著的燈數不變。 */
 const rig={p:0,away:false,L:[],n:0};
-function rigInit(){const c=[];ws.traverse(o=>{if(o.isPointLight&&o.intensity>0)c.push(o);});c.sort((a,b)=>a.intensity-b.intensity);   /* 先借暗的，亮的主燈留到最後 */if(PL6)c.splice(0,c.length-1);   /* 手機 6 盞：只留最亮的那盞主燈來借 */
+function rigInit(){const c=[];ws.traverse(o=>{if(o.isPointLight&&o.intensity>0)c.push(o);});c.sort((a,b)=>a.intensity-b.intensity);   /* 先借暗的，亮的主燈留到最後 */if(PL6){const m=c.find(l=>l.userData.shelf)||c[c.length-1];c.length=0;c.push(m);}   /* 手機 6 盞：只留照架子的那盞主燈（最亮的那盞在後面爐廳，照不到架子） */
  const T=realm.lights;c.slice(0,T.length).forEach((l,i)=>{rig.L.push({l,t:T[i],nx:null,f:1,par:l.parent,pos:l.position.clone(),col:l.color.clone(),int:l.intensity,dist:l.distance,dec:l.decay});});rig.n=rig.L.length;rig.T=T;}
 const rigPut=q=>{q.l.position.set(q.t.p[0],q.t.p[1],q.t.p[2]);q.l.color.set(q.t.c);q.l.distance=q.t.d;q.l.decay=1.6;};
 /* 目標（四支兵器的正面光和輪廓光、三座舞台的正面光，共 11 個）比借得到的燈（8 盞）多：每半秒看人站在哪，把燈分給最近的 8 個目標，正面光優先。
@@ -354,7 +366,7 @@ cv.addEventListener('pointerdown',e=>{FIELD.cam=null;try{cv.setPointerCapture(e.
 cv.addEventListener('pointermove',e=>{
  if(e.pointerType==='mouse'){if(inMode==='inspect'){relics.input.move(e);return;}
   if(mdrag){const lk=document.pointerLockElement===cv,dx=lk?e.movementX:e.clientX-mdrag.x,dy=lk?e.movementY:e.clientY-mdrag.y;mdrag.x=e.clientX;mdrag.y=e.clientY;if(Math.abs(dx)>300||Math.abs(dy)>300)return;
-   if(mdrag.b===2){turn(dx,dy,.0032);glide=null;}else{const k=.018*(1+nav.alt*.06),cy=Math.cos(nav.yaw),sy=Math.sin(nav.yaw);nav.x-=cy*dx*k;nav.z+=sy*dx*k;nav.alt=Math.max(0,Math.min(ALT_MAX,nav.alt+dy*k));glide=null;}}
+   if(mdrag.b===2){turn(dx,dy,.0032);glide=null;}else{const k=.018*(1+nav.alt*.06),cy=Math.cos(nav.yaw),sy=Math.sin(nav.yaw);nav.x-=cy*dx*k;nav.z+=sy*dx*k;altSet(nav.alt+dy*k);glide=null;}}
   else if(drag){drag.moved+=Math.abs(e.clientX-drag.x)+Math.abs(e.clientY-drag.y);drag.x=e.clientX;drag.y=e.clientY;}return;}
  const p=tch.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;p.moved+=Math.abs(dx)+Math.abs(dy);
  if(inMode==='inspect'){const q=ptrs.get(e.pointerId);if(q){q.x=e.clientX;q.y=e.clientY;}if(ptrs.size===2){const [m,n]=[...ptrs.values()],d=Math.hypot(m.x-n.x,m.y-n.y),an=Math.atan2(n.y-m.y,n.x-m.x),mx=(m.x+n.x)/2,my=(m.y+n.y)/2;relics.input.pinch(d/(pinch||d));if(pinch&&g2){let da=an-g2.an;if(da>Math.PI)da-=6.2832;if(da<-Math.PI)da+=6.2832;if(Math.abs(da)<.5)relics.input.twist(da);if(Math.abs(mx-g2.mx)<80&&Math.abs(my-g2.my)<80)relics.input.pan(mx-g2.mx,my-g2.my);}pinch=d;g2={an,mx,my};}else if(ptrs.size===1)relics.input.move(e);return;}
@@ -363,7 +375,7 @@ cv.addEventListener('pointermove',e=>{
  if(L.length===1){turn(dx,dy,.0046);if(p.moved>10)glide=null;/* 記下轉頭的速度，放開後帶一點慣性滑出去 */const now=performance.now(),ddt=Math.max(8,now-(look.tt||now-16))/1000;look.tt=now;look.vy=look.vy*.5-dx*.0046/ddt*.5;look.vp=0;look.inert=false;}
  else if(L.length===2){const d=Math.hypot(L[0].x-L[1].x,L[0].y-L[1].y),an=Math.atan2(L[1].y-L[0].y,L[1].x-L[0].x),mx=(L[0].x+L[1].x)/2,my=(L[0].y+L[1].y)/2;
   if(pinch&&g2){flyV=Math.max(-46,Math.min(46,flyV+(d-pinch)*.5));let da=an-g2.an;if(da>Math.PI)da-=6.2832;if(da<-Math.PI)da+=6.2832;if(Math.abs(da)<.5)look.yaw+=da;
-   const k=.02*(1+nav.alt*.06),ddx=mx-g2.mx,ddy=my-g2.my,cy=Math.cos(nav.yaw),sy=Math.sin(nav.yaw);if(Math.abs(ddx)<80&&Math.abs(ddy)<80){walk(-cy*ddx*k,sy*ddx*k);nav.alt=Math.max(0,Math.min(ALT_MAX,nav.alt-ddy*k*1.6));}}
+   const k=.02*(1+nav.alt*.06),ddx=mx-g2.mx,ddy=my-g2.my,cy=Math.cos(nav.yaw),sy=Math.sin(nav.yaw);if(Math.abs(ddx)<80&&Math.abs(ddy)<80){walk(-cy*ddx*k,sy*ddx*k);altSet(nav.alt-ddy*k*1.6);}}
   pinch=d;g2={an,mx,my};glide=null;}});
 let g2=null;for(const ev of ['gesturestart','gesturechange','gestureend'])document.addEventListener(ev,e=>e.preventDefault(),{passive:false});   /* iOS Safari：不要讓瀏覽器自己縮放頁面 */
 document.addEventListener('touchmove',e=>{if(e.touches.length>1&&e.target===cv)e.preventDefault();},{passive:false});
@@ -392,7 +404,7 @@ function wheelNotch(e){let px=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?400:1
 /* 手機的「導覽」鈕：一按升到高空（去處名牌會浮出來，點名牌就飛過去），再按一次降回地面。鍵盤是空白鍵／C、滑鼠是滾輪，手機原本只能雙指一起往上推，不好發現 */
 let climbT=null;function climbTick(dt){if(climbT===null)return;if(inMode!=='explore'||zr||joy||Math.abs(flyV)>2){climbT=null;mNavLbl();return;}nav.alt+=(climbT-nav.alt)*Math.min(1,dt*2.2);if(climbT>10){look.pitch+=(-.62-look.pitch)*Math.min(1,dt*2);}else look.pitch+=(.05-look.pitch)*Math.min(1,dt*2);if(Math.abs(climbT-nav.alt)<.4){climbT=null;mNavLbl();}}
 function mNavLbl(){const b=$('mNav');if(b)b.textContent=nav.alt>12||(climbT!==null&&climbT>10)?'降落':'導覽';}
-{for(const id of ['mReset','bReset']){const r=$(id);if(r)r.onclick=e=>{e.stopPropagation();r.blur();climbT=null;perch=null;resetView();mNavLbl();};}const a=$('mNav'),b=$('mHud');if(a)a.onclick=e=>{e.stopPropagation();a.blur();if(sealOn||inMode!=='explore')return;perch=null;glide=null;climbT=(nav.alt>12)?0:36;mNavLbl();};if(b)b.onclick=e=>{e.stopPropagation();b.blur();setHud(false);};
+{for(const id of ['mReset','bReset']){const r=$(id);if(r)r.onclick=e=>{e.stopPropagation();r.blur();climbT=null;perch=null;resetView();mNavLbl();};}const a=$('mNav'),b=$('mHud');if(a)a.onclick=e=>{e.stopPropagation();a.blur();if(sealOn||inMode!=='explore')return;if(!canFly&&nav.alt<=12){flyDeny();ui.hint('想從高處看整個洞府？到索塔搭滑索上山壁');setTimeout(()=>{if(inMode==='explore')ui.hint('');},3500);return;}perch=null;glide=null;climbT=(nav.alt>12)?0:Math.min(36,FLYMAX);mNavLbl();};if(b)b.onclick=e=>{e.stopPropagation();b.blur();setHud(false);};
  if(matchMedia('(pointer:coarse)').matches){document.addEventListener('contextmenu',e=>e.preventDefault());setInterval(mNavLbl,1000);}}
 /* 錄影模式的收尾鏡頭（按 0）：先把所有介面藏起來，鏡頭用 4 秒平滑拉遠、升高，停在洞府全景不動，給剪接疊片尾字卡。再按一次 0 回到原來的位置、介面回來 */
 let outro=null;const ease3=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
@@ -432,7 +444,7 @@ function standAt(u){let x,z,lx,lz;
  else{const it=relics.list[u.idx].it;if(it.small){[x,z]=wsWorld(0,2.5);[lx,lz]=wsWorld(2.5,-1);}else{lx=it.pos[0];lz=it.pos[1];let dx=0-lx,dz=4-lz;if(lx<-57){/* 劍境西緣的四個兵器情境：站在谷地中間那一側看它 */dx=W.REALM.x-2-lx;dz=W.REALM.z-lz;}else if(lx<-25){/* 劍境裡的法寶：站在步道那一側看它 */dz=W.REALM.gate[1]-lz;dx=Math.abs(dz)<1.5?1:0;if(dx)dz=0;}const l=Math.hypot(dx,dz)||1;let d=it.size*.6+5.5;x=lx+dx/l*d;z=lz+dz/l*d;for(let i=0;i<12&&!allowedG(x,z);i++){d+=.8;x=lx+dx/l*d;z=lz+dz/l*d;}}}
  return {x,z,yaw:Math.atan2(-(lx-x),-(lz-z))};}
 function flyTo(u){const s=standAt(u),yaw=s.yaw+Math.round((nav.yaw-s.yaw)/6.2832)*6.2832;flyV=0;const cross=(nav.x>-22)!==(s.x>-22);/* 谷地和劍境之間隔著山壁：飛過去時先維持高度越過山頭，最後才降下來 */glide={x0:nav.x,z0:nav.z,yaw0:nav.yaw,p0:nav.pitch,a0:cross?Math.max(nav.alt,38):nav.alt,over:cross,x:s.x,z:s.z,yaw,pitch:.08,t:0,d:(cross?2.4:1.2)+Math.min(2.2,nav.alt/18)};}
-function act(u){if(document.body.classList.contains('photoOn'))return;/* 拍照模式：點到東西不觸發 */if(u.id==='egg'){u.go();return;}if(u.id==='zip'){zipGo(u);return;}if(nav.alt>5&&u.id!=='party'){flyTo(u);return;}   /* 派對陣法在高空也直接開，不用先飛下去 */
+function act(u){if(document.body.classList.contains('photoOn'))return;/* 拍照模式：點到東西不觸發 */if(u.id==='egg'){u.go();return;}if(u.id==='zip'){zipGo(u);return;}if(nav.alt>5&&u.id!=='party'){if(!canFly&&!REC){flyDeny();ui.hint('在這裡飛不過去：搭滑索下山，或按「重置視角」回到地面再走過去');setTimeout(()=>{if(inMode==='explore')ui.hint('');},3500);return;}flyTo(u);return;}   /* 派對陣法在高空也直接開，不用先飛下去 */
 
  if(u.id==='palace')leave(LINKS.L);else if(u.id==='site'||u.id==='sign')leave(LINKS.R);
  else if(u.id==='workshop'){const [x,z]=wsWorld(-.6,2.2);glide={x0:nav.x,z0:nav.z,yaw0:nav.yaw,p0:nav.pitch,x,z,yaw:WS.ry+Math.round((nav.yaw-WS.ry)/6.2832)*6.2832-.25,pitch:.04,t:0,d:2.2};}
@@ -475,7 +487,7 @@ $('seal').addEventListener('pointerdown',()=>breakSeal());
 // 同一個分頁已經破過禁：跳過結界，回到離開時站的地方。想重看結界：網址加 ?intro=1，或按角落的「重入結界」
 {let seen=false,spot=null;try{seen=sessionStorage.getItem('df_open')==='1';spot=JSON.parse(sessionStorage.getItem('df_nav')||'null');}catch(e){}
  if(QS.get('intro')==='1'){try{sessionStorage.removeItem('df_open');sessionStorage.removeItem('df_nav');}catch(e){}}
- else if(seen){$('fade').style.transition='none';$('fade').classList.add('on');breakSeal(true);if(spot&&isFinite(spot.x+spot.z+spot.yaw+spot.pitch)){nav.x=spot.x;nav.z=spot.z;nav.yaw=spot.yaw;nav.pitch=spot.pitch;nav.alt=spot.alt||0;}else nav.z=17;nav.y=groundY(nav.x,nav.z)+1.7+nav.alt;syncLook();
+ else if(seen){$('fade').style.transition='none';$('fade').classList.add('on');breakSeal(true);if(spot&&isFinite(spot.x+spot.z+spot.yaw+spot.pitch)){nav.x=spot.x;nav.z=spot.z;nav.yaw=spot.yaw;nav.pitch=spot.pitch;savedAlt=spot.alt||0;savedAltT=performance.now()+4000;nav.alt=0;/* 高度先不還原：之後 4 秒內玩法確認拿過御劍（setFly(true)）才補回去；落點不能走就回到出生後的位置 */if(!allowedG(nav.x,nav.z)){nav.x=0;nav.z=17;}}else nav.z=17;nav.y=groundY(nav.x,nav.z)+1.7+nav.alt;syncLook();
   setTimeout(()=>{$('fade').style.transition='';$('fade').classList.remove('on');},350);}
  const rb=document.createElement('button');rb.id='reintro';rb.textContent='重入結界';rb.style.cssText='position:fixed;left:14px;bottom:12px;z-index:12;background:none;border:0;color:#8fa3b8;opacity:.55;font:400 11px \'Noto Sans TC\',sans-serif;letter-spacing:.15em;cursor:pointer;padding:4px';rb.onclick=()=>{try{sessionStorage.removeItem('df_open');sessionStorage.removeItem('df_nav');}catch(e){}location.href=location.pathname+'?intro=1';};document.body.appendChild(rb);}
 function size(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);VOFF.px=-1,camera.aspect=w/h;camera.fov=(w<h?72:60)*(typeof fovZoom==='number'?fovZoom:1);camera.updateProjectionMatrix();if(composer)composer.setSize(w,h);}
@@ -517,8 +529,10 @@ function frame(dt,t){if(!(dt>0)||!isFinite(dt))dt=.016;for(const k of ['x','z','
   if(breakT>=0&&breakT<1.8){breakT+=dt;const k=Math.min(1,breakT/1.8);nav.z=25-8*(1-Math.pow(1-k,3));}
   if(glide){glide.t=Math.min(1,glide.t+dt/glide.d);const k=glide.t<.5?4*glide.t**3:1-Math.pow(-2*glide.t+2,3)/2;nav.x=glide.x0+(glide.x-glide.x0)*k;nav.z=glide.z0+(glide.z-glide.z0)*k;nav.yaw=glide.yaw0+(glide.yaw-glide.yaw0)*k;nav.pitch=glide.p0+(glide.pitch-glide.p0)*k;if(glide.reset)nav.alt=glide.a0*(1-k);else if(glide.a0!==undefined)nav.alt=glide.over?(glide.t<.25?nav.alt+(glide.a0-nav.alt)*Math.min(1,glide.t*4):glide.a0*(1-W.sm(.72,1,glide.t))):glide.a0*(1-k);if(glide.t>=1){glide=null;syncLook();}}
   // 飛行：滾輪沿視線前後；Space 升、C 降
-  {const lift=((keys[' ']?1:0)-(keys.c?1:0))*(9+nav.alt*.25);if(lift)glide=null;if(Math.abs(flyV)>.05||lift){const cp=Math.cos(nav.pitch),mvd=flyV*dt;walk(-Math.sin(nav.yaw)*cp*mvd,-Math.cos(nav.yaw)*cp*mvd);nav.alt+=Math.sin(nav.pitch)*mvd+lift*dt;flyV*=Math.exp(-3.2*dt);}
-   const amin=(sealOn||breakT<1.8||allowedG(nav.x,nav.z))?0:5;if(!glide&&nav.alt<amin)nav.alt+=(amin-nav.alt)*Math.min(1,dt*5);nav.alt=Math.max(0,Math.min(ALT_MAX,nav.alt));if(nav.alt<=0&&flyV<0&&nav.pitch<0)flyV*=.5;}
+  {if(!canFly&&keys[' ']&&!zr&&!perch)flyDeny();const lift=canFly?((keys[' ']?1:0)-(keys.c?1:0))*(9+nav.alt*.25):0;if(lift)glide=null;if(Math.abs(flyV)>.05||lift){const cp=canFly?Math.cos(nav.pitch):1,mvd=flyV*dt;walk(-Math.sin(nav.yaw)*cp*mvd,-Math.cos(nav.yaw)*cp*mvd);if(canFly)nav.alt+=Math.sin(nav.pitch)*mvd+lift*dt;flyV*=Math.exp(-3.2*dt);}
+   const amin=(!canFly||sealOn||breakT<1.8||allowedG(nav.x,nav.z))?0:5;if(!glide&&nav.alt<amin)nav.alt+=(amin-nav.alt)*Math.min(1,dt*5);nav.alt=Math.max(0,Math.min(Math.max(FLYMAX,glide||outro||REC||climbT!==null?ALT_MAX:0),nav.alt));
+   /* 不能飛、人卻在半空（剛離開山壁站、飛到一半被收回資格）：降回地面；落點不能走就送到最近的空曠處 */
+   if(!canFly&&!REC&&!glide&&!zr&&!perch&&!outro&&climbT===null&&inMode==='explore'&&nav.alt>0){nav.alt=Math.max(0,nav.alt-dt*Math.max(6,nav.alt*2.2));if(nav.alt<=0&&!rescue&&!allowedG(nav.x,nav.z)){const s=safeSpot(nav.x,nav.z,true)||safeSpot(nav.x,nav.z);if(s)rescue={x:s[0],z:s[1]};}}if(nav.alt<=0&&flyV<0&&nav.pitch<0)flyV*=.5;}
   zipTick(dt,t);applyNav(dt);zipCam();}
  else{const I=relics.ins;if(I.on){const k=I.k,c=I.center;insCam.dist+=(I.dist-insCam.dist)*Math.min(1,dt*6);
    const np=tv1.set(nav.x,nav.y,nav.z),op=tv2.copy(c).addScaledVector(insCam.dir,insCam.dist);op.y=Math.max(op.y,groundY(op.x,op.z)+.5);camera.position.lerpVectors(np,op,k);
@@ -579,5 +593,5 @@ try{const objs=[];scene.traverseVisible(o=>{if((o.isMesh||o.isPoints||o.isLine||
  objs.forEach((o,j)=>{o.visible=true;o.frustumCulled=fc[j];});window.__dfWarm={n:objs.length,ms:Math.round(performance.now()-t0)};}catch(e){console.warn('warm',e);}
 setProgAll(1);
 loop();
-window.__df={H:W.H,get guide(){return {t:guideT,done:guideDone};},navOK:(x,z)=>allowedG(x,z),safeSpot,resetView,get stuck(){return {stuck:stuckN,out:outN,rescue:!!rescue,t:+stuckT.toFixed(2),why:stuckW,glide:!!glide,mode:inMode,zr:!!zr,keys:Object.keys(keys).filter(k=>keys[k]).join('')};},REC,outroGo,get outro(){return outro;},get joy(){return joy;},get wheel(){return WH;},get flyV(){return flyV;},rig,realm,zipnet,zipGo,get zr(){return zr;},get perch(){return perch;},kiln,music,perf:PERF,renderer,setHud,palaceObj:palace,treeObj:tree,get towers(){return FIELD.towers;},why:(nx,ny)=>{mv.set(nx,ny);ray.setFromCamera(mv,camera);return ray.intersectObjects(hot,false).map(h=>{const u=h.object.userData,it=u.id==='relic'?relics.list[u.idx].it:null;return [it?it.id:u.id,+h.distance.toFixed(1),it?blocked(h,Math.max(1.5,it.size*.5),it.roof,it.wall):blocked(h,1.5),it?+(it.size*1.2+26+nav.alt*2+(it.roof?30:0)).toFixed(1):0];});},zip,music,plates,ear,toggleEar,get earB(){return earB;},get party(){return party;},toggleParty,loadParty,PARTY,cast,scene,ws,pick:(x,y)=>{const o=pickAt(x,y);return o&&o.userData.id;},sealed:()=>sealOn,manual:v=>{manual=v;},step:(dt)=>{mt+=dt;frame(dt,mt);},info:()=>({...renderer.info.render,geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures}),snap:()=>{nav.y=groundY(nav.x,nav.z)+1.7;syncLook();},look,nav,relics,camera,scene,renderer,endBreak:()=>{breakT=99;},act,setHover:o=>{hover=o;},breakSeal,wsWorld,WS,THREE};
+window.__df={setFly,setFlyMax:v=>{v=+v;if(isFinite(v)&&v>0)FLYMAX=Math.min(ALT_MAX,v);if(nav.alt>FLYMAX&&!glide&&!zr&&!perch)nav.alt=FLYMAX;},get canFly(){return canFly;},get flyMax(){return FLYMAX;},onFlyDenied:null,H:W.H,get guide(){return {t:guideT,done:guideDone};},navOK:(x,z)=>allowedG(x,z),safeSpot,resetView,get stuck(){return {stuck:stuckN,out:outN,rescue:!!rescue,t:+stuckT.toFixed(2),why:stuckW,glide:!!glide,mode:inMode,zr:!!zr,keys:Object.keys(keys).filter(k=>keys[k]).join('')};},REC,outroGo,get outro(){return outro;},get joy(){return joy;},get wheel(){return WH;},get flyV(){return flyV;},rig,realm,zipnet,zipGo,get zr(){return zr;},get perch(){return perch;},kiln,music,perf:PERF,renderer,setHud,palaceObj:palace,treeObj:tree,get towers(){return FIELD.towers;},why:(nx,ny)=>{mv.set(nx,ny);ray.setFromCamera(mv,camera);return ray.intersectObjects(hot,false).map(h=>{const u=h.object.userData,it=u.id==='relic'?relics.list[u.idx].it:null;return [it?it.id:u.id,+h.distance.toFixed(1),it?blocked(h,Math.max(1.5,it.size*.5),it.roof,it.wall):blocked(h,1.5),it?+(it.size*1.2+26+nav.alt*2+(it.roof?30:0)).toFixed(1):0];});},zip,music,plates,ear,toggleEar,get earB(){return earB;},get party(){return party;},toggleParty,loadParty,PARTY,cast,scene,ws,pick:(x,y)=>{const o=pickAt(x,y);return o&&o.userData.id;},sealed:()=>sealOn,manual:v=>{manual=v;},step:(dt)=>{mt+=dt;frame(dt,mt);},info:()=>({...renderer.info.render,geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures}),snap:()=>{nav.y=groundY(nav.x,nav.z)+1.7;syncLook();},look,nav,relics,camera,scene,renderer,endBreak:()=>{breakT=99;},act,setHover:o=>{hover=o;},breakSeal,wsWorld,WS,THREE};
 if(!REC)try{attachPlay({df:window.__df,ui,relics,items,composer,phone:PHONE,hot,ground:groundY});}catch(e){console.warn('play',e);}   /* 圖鑑、拍照、記憶挑戰紀錄（play.js） */

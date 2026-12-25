@@ -15,7 +15,7 @@ export function createStream({list,ins,camera,on,budget=70*MB}){
  const HEAVY={cockpit:16,dragon:19,jasmine:17,pestle:13,ritual:11},est=r=>r.by||(HEAVY[r.it.id]||6)*MB;let want=new Set();
  const near=r=>r.it.small?16:20,reach=r=>want.has(r)?1e9:-1;
  const dist=r=>{const e=r.g.matrixWorld.elements;return Math.hypot(e[12]-camera.position.x,e[14]-camera.position.z);};
- const locked=(r,i)=>r.it.orbs||r.it.roofPlant||r.it.proc||(ins.on&&ins.r===r)||ins.want===i||r.grow<1||(r.pw&&(r.pw.dir>0||r.pw.p>0));
+ const locked=(r,i)=>r.keep||/* keep：拿在手上的（層羽），離原位再遠都不放 */r.it.orbs||r.it.roofPlant||r.it.proc||(ins.on&&ins.r===r)||ins.want===i||r.grow<1||(r.pw&&(r.pw.dir>0||r.pw.p>0));
  function drop(r){const m=r.model;if(r.wk){r.g.position.x=r.wk.hx;r.g.position.z=r.wk.hz;}/* 靈寵放掉前先回到家：下次載回來才不會把走到一半的地方當成新的家 */r.by=sizeOf(m);r.g.remove(m);disposeModel(m);for(const k of RUN)delete r[k];r.model=null;r.state='idle';r.prog=0;r.grow=0;r.lod=false;r.seen=false;if(r.g.userData.beam)r.g.userData.beam.visible=true;stat.freed++;}
  let acc=0;
  return {on,stat,near,reach,drop,
