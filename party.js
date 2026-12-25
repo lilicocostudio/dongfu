@@ -54,10 +54,10 @@ export function createParty({scene,glowTex,center,groundY,mobile,leds,sound}){
  function airStep(dt){let any=false;const c=airR.rc;for(let i=0;i<AB;i++){const b=air[i];let v=0;if(b.age<b.life){b.age+=dt;any=true;const u=b.age/b.life;v=b.amp*Math.sqrt(Math.max(0,1-u))*(st.calm?1:(.55+.45*hash(i*7.3+Math.floor(b.age*70))));}
    for(let k=0;k<AP;k++){const o=(i*AP+k)*6,w=k<b.n?v:0;c[o]=c[o+3]=w*.82;c[o+1]=c[o+4]=w*.78;c[o+2]=c[o+5]=w;}}airR.g.attributes.color.needsUpdate=true;airR.m.visible=any||airR.m.visible&&st.k>.01;}
  // 低霧
- const fu={t:{value:0},k:{value:0}};
+ const fu={t:{value:0},k:{value:0},c:{value:new THREE.Vector3(.16,.14,.3)}};
  const mist=new THREE.Mesh(new THREE.PlaneGeometry(FIELD?120:70,FIELD?120:46),new THREE.ShaderMaterial({uniforms:fu,transparent:true,depthWrite:false,fog:false,
   vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader:'varying vec2 v;uniform float t,k;float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}void main(){vec2 q=v*vec2(7.,4.6);float f=n(q+vec2(t*.05,t*.02))*.6+n(q*2.3-vec2(t*.04,0.))*.4;float e=smoothstep(0.,.25,v.x)*smoothstep(1.,.75,v.x)*smoothstep(0.,.25,v.y)*smoothstep(1.,.75,v.y);gl_FragColor=vec4(vec3(.16,.14,.3),smoothstep(.3,.85,f)*e*k*.55);}'}));
+  fragmentShader:'varying vec2 v;uniform float t,k;uniform vec3 c;float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}void main(){vec2 q=v*vec2(7.,4.6);float f=n(q+vec2(t*.05,t*.02))*.6+n(q*2.3-vec2(t*.04,0.))*.4;float e=smoothstep(0.,.25,v.x)*smoothstep(1.,.75,v.x)*smoothstep(0.,.25,v.y)*smoothstep(1.,.75,v.y);gl_FragColor=vec4(c,smoothstep(.3,.85,f)*e*k*.55);}'}));
  mist.rotation.x=-Math.PI/2;mist.position.set(0,.55,FIELD?0:9);mist.renderOrder=4;root.add(mist);scene.add(root);
 
  // ---- 引擎狀態 ----
@@ -104,7 +104,7 @@ export function createParty({scene,glowTex,center,groundY,mobile,leds,sound}){
     r=L*((B[0]+(A[0]-B[0])*q)*(1-w)+w);g=L*((B[1]+(A[1]-B[1])*q)*(1-w)+w);b=L*((B[2]+(A[2]-B[2])*q)*(1-w)+w);}}
   const la=Math.max(b0[0],b0[1],b0[2]),lb=Math.max(r,g,b),w=ss(-.15,.15,lb-la);
   c[0]=(b0[0]+.25*r)*(1-w)+(r+.25*b0[0])*w;c[1]=(b0[1]+.25*g)*(1-w)+(g+.25*b0[1])*w;c[2]=(b0[2]+.25*b)*(1-w)+(b+.25*b0[2])*w;b0[0]=c[0];b0[1]=c[1];b0[2]=c[2];}
- function render(dt){const t=st.t,K=st.K,pal=PALETTES[st.pal],cov=st.dens,idle=st.kind==='idle'||st.kind==='rest';
+ function render(dt){const show=st.show;if(show){pu.base.value.set(show.tint[0],show.tint[1],show.tint[2]).multiplyScalar(.01+.1*show.gain);fu.c.value.set(show.tint[0],show.tint[1],show.tint[2]).multiplyScalar(.03+.3*show.gain);}else{pu.base.value.set(.075,.04,.19);fu.c.value.set(.16,.14,.3);}const t=st.t,K=st.K,pal=PALETTES[st.pal],cov=st.dens,idle=st.kind==='idle'||st.kind==='rest';
   const strobeOn=!st.calm&&st.clock<st.strobe,sdim=strobeOn&&fr(st.clock*(globalThis.__SHOWX?3:9))>.5?1:0   /* 頻閃每秒最多 3 次（光敏感，里子 12/25） */,hf=st.calm?0:st.hitflash,blind=st.calm?Math.min(st.blinder,.25):st.blinder;
   const sw=st.sweep*1.6,smooth=st.calm?Math.min(1,dt*3):1;let lowSum=0,gR=0,gG=0,gB=0;
   for(let i=0;i<N;i++){const x=P[i*3],y=P[i*3+1],z=P[i*3+2],port=PORT[i],al=AL[i],len=LEN[i],kind=KIND[i],rnd=RND[i],s=al*len;
@@ -138,6 +138,7 @@ export function createParty({scene,glowTex,center,groundY,mobile,leds,sound}){
    // 太亮：整個顏色照比例縮，不要每個色版各自截掉（截掉會變白）
    let pk=Math.max(c[0],c[1],c[2],1);c[0]/=pk;c[1]/=pk;c[2]/=pk;
    const gain=st.bright*(1-sdim*.9)*(.75+.25*st.I);c[0]*=gain;c[1]*=gain;c[2]*=gain;
+   if(show){const l=Math.max(c[0],c[1],c[2]),w=show.mix;for(let q=0;q<3;q++)c[q]=(c[q]*(1-w)+l*show.tint[q]*w)*show.gain;}   /* 場景燈光新版：燈條跟著全場的配色和明暗走（main.js 每幀設定 show）；放在雷擊前面，雷擊照樣全亮 */
    c[0]+=Math.min(bolt[0],1.2);c[1]+=Math.min(bolt[1],1.2);c[2]+=Math.min(bolt[2],1.2);
    if(st.lr)for(let q=0;q<3;q++)c[q]*=.06+.94*ss(-.3,.3,x*st.lr);
    c[0]+=.6*hf*.2;c[1]+=.5*hf*.2;c[2]+=hf*.2;   // 全場閃白壓得很低：不要整片死白
@@ -169,6 +170,6 @@ export function createParty({scene,glowTex,center,groundY,mobile,leds,sound}){
  function close(){st.on=false;st.held.clear();}
  return {root,st,HITS,update,open,close,toggle(){st.on?close():open();return st.on;},hit,
   set(k,v){st.manual[k]=st.clock;if(k==='pal')st.pal=((v|0)%PALETTES.length+PALETTES.length)%PALETTES.length;else if(k==='auto')st.auto=!!v;else if(k==='calm')st.calm=!!v;else st[k]=+v;},
-  setSource(fn){source=fn;},jump(sec){st.clock=sec*SEC_BEATS*BEAT-.05;st.beat=-1;st.sec=-1;st.hb=-1;st.strobe=0;st.dropT=-99;st.flashSeq=[];st.cascade=null;st.focusUntil=0;st.nextBolt=0;for(const k in st.manual)st.manual[k]=-99;},count:N,
+  setSource(fn){source=fn;},setShow(s){st.show=s;},jump(sec){st.clock=sec*SEC_BEATS*BEAT-.05;st.beat=-1;st.sec=-1;st.hb=-1;st.strobe=0;st.dropT=-99;st.flashSeq=[];st.cascade=null;st.focusUntil=0;st.nextBolt=0;for(const k in st.manual)st.manual[k]=-99;},count:N,
   get on(){return st.on;},get k(){return st.k;},get low(){return st.low*st.k;},get flash(){return st.flash;},get strips(){return STRIPS;},get glow(){return st.glow;},get bolt(){return st.bolt*st.k;},get dropAge(){return st.clock-st.dropT;},get kind(){return st.kind;},get kickE(){return st.low;},get hatE(){return st.hat;},get beatf(){return st.clock/BEAT;},towers:leds.towers||[],get airLive(){return air.filter(b=>b.age<b.life).length;},airBolt};
 }
