@@ -8,7 +8,7 @@ const API='https://w.soundcloud.com/player/api.js',PLAYER='https://w.soundcloud.
 export function createCast({onStart,onEnd,onLocal}){
  const $=id=>document.getElementById(id);let mixes=[],cur=null,widget=null,playing=false,vol=100,lastVol=0,apiP=null,tl=null,pos0=0,at=0,bi=0;const out={beat:0,low:0,mid:0,high:0,synced:false};
  // 自架音檔（跨年現場）：audio/ny/list.json；還沒有就試 audio/ny_vocal/（只在本機預覽，公開版沒有這個資料夾）。點了才下載，用 <audio> 邊下邊播
- let locals=[],au=null;const getList=d=>fetch('./'+d+'list.json').then(r=>{if(!r.ok)throw 0;return r.json();}).then(j=>(j.tracks||[]).filter(t=>t&&t.title&&/^[^\/\\]+\.ogg$/.test(t.file||'')).map(t=>({local:true,title:t.title,note:t.note||'',bpm:t.bpm||0,src:'./'+d+encodeURIComponent(t.file)})));
+ let locals=[],au=null,fadeT=0;const getList=d=>fetch('./'+d+'list.json').then(r=>{if(!r.ok)throw 0;return r.json();}).then(j=>(j.tracks||[]).filter(t=>t&&t.title&&/^[^\/\\]+\.ogg$/.test(t.file||'')).map(t=>({local:true,title:t.title,note:t.note||'',bpm:t.bpm||0,src:'./'+d+encodeURIComponent(t.file)})));
  getList('audio/ny/').catch(()=>getList('audio/ny_vocal/')).then(l=>{locals=l;render();}).catch(()=>{});
  const ok=u=>typeof u==='string'&&/^https:\/\/(on\.)?soundcloud\.com\/[^\s"'<>]+$/.test(u);
  fetch('./mixes.json').then(r=>r.json()).then(j=>{mixes=(Array.isArray(j)?j:j.tracks||[]).filter(m=>m&&ok(m.url)&&m.title);render();}).catch(()=>{mixes=[];render();});
@@ -21,7 +21,9 @@ export function createCast({onStart,onEnd,onLocal}){
  function playLocal(m){if(cur===m&&au){if(au.paused)au.play().catch(()=>{});else au.pause();return;}if(widget){try{widget.pause();}catch(e){}}widget=null;$('castFrame').textContent='';const was=playing;cur=m;playing=false;if(was)onEnd&&onEnd();
   if(!au){au=new Audio();au.preload='none';au.addEventListener('playing',()=>{if(!cur||!cur.local)return;if(!playing){playing=true;onStart&&onStart();onLocal&&onLocal(au,true);}render();});au.addEventListener('pause',()=>{if(!cur||!cur.local||au.ended)return;playing=false;onLocal&&onLocal(au,false);onEnd&&onEnd();render();});
    au.addEventListener('ended',()=>{if(!cur||!cur.local)return;const n=locals[(locals.indexOf(cur)+1)%locals.length];playing=false;onLocal&&onLocal(au,false);onEnd&&onEnd();cur=null;if(n)playLocal(n);else render();});au.addEventListener('error',()=>{if(cur&&cur.local){$('castNow').textContent='放送：這首載不到';}});}
-  $('castBar').classList.add('on');$('castNow').textContent='放送：'+m.title;au.src=m.src;au.volume=vol/100;au.play().catch(()=>{$('castNow').textContent='放送：再點一次播放';});render();}
+  $('castBar').classList.add('on');$('castNow').textContent='放送：'+m.title;/* 切歌：正在播的那首先用 90 毫秒淡出再換檔，不然波形被硬切會「啪」一聲 */
+  const go=()=>{if(cur!==m)return;au.src=m.src;au.volume=vol/100;au.play().catch(()=>{$('castNow').textContent='放送：再點一次播放';});};
+  if(!au.paused&&au.currentTime>0){const v0=au.volume;let n=0;clearInterval(fadeT);fadeT=setInterval(()=>{n++;au.volume=v0*Math.max(0,1-n/6);if(n>=6){clearInterval(fadeT);go();}},15);}else{clearInterval(fadeT);go();}render();}
  function play(m){if(cur===m&&widget){widget.toggle();return;}if(au&&cur&&cur.local){au.pause();}const was=playing;cur=m;playing=false;tl=null;bi=0;mark(0);if(was)onEnd&&onEnd();$('castBar').classList.add('on');$('castNow').textContent='放送：'+m.title;const box=$('castFrame');box.textContent='';widget=null;
   if(REACTIVE&&m.beat&&/^beats\/[\w.-]+\.json$/.test(m.beat))fetch('./'+m.beat).then(r=>r.ok?r.json():null).then(j=>{if(cur===m&&j&&j.step>0&&Array.isArray(j.low))tl=j;}).catch(()=>{});
   const f=document.createElement('iframe');f.allow='autoplay';f.title='SoundCloud 播放器';f.src=PLAYER+'?url='+encodeURIComponent(m.url)+'&auto_play=true&hide_related=true&show_comments=false&show_user=true&show_reposts=false&visual=false&color=%23c9b26f';box.appendChild(f);render();
@@ -54,7 +56,7 @@ export function createCast({onStart,onEnd,onLocal}){
   $('castLiveGo').onclick=()=>{if(ear&&ear.kind==='live'){unhear();say('');}else go();};sel.onchange=()=>{if(ear&&ear.kind==='live')go();};fill();}
  const stopSong=stop;stop=function(){unhear();say('');stopSong();};
  $('castStop').onclick=()=>stop();
- return {get hasLocal(){return locals.length>0;},playRandom(){if(locals.length)playLocal(locals[Math.floor(Math.random()*locals.length)]);},get local(){return !!(cur&&cur.local);},_test(beat){if(mixes[0])mixes[0].beat=beat;},show(on){$('cast').style.display=on?'block':'none';},stop:()=>stop(),ear:()=>ear&&ear.kind,playing:()=>playing,current:()=>cur,volume:()=>vol,position,
+ return {get _au(){return au;},get _locals(){return locals;},get hasLocal(){return locals.length>0;},playRandom(){if(locals.length)playLocal(locals[Math.floor(Math.random()*locals.length)]);},get local(){return !!(cur&&cur.local);},_test(beat){if(mixes[0])mixes[0].beat=beat;},show(on){$('cast').style.display=on?'block':'none';},stop:()=>stop(),ear:()=>ear&&ear.kind,playing:()=>playing,current:()=>cur,volume:()=>vol,position,
   // 每幀呼叫：dist 是聽的人離大鋰烯多遠。回傳節拍脈動和低／中／高頻能量（0–1）
   update(dist,o){out.src='';if(ear&&!(playing&&cur)){return bands();}if(!playing||!cur){out.beat=out.low=out.mid=out.high=0;out.synced=false;return out;}
    const v=Math.round(100*Math.min(1,(o&&o.vol!==undefined?o.vol:1))*(o&&o.open?1:Math.max(.4,Math.min(1,1-(dist-12)/155)))),now=performance.now();if(v!==vol&&now-lastVol>250){vol=v;lastVol=now;if(cur.local){if(au)au.volume=v/100;}else if(widget)try{widget.setVolume(v);}catch(e){}}
