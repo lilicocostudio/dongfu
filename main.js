@@ -22,7 +22,7 @@ const $=id=>document.getElementById(id),tick=()=>new Promise(r=>setTimeout(r,0))
 const QS=new URLSearchParams(location.search);
 // 小鋰烯解封版開關：預設關閉（封印剪影）。2/2 之後把 false 改成 true。草稿可用 ?unseal=1 預覽。
 /* 錄影模式（?rec=1）：錄 Reels 素材用。游標藏起來、BGM 一定開、開陣時 BGM 不讓路（里子 12/25：「配樂用洞府的BGM和各自的音效就好」），有人聲的派對歌單不出現 */
-const REC=QS.get('rec')==='1';if(REC)document.documentElement.classList.add('rec');
+const REC=QS.get('rec')==='1';if(REC)document.documentElement.classList.add('rec');if(REC&&QS.get('clean')==='1')document.documentElement.classList.add('recClean');   /* &clean=1：整條都不帶介面（剪接要疊字），只留破禁頁、場景和法寶名牌 */
 const UNSEALED=false;
 /* 手機輕量版資源（lite.js）：手機、平板才開；?texlite=0 關掉、?texlite=1 在電腦上強制開（測試用） */
 const PHONE=QS.get('texlite')==='1'||(QS.get('texlite')!=='0'&&(/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)));globalThis.__dfPhone=PHONE;
