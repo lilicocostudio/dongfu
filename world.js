@@ -7,6 +7,11 @@ export function vnoise(x,z){const i=Math.floor(x),j=Math.floor(z),fx=x-i,fz=z-j,
 export function fbm(x,z,o=4){let a=.5,s=0,f=1;for(let k=0;k<o;k++){s+=a*vnoise(x*f,z*f);f*=2;a*=.5;}return s;}
 export const LIXI={x:6.6,z:-17.5};
 export const SPRING={x:-4.5,z:4}, POUCH=new THREE.Vector3(-4.5,3.3,4), PALACE_Z=-40, POND={x:10,z:-1};
+// ---------- 劍境（12/25 里子：洞府不夠大可以把腹地再擴大） ----------
+// 西側山壁外面另外挖出來的一塊谷地，用一條步道從滑索塔和裂脊之間穿過山壁接到原本的谷地。
+// realmD 回傳「離劍境範圍邊緣幾公尺」：負的在裡面，正的在外面。範圍＝一個橢圓谷地加一條步道。
+export const REALM={x:-48,z:-3,rx:21,rz:17,gate:[-16.5,-2.4],hw:3.2};
+export function realmD(x,z){const R=REALM,e=(Math.hypot((x-R.x)/R.rx,(z-R.z)/R.rz)-1)*R.rz;const x0=R.x+R.rx-3,x1=R.gate[0],cx=Math.max(x0,Math.min(x1,x)),c=Math.hypot(x-cx,z-R.gate[1])-R.hw;return Math.min(e,c);}
 // ---------- terrain ----------
 export const corridor=(x,z)=>{const hw=7+Math.max(0,-z-16)*.7;return(1-sm(hw-3,hw+3,Math.abs(x)))*sm(-7,-13,z);};
 export function H(x,z){
@@ -15,7 +20,8 @@ export function H(x,z){
  hv-=.3*(1-sm(2.5,4,Math.hypot(x-SPRING.x,z-SPRING.z)));
  hv-=.55*(1-sm(3.5,5.6,Math.hypot(x-POND.x,z-POND.z)));
  const c=corridor(x,z),wl=-.5+.9*fbm(x*.12,z*.12,5)+.35*Math.abs(vnoise(x*.4,z*.4)-.5);
- const h0=hv*(1-c)+wl*c,pk=1-sm(6.5,10,Math.hypot(x-LIXI.x,z-LIXI.z));return h0>wl?h0+(wl-h0)*pk:h0;}
+ const h0=hv*(1-c)+wl*c,pk=1-sm(6.5,10,Math.hypot(x-LIXI.x,z-LIXI.z));const hm=h0>wl?h0+(wl-h0)*pk:h0;
+ if(x>-12)return hm;const rk=1-sm(-.5,6,realmD(x,z));if(rk<=0)return hm;const fl=.3*(fbm(x*.15,z*.15)-.5);return hm>fl?hm+(fl-hm)*rk:hm;}
 export function buildTerrain(){
  const S=150,N=170,g=new THREE.PlaneGeometry(S,S,N,N);g.rotateX(-Math.PI/2);g.translate(0,0,-25);
  const p=g.attributes.position,col=new Float32Array(p.count*3),c=new THREE.Color();
@@ -26,6 +32,7 @@ export function buildTerrain(){
   const rock=new THREE.Color().setRGB(.035+.02*n,.04+.022*n,.058+.03*n);
   const rustN=sm(.52,.7,fbm(x*.21+9.,z*.21,3));const waste=new THREE.Color().setRGB(.028+.02*n+.13*rustN,.026+.018*n+.045*rustN,.028+.016*n+.012*rustN);
   c.copy(grass).lerp(rock,Math.max(sm(.75,.95,d),sm(.5,1.6,slope)));c.lerp(waste,cc);
+  if(x<-12){const rd=realmD(x,z);if(rd<3){/* 劍境的地面：冷色的石板地，不長草 */const st=new THREE.Color().setRGB(.03+.022*n,.038+.024*n,.06+.034*n);c.lerp(st,(1-sm(-1.5,3,rd))*(1-sm(.6,2.2,slope))*sm(-14,-19,x));}}
   col[i*3]=c.r;col[i*3+1]=c.g;col[i*3+2]=c.b;}
  g.setAttribute('color',new THREE.BufferAttribute(col,3));g.computeVertexNormals();
  return new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,metalness:0}));}

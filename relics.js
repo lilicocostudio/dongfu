@@ -416,7 +416,7 @@ export function createRelics(ctx){
      if(it.creature&&!mine&&r.grow>=1&&seen)roamStep(r,dt,t);
     if(it.creature&&!mine&&r.grow>=1&&seen){const inner=r.model.children[0];if((r.legs&&r.legs.length)||r.legs2||r.l3){}else if(it.creature==='breath'){const b=Math.sin(t*.9+r.ph);inner.scale.set(1+.006*b,1+.014*b,1+.01*b);}
      else{const cyc=(t*.5+r.ph)%9,st=cyc<1.6?Math.sin(cyc/1.6*Math.PI):0,sw=Math.sin(t*.35+r.ph)*.012;inner.rotation.z=sw+Math.sin(cyc*7.85)*.03*st;inner.rotation.x=Math.sin(cyc*3.9)*.012*st;r.model.position.y=r.baseY+Math.abs(Math.sin(cyc*7.85))*.05*st;}}
-    if(it.float){r.model.position.y=r.baseY+up+Math.sin(t*.7+r.ph)*.35;if(!mine&&seen){r.model.rotation.y=t*.12;r.model.rotation.x=.25*Math.sin(t*.2);}}else if(mine&&!it.still)r.model.position.y=r.baseY+up+Math.sin(t*1.1)*.06*ins.k;}
+    if(it.float&&!it.plant){   /* plant：插在地上或座上的兵器，用 float 定高度但不浮動、不自轉 */r.model.position.y=r.baseY+up+Math.sin(t*.7+r.ph)*.35;if(!mine&&seen){r.model.rotation.y=t*.12;r.model.rotation.x=.25*Math.sin(t*.2);}}else if(mine&&!it.still)r.model.position.y=r.baseY+up+Math.sin(t*1.1)*.06*ins.k;}
   });
   /* 載入排隊：近的先載、同時最多三件（一進場全部一起解碼會卡）；被點到的那件不排隊。附近都載完後，閒置時再把遠處的大件一件一件預載 */
   if(qi>=0){if(active<3)load(list[qi]);}else if(pi>=0&&active===0&&!ins.on&&!idleReq&&!ctx.lite){   /* 手機和記憶體小的電腦不預載遠處的，走近才載 */idleReq=true;const far=list[pi];(window.requestIdleCallback||(f=>setTimeout(f,300)))(()=>{idleReq=false;if(active===0)load(far);},{timeout:3000});}

@@ -11,6 +11,7 @@ import {BokehPass} from './vendor/postprocessing/BokehPass.js';
 import {OutputPass} from './vendor/postprocessing/OutputPass.js';
 import * as W from './world.js';
 import {createKiln} from './kiln.js';
+import {buildRealm,SPOTS as RSPOT} from './swordrealm.js';
 import {buildPalace,attachSilhouette,attachEmblem,attachGen2,buildGen2Mountain,buildWasteland,shaft} from './palace.js';
 import {buildWorkshop,HALL} from './forge.js';
 import {createRelics} from './relics.js';
@@ -98,12 +99,12 @@ const glowTex=new THREE.CanvasTexture(gc);
 const nav={x:0,z:25,yaw:0,pitch:.1,y:0,alt:0};let inMode='explore',glide=null,flyV=0;const ALT_MAX=58,insCam={dir:new THREE.Vector3(),dist:6};
 const groundY=(x,z)=>onFloor(x,z)?ws.position.y+.9:W.H(x,z);nav.y=groundY(nav.x,nav.z)+1.7;
 const blocks=[[tree.position.x,tree.position.z,1.7],...items.filter(i=>!i.small&&i.pos&&!i.float&&!i.creature&&!i.roof).map(i=>[i.pos[0],i.pos[1],Math.min(3.2,i.size*.3)])];
-const allowed=(x,z)=>{if(inWs(x,z))return true;if(onFloor(x,z))return false;for(const b of blocks)if((x-b[0])**2+(z-b[1])**2<b[2]*b[2])return false;const d=Math.hypot(x/20,(z-2)/18);if(d<1&&z>-12)return true;const hw=7+Math.max(0,-z-16)*.7;return z>-24&&z<=-8&&Math.abs(x)<Math.min(hw-3,12);};
+const allowed=(x,z)=>{if(inWs(x,z))return true;if(onFloor(x,z))return false;for(const b of blocks)if((x-b[0])**2+(z-b[1])**2<b[2]*b[2])return false;const d=Math.hypot(x/20,(z-2)/18);if(d<1&&z>-12)return true;if(x<-12&&W.realmD(x,z)<-1.3)return true;const hw=7+Math.max(0,-z-16)*.7;return z>-24&&z<=-8&&Math.abs(x)<Math.min(hw-3,12);};
 // 飛行時的範圍：整個谷地加荒原上空，不能穿過殿體和山壁
 const allowedAir=(x,z)=>{for(const tw of FIELD.towers)if(nav.y<tw.top[1]+1&&(x-tw.x)**2+(z-tw.z)**2<2.2)return false;
  {const l=wsLocal(x,z),ey=nav.y-ws.position.y;   // 飛著的時候也不能穿過大廠房的牆：屋頂以下只能待在廠房裡面，或從門洞（門楣以下）進出
   if(Math.abs(l.x)<HALL.x+.7&&l.z<HALL.z0+.5&&l.z>HALL.z1-.7&&ey<HALL.h+2.4)return (Math.abs(l.x)<HALL.x-.9&&l.z<=HALL.z0-.6&&l.z>HALL.z1+.9)||(ey<4.7&&l.x>HALL.gate[0]+.5&&l.x<HALL.gate[1]-.5&&l.z>HALL.z0-.7);}
- if(Math.abs(x)<17&&z<-27&&z>-52&&nav.alt<50)return false;if(Math.hypot(x/27,(z-2)/25)<1)return true;return z<=2&&z>-36&&Math.abs(x)<24;};
+ if(Math.abs(x)<17&&z<-27&&z>-52&&nav.alt<50)return false;if(Math.hypot(x/27,(z-2)/25)<1)return true;if(x<-12&&W.realmD(x,z)<1.5)return true;return z<=2&&z>-36&&Math.abs(x)<24;};
 const allowedG=allowed;
 function walk(dx,dz){const allowed=nav.alt>4?allowedAir:allowedG;if(allowed(nav.x+dx,nav.z+dz)){nav.x+=dx;nav.z+=dz;}else if(allowed(nav.x+dx,nav.z))nav.x+=dx;else if(allowed(nav.x,nav.z+dz))nav.z+=dz;}
 function applyNav(dt){let gy=groundY(nav.x,nav.z);if(nav.alt>4)gy=Math.min(gy,2.5);const ty=gy+1.7+nav.alt;nav.y+=(ty-nav.y)*Math.min(1,dt*6);camera.position.set(nav.x,nav.y,nav.z);camera.rotation.set(nav.pitch,nav.yaw,0,'YXZ');}
@@ -125,6 +126,16 @@ if(FX){composer=new EffectComposer(renderer);composer.addPass(new RenderPass(sce
 // ---- input：WASD 移動、游標移動直接轉向（不鎖定滑鼠）、滾輪沿視線拉伸 ----
 const ptrs=new Map();let drag=null,pinch=0,joy=null,fovZoom=1;const locked=false;const ray=new THREE.Raycaster(),mv=new THREE.Vector2(),vel={x:0,z:0};
 const hot=[];palace.traverse(o=>{if(o.userData.id==='palace')hot.push(o)});ws.traverse(o=>{if(o.userData.id)hot.push(o)});hot.push(talHit,...relics.hits);
+/* 劍境兵器的面光：不加新的燈（燈數一變，全場 shader 都要重編）。人走進劍境、沒有飛高的時候，把煉器坊室內的燈（從劍境裡完全看不到）借過來，
+   四支兵器各一盞正面光、一盞輪廓光；走出劍境或飛高就還回去。同一時間亮著的燈數不變。 */
+const rig={p:0,away:false,L:[],n:0};
+function rigInit(){const c=[];ws.traverse(o=>{if(o.isPointLight&&o.intensity>0)c.push(o);});c.sort((a,b)=>a.intensity-b.intensity);   /* 先借暗的，亮的主燈留到最後 */
+ realm.lights.slice(0,c.length).forEach((t,i)=>{const l=c[i];rig.L.push({l,t,par:l.parent,pos:l.position.clone(),col:l.color.clone(),int:l.intensity,dist:l.distance,dec:l.decay});});rig.n=rig.L.length;}
+function rigTick(dt){if(!rig.n)return;const want=nav.x<-24&&W.realmD(nav.x,nav.z)<1.5&&nav.alt<9?1:0;if(rig.p===want&&!want)return;rig.p+=Math.sign(want-rig.p)*Math.min(Math.abs(want-rig.p),dt*1.8);
+ const far=rig.p>=.5;if(far!==rig.away){rig.away=far;for(const q of rig.L){if(far){scene.add(q.l);q.l.position.set(q.t.p[0],q.t.p[1],q.t.p[2]);q.l.color.set(q.t.c);q.l.distance=q.t.d;q.l.decay=1.6;}else{q.par.add(q.l);q.l.position.copy(q.pos);q.l.color.copy(q.col);q.l.distance=q.dist;q.l.decay=q.dec;}}}
+ const k=far?(rig.p-.5)*2:1-rig.p*2;for(const q of rig.L)q.l.intensity=(far?q.t.i*RIGK:q.int)*k;}
+const RIGK=+(QS.get('rigk')||1);
+/* 劍境：西側另外挖出來的一區（swordrealm.js）。入口牌樓點了會走進去 */const realm=buildRealm({lite:LITE,env,loader:gltfL,qs:QS});scene.add(realm.group);hot.push(realm.hit);rigInit();
 // ---- 洞府燈陣：殿前地面的陣圖是開關。走近才下載燈效程式（party.js）和布線程式（ledfield.js）；燈位照地形現場算，不讀燈位檔 ----
 const PARTY={x:0,z:-3,b:0};let party=null,partyP=null,partyHint=false;
 {const c=document.createElement('canvas');c.width=c.height=512;const x=c.getContext('2d');x.translate(256,256);x.strokeStyle='#fff';x.lineCap='round';const ring=(r,w)=>{x.lineWidth=w;x.beginPath();x.arc(0,0,r,0,6.2832);x.stroke();};ring(240,5);ring(224,1.5);ring(120,3);ring(40,2);
@@ -180,7 +191,7 @@ async function toggleEar(){if(ear.out.kind==='mic'){ear.stop();return;}earMsg('�
 document.querySelectorAll('.earBtn').forEach(b=>b.onclick=()=>{b.blur();toggleEar();});
 document.querySelectorAll('.earSens input').forEach(el=>{el.addEventListener('input',()=>{ear.sens=el.value;document.querySelectorAll('.earSens input').forEach(o=>{if(o!==el)o.value=el.value;});});el.addEventListener('change',()=>el.blur());});
 const micSrc=()=>({kick:earO.kick,snare:earO.snare,hat:earO.hat});
-const NAMES={party:['派對陣法','開陣・內含閃光效果'],palace:['鋰烯殿','LITHIUM SOUNDSYSTEM · 進入'],workshop:['煉器坊','走進煉器坊・看小型作品'],site:['終端機','進入 LILICOCO 鋰鋰釦釦'],sign:['LILICOCO','進入 鋰鋰釦釦官網'],talisman:['傳音符','預約・租借・詢價']};
+const NAMES={party:['派對陣法','開陣・內含閃光效果'],palace:['鋰烯殿','LITHIUM SOUNDSYSTEM · 進入'],workshop:['煉器坊','走進煉器坊・看小型作品'],site:['終端機','進入 LILICOCO 鋰鋰釦釦'],sign:['LILICOCO','進入 鋰鋰釦釦官網'],talisman:['傳音符','預約・租借・詢價'],realm:['劍境','走進劍境・看大劍和兵器']};
 // 看不到的東西不能點：滑鼠射線到目標之前，先碰到山、煉器坊的牆和屋頂、鋰烯殿、樹，就不算
 let TOKR=null;const tvW=new THREE.Vector3();const OCC=[tree,palace],WSBOX=[[-5.9,0,-4.4,5.9,5.75,4.3],[-HALL.x-.3,0,HALL.z1-.4,HALL.x+.3,HALL.h+1.5,HALL.z0+.4]],bo=new THREE.Vector3(),be=new THREE.Vector3(),wsInvP=new THREE.Matrix4();
 function segBox(o,e,b){let t0=0,t1=1;for(const [k,lo,hi] of [['x',b[0],b[3]],['y',b[1],b[4]],['z',b[2],b[5]]]){const d=e[k]-o[k];if(Math.abs(d)<1e-6){if(o[k]<lo||o[k]>hi)return false;continue;}let a=(lo-o[k])/d,c=(hi-o[k])/d;if(a>c)[a,c]=[c,a];t0=Math.max(t0,a);t1=Math.min(t1,c);if(t0>t1)return false;}return t0<.97;}
@@ -285,15 +296,16 @@ window.addEventListener('keyup',e=>{const k=KN(e);if(k)keys[k]=false;if(party&&k
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false;});
 function wsWorld(lx,lz){const c=Math.cos(WS.ry),s=Math.sin(WS.ry);return [WS.x+lx*c+lz*s,WS.z-lx*s+lz*c];}
 function standAt(u){let x,z,lx,lz;
- if(u.id==='palace'){x=0;z=-19;lx=0;lz=W.PALACE_Z;}else if(u.id==='party'){x=PARTY.x;z=PARTY.z+9;lx=PARTY.x;lz=PARTY.z;}else if(u.id==='workshop'||u.id==='site'){[x,z]=wsWorld(0,8);[lx,lz]=wsWorld(0,0);}else if(u.id==='talisman'){lx=talG.position.x;lz=talG.position.z;x=lx+4;z=lz+2.5;}
- else{const it=relics.list[u.idx].it;if(it.small){[x,z]=wsWorld(0,2.5);[lx,lz]=wsWorld(2.5,-1);}else{lx=it.pos[0];lz=it.pos[1];const dx=0-lx,dz=4-lz,l=Math.hypot(dx,dz)||1;let d=it.size*.6+5.5;x=lx+dx/l*d;z=lz+dz/l*d;for(let i=0;i<12&&!allowedG(x,z);i++){d+=.8;x=lx+dx/l*d;z=lz+dz/l*d;}}}
+ if(u.id==='palace'){x=0;z=-19;lx=0;lz=W.PALACE_Z;}else if(u.id==='party'){x=PARTY.x;z=PARTY.z+9;lx=PARTY.x;lz=PARTY.z;}else if(u.id==='workshop'||u.id==='site'){[x,z]=wsWorld(0,8);[lx,lz]=wsWorld(0,0);}else if(u.id==='talisman'){lx=talG.position.x;lz=talG.position.z;x=lx+4;z=lz+2.5;}else if(u.id==='realm'){x=RSPOT.gate.x-9;z=RSPOT.gate.z;lx=x-10;lz=z;}
+ else{const it=relics.list[u.idx].it;if(it.small){[x,z]=wsWorld(0,2.5);[lx,lz]=wsWorld(2.5,-1);}else{lx=it.pos[0];lz=it.pos[1];let dx=0-lx,dz=4-lz;if(lx<-57){/* 劍境西緣的四個兵器情境：站在谷地中間那一側看它 */dx=W.REALM.x-2-lx;dz=W.REALM.z-lz;}else if(lx<-25){/* 劍境裡的法寶：站在步道那一側看它 */dz=W.REALM.gate[1]-lz;dx=Math.abs(dz)<1.5?1:0;if(dx)dz=0;}const l=Math.hypot(dx,dz)||1;let d=it.size*.6+5.5;x=lx+dx/l*d;z=lz+dz/l*d;for(let i=0;i<12&&!allowedG(x,z);i++){d+=.8;x=lx+dx/l*d;z=lz+dz/l*d;}}}
  return {x,z,yaw:Math.atan2(-(lx-x),-(lz-z))};}
-function flyTo(u){const s=standAt(u),yaw=s.yaw+Math.round((nav.yaw-s.yaw)/6.2832)*6.2832;flyV=0;glide={x0:nav.x,z0:nav.z,yaw0:nav.yaw,p0:nav.pitch,a0:nav.alt,x:s.x,z:s.z,yaw,pitch:.08,t:0,d:1.2+Math.min(2.2,nav.alt/18)};}
+function flyTo(u){const s=standAt(u),yaw=s.yaw+Math.round((nav.yaw-s.yaw)/6.2832)*6.2832;flyV=0;const cross=(nav.x>-22)!==(s.x>-22);/* 谷地和劍境之間隔著山壁：飛過去時先維持高度越過山頭，最後才降下來 */glide={x0:nav.x,z0:nav.z,yaw0:nav.yaw,p0:nav.pitch,a0:cross?Math.max(nav.alt,38):nav.alt,over:cross,x:s.x,z:s.z,yaw,pitch:.08,t:0,d:(cross?2.4:1.2)+Math.min(2.2,nav.alt/18)};}
 function act(u){if(nav.alt>5&&u.id!=='party'){flyTo(u);return;}   /* 派對陣法在高空也直接開，不用先飛下去 */
 
  if(u.id==='palace')leave(LINKS.L);else if(u.id==='site'||u.id==='sign')leave(LINKS.R);
  else if(u.id==='workshop'){const [x,z]=wsWorld(-.6,2.2);glide={x0:nav.x,z0:nav.z,yaw0:nav.yaw,p0:nav.pitch,x,z,yaw:WS.ry+Math.round((nav.yaw-WS.ry)/6.2832)*6.2832-.25,pitch:.04,t:0,d:2.2};}
  else if(u.id==='party')toggleParty();
+ else if(u.id==='realm'){const s=standAt(u);glide={x0:nav.x,z0:nav.z,yaw0:nav.yaw,p0:nav.pitch,x:s.x,z:s.z,yaw:s.yaw+Math.round((nav.yaw-s.yaw)/6.2832)*6.2832,pitch:.04,t:0,d:3.2};}
  else if(u.id==='talisman')$('card').classList.add('on');else if(u.id==='relic')relics.inspect(u.idx);}
 // 離開前記下站的位置（往後退一步），按上一頁回來時直接回到原地，不用再破禁
 function saveSpot(){try{let x=nav.x+Math.sin(nav.yaw)*1.5,z=nav.z+Math.cos(nav.yaw)*1.5;if(!allowed(x,z)){x=nav.x;z=nav.z;}sessionStorage.setItem('df_nav',JSON.stringify({x,z,yaw:nav.yaw,pitch:nav.pitch,alt:nav.alt}));}catch(e){}}
@@ -350,7 +362,7 @@ try{frame(Math.min(.05,clock.getDelta()),clock.elapsedTime);}catch(e){if(!loop.e
 const tv1=new THREE.Vector3(),tv2=new THREE.Vector3(),tv3=new THREE.Vector3(),tv4=new THREE.Vector3(),tq1=new THREE.Quaternion(),tq2=new THREE.Quaternion(),te=new THREE.Euler(),tm=new THREE.Matrix4();
 // 高空名牌：飛高之後各去處上方浮出小名牌，點了就飛下去
 const plates=(()=>{const box=$('plates'),arr=[],add=(u,name,pos)=>{const b=document.createElement('button');b.className='pl';b.innerHTML='<i></i><span></span>';b.lastChild.textContent=name;b.setAttribute('aria-label',name);b.onclick=e=>{e.stopPropagation();flyTo(u);};box.append(b);arr.push({b,pos});};let pmx=-1,pmy=-1,nearP=null;addEventListener('pointermove',e=>{if(e.pointerType==='mouse'){pmx=e.clientX;pmy=e.clientY;}},{passive:true});   /* 極簡標記：平常只是一個小菱形，滑鼠靠近（手機是最靠近畫面中央）的那一個才顯示名字 */
- add({id:'palace'},'鋰烯殿',new THREE.Vector3(0,30,W.PALACE_Z));add({id:'workshop'},'煉器坊',new THREE.Vector3(WS.x,10,WS.z));add({id:'talisman'},'傳音符',talG.position.clone().setY(talG.position.y+1));
+ add({id:'palace'},'鋰烯殿',new THREE.Vector3(0,30,W.PALACE_Z));add({id:'workshop'},'煉器坊',new THREE.Vector3(WS.x,10,WS.z));add({id:'talisman'},'傳音符',talG.position.clone().setY(talG.position.y+1));add({id:'realm'},'劍境',new THREE.Vector3(W.REALM.x,27,W.REALM.z));
  relics.list.forEach((r,idx)=>{if(!r.it.small)add({id:'relic',idx},r.it.name,new THREE.Vector3(r.it.pos[0],r.it.size+3+(r.it.float||0),r.it.pos[1]));});let on=false;
  return {update(){const want=nav.alt>9&&inMode==='explore';if(want!==on){on=want;box.classList.toggle('on',on);}if(!on)return;const put=[];for(const p of arr){tv1.copy(p.pos).project(camera);const vis=tv1.z<1&&Math.abs(tv1.x)<1.05&&Math.abs(tv1.y)<1.05;p.b.style.display=vis?'block':'none';if(vis){p.sx=(tv1.x*.5+.5)*innerWidth;p.sy=(-tv1.y*.5+.5)*innerHeight;p.w=18;p.h=18;put.push(p);}}
   {const cx=pmx<0?innerWidth/2:pmx,cy=pmx<0?innerHeight*.45:pmy;let best=null,bd=pmx<0?150:110;for(const p of put){const d=Math.hypot(p.sx-cx,p.sy-cy);if(d<bd){bd=d;best=p;}}if(best!==nearP){if(nearP)nearP.b.classList.remove('near');if(best)best.b.classList.add('near');nearP=best;}}
@@ -368,7 +380,7 @@ function frame(dt,t){if(!(dt>0)||!isFinite(dt))dt=.016;for(const k of ['x','z','
   if(look.over&&(look.ex||look.ey||vel.x||vel.z||flyV)&&look.mx>=0)hover=pickAt(look.mx/innerWidth*2-1,-(look.my/innerHeight)*2+1);
   {const bf=innerWidth<innerHeight?72:60,tf=bf*fovZoom;if(Math.abs(camera.fov-tf)>.05){camera.fov+=(tf-camera.fov)*Math.min(1,dt*10);camera.updateProjectionMatrix();}}
   if(breakT>=0&&breakT<1.8){breakT+=dt;const k=Math.min(1,breakT/1.8);nav.z=25-8*(1-Math.pow(1-k,3));}
-  if(glide){glide.t=Math.min(1,glide.t+dt/glide.d);const k=glide.t<.5?4*glide.t**3:1-Math.pow(-2*glide.t+2,3)/2;nav.x=glide.x0+(glide.x-glide.x0)*k;nav.z=glide.z0+(glide.z-glide.z0)*k;nav.yaw=glide.yaw0+(glide.yaw-glide.yaw0)*k;nav.pitch=glide.p0+(glide.pitch-glide.p0)*k;if(glide.a0!==undefined)nav.alt=glide.a0*(1-k);if(glide.t>=1){glide=null;syncLook();}}
+  if(glide){glide.t=Math.min(1,glide.t+dt/glide.d);const k=glide.t<.5?4*glide.t**3:1-Math.pow(-2*glide.t+2,3)/2;nav.x=glide.x0+(glide.x-glide.x0)*k;nav.z=glide.z0+(glide.z-glide.z0)*k;nav.yaw=glide.yaw0+(glide.yaw-glide.yaw0)*k;nav.pitch=glide.p0+(glide.pitch-glide.p0)*k;if(glide.a0!==undefined)nav.alt=glide.over?(glide.t<.25?nav.alt+(glide.a0-nav.alt)*Math.min(1,glide.t*4):glide.a0*(1-W.sm(.72,1,glide.t))):glide.a0*(1-k);if(glide.t>=1){glide=null;syncLook();}}
   // 飛行：滾輪沿視線前後；Space 升、C 降
   {const lift=((keys[' ']?1:0)-(keys.c?1:0))*(9+nav.alt*.25);if(lift)glide=null;if(Math.abs(flyV)>.05||lift){const cp=Math.cos(nav.pitch),mvd=flyV*dt;walk(-Math.sin(nav.yaw)*cp*mvd,-Math.cos(nav.yaw)*cp*mvd);nav.alt+=Math.sin(nav.pitch)*mvd+lift*dt;flyV*=Math.exp(-3.2*dt);}
    const amin=(sealOn||breakT<1.8||allowedG(nav.x,nav.z))?0:5;if(!glide&&nav.alt<amin)nav.alt+=(amin-nav.alt)*Math.min(1,dt*5);nav.alt=Math.max(0,Math.min(ALT_MAX,nav.alt));if(nav.alt<=0&&flyV<0&&nav.pitch<0)flyV*=.5;}
@@ -400,6 +412,7 @@ function frame(dt,t){if(!(dt>0)||!isFinite(dt))dt=.016;for(const k of ['x','z','
  safe('relics',()=>relics.update(dt,t,hover&&hover.userData.id==='relic'?hover.userData.idx:-1));
   safe('trample',()=>{const tr=flora.userData.trample;if(!tr)return;let k=0;for(const r of relics.list){if(k>1)break;if(r.it.creature&&r.wk&&r.l3){const mine=relics.ins.on&&relics.ins.r===r;tr.value[k].set(r.g.position.x,r.g.position.z,mine?0:r.it.size*.5);k++;}}});
  sky.u.t.value=t;flashT-=dt;if(t>nextFlash){flashT=.35;nextFlash=t+5+Math.random()*8;}const fl=Math.max(0,flashT)/.35,fi=fl*(Math.random()>.4?1:.3);sky.u.flash.value=fi;flash.intensity=fi*700;
+ safe('realm',()=>realm.tick(t,RMOTION||$('deskCalm').checked));
  spring.u.t.value=t;pond.u.t.value=t;wf.userData.u.t.value=t;wf.userData.pool.t.value=t;W.animatePoints(wf.userData.mist,t,.25,.5);
  W.animatePoints(aura,t,.08,.8);W.animatePoints(aura2,t,.06,.9);
  const near=Math.max(0,Math.min(1,(46-Math.hypot(camera.position.x,camera.position.z+38))/22));
@@ -413,11 +426,12 @@ function frame(dt,t){if(!(dt>0)||!isFinite(dt))dt=.016;for(const k of ['x','z','
  talG.rotation.z=Math.sin(t*1.4)*.1;talG.rotation.x=Math.cos(t*1.1)*.05;
  // 去處／法寶名牌
  let shown=false;if(inMode==='explore'&&hover&&!sealOn){const u=hover.userData;let nm;hover.getWorldPosition(pv);
-  if(u.id==='relic'){const r=relics.list[u.idx];nm=[r.it.name,nav.alt>5?'點選飛過去':'點選或按 E 飛昇細看'];pv.y+=r.it.small?.9:r.it.size*.6;}else{nm=NAMES[u.id];if(u.id==='palace')pv.set(0,34,W.PALACE_Z+6);if(u.id==='workshop')pv.y+=4.6;if(u.id==='talisman')pv.y+=1.6;if(u.id==='site')pv.y+=1.8;if(u.id==='party')pv.set(PARTY.x,PARTY.y+2.6,PARTY.z);}
+  if(u.id==='relic'){const r=relics.list[u.idx];nm=[r.it.name,nav.alt>5?'點選飛過去':'點選或按 E 飛昇細看'];pv.y+=r.it.small?.9:r.it.size*.6;}else{nm=NAMES[u.id];if(u.id==='palace')pv.set(0,34,W.PALACE_Z+6);if(u.id==='workshop')pv.y+=4.6;if(u.id==='talisman')pv.y+=1.6;if(u.id==='realm')pv.y+=1.2;if(u.id==='site')pv.y+=1.8;if(u.id==='party')pv.set(PARTY.x,PARTY.y+2.6,PARTY.z);}
   pv.project(camera);if(pv.z<1&&nm){label.style.left=(pv.x*.5+.5)*innerWidth+'px';label.style.top=Math.max(120,(-pv.y*.5+.5)*innerHeight)+'px';label.firstElementChild.textContent=nm[0];label.lastElementChild.textContent=nm[1];shown=true;}}
  label.style.opacity=shown?1:0;label.style.pointerEvents=shown?'auto':'none';
  if(bokeh){const tf=inMode==='inspect'?insCam.dist:(isInside()?5:15+nav.alt);focus+=(tf-focus)*Math.min(1,dt*3);bokeh.uniforms.focus.value=focus;bokeh.uniforms.aperture.value=inMode==='inspect'?.00014:.00009*Math.max(0,1-nav.alt/12);}
  {const te=(inMode==='inspect'?.82:1-.4*near+.25*Math.min(1,nav.alt/30))*(1-.5*(party?party.k:0));renderer.toneMappingExposure+=(te-renderer.toneMappingExposure)*Math.min(1,dt*2);if(bloom)bloom.strength=(mobile?.95:.5)*(1-.45*near);}
+ safe('rig',()=>rigTick(dt));
  if(window.__df&&__df.camFix)__df.camFix(camera);   /* 測試截圖用：覆寫鏡頭 */
  if(composer)composer.render(dt);else renderer.render(scene,camera);}
 /* 破禁還在演的時候做完這兩件事，而且拆成很多小步，每一步之間讓出一格，破禁動畫才不會一頓一頓：
@@ -430,4 +444,4 @@ try{const objs=[];scene.traverseVisible(o=>{if((o.isMesh||o.isPoints||o.isLine||
  objs.forEach((o,j)=>{o.visible=true;o.frustumCulled=fc[j];});window.__dfWarm={n:objs.length,ms:Math.round(performance.now()-t0)};}catch(e){console.warn('warm',e);}
 setProgAll(1);
 loop();
-window.__df={kiln,music,perf:PERF,renderer,setHud,palaceObj:palace,treeObj:tree,get towers(){return FIELD.towers;},why:(nx,ny)=>{mv.set(nx,ny);ray.setFromCamera(mv,camera);return ray.intersectObjects(hot,false).map(h=>{const u=h.object.userData,it=u.id==='relic'?relics.list[u.idx].it:null;return [it?it.id:u.id,+h.distance.toFixed(1),it?blocked(h,Math.max(1.5,it.size*.5),it.roof,it.wall):blocked(h,1.5),it?+(it.size*1.2+26+nav.alt*2+(it.roof?30:0)).toFixed(1):0];});},zip,music,plates,ear,toggleEar,get earB(){return earB;},get party(){return party;},toggleParty,loadParty,PARTY,cast,scene,ws,pick:(x,y)=>{const o=pickAt(x,y);return o&&o.userData.id;},sealed:()=>sealOn,manual:v=>{manual=v;},step:(dt)=>{mt+=dt;frame(dt,mt);},info:()=>({...renderer.info.render,geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures}),snap:()=>{nav.y=groundY(nav.x,nav.z)+1.7;syncLook();},look,nav,relics,camera,scene,renderer,endBreak:()=>{breakT=99;},act,setHover:o=>{hover=o;},breakSeal,wsWorld,WS,THREE};
+window.__df={rig,realm,kiln,music,perf:PERF,renderer,setHud,palaceObj:palace,treeObj:tree,get towers(){return FIELD.towers;},why:(nx,ny)=>{mv.set(nx,ny);ray.setFromCamera(mv,camera);return ray.intersectObjects(hot,false).map(h=>{const u=h.object.userData,it=u.id==='relic'?relics.list[u.idx].it:null;return [it?it.id:u.id,+h.distance.toFixed(1),it?blocked(h,Math.max(1.5,it.size*.5),it.roof,it.wall):blocked(h,1.5),it?+(it.size*1.2+26+nav.alt*2+(it.roof?30:0)).toFixed(1):0];});},zip,music,plates,ear,toggleEar,get earB(){return earB;},get party(){return party;},toggleParty,loadParty,PARTY,cast,scene,ws,pick:(x,y)=>{const o=pickAt(x,y);return o&&o.userData.id;},sealed:()=>sealOn,manual:v=>{manual=v;},step:(dt)=>{mt+=dt;frame(dt,mt);},info:()=>({...renderer.info.render,geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures}),snap:()=>{nav.y=groundY(nav.x,nav.z)+1.7;syncLook();},look,nav,relics,camera,scene,renderer,endBreak:()=>{breakT=99;},act,setHover:o=>{hover=o;},breakSeal,wsWorld,WS,THREE};

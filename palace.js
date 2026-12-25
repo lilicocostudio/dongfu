@@ -135,8 +135,8 @@ export function buildWasteland(envTex){
  // 再格式化的圈
  const ru={t:{value:0}},rings=[];
  for(let i=0;i<6;i++){const rm=new THREE.ShaderMaterial({uniforms:ru,transparent:true,depthWrite:false,fog:false,side:2,blending:THREE.AdditiveBlending,
-  vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader:`varying vec2 v;uniform float t;void main(){float ph=fract(t*.12+${(i/6).toFixed(3)});float a=(1.-ph)*smoothstep(0.,.1,ph);float seg=step(.35,fract(v.x*${(16+i*5)}.));gl_FragColor=vec4(mix(vec3(.3,.6,1.),vec3(.7,.4,1.),ph),a*.5*(.4+.6*seg));}`});
+  vertexShader:'varying vec2 v;varying float wx;void main(){v=uv;wx=(modelMatrix*vec4(position,1.)).x;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',   /* wx：世界座標的 x。荒原的擴散光環以前往西會埋進山裡，西邊挖了劍境之後會橫切過舞台，所以 x 小於 -21 的部分淡掉 */
+  fragmentShader:`varying vec2 v;varying float wx;uniform float t;void main(){float ph=fract(t*.12+${(i/6).toFixed(3)});float a=(1.-ph)*smoothstep(0.,.1,ph);float seg=step(.35,fract(v.x*${(16+i*5)}.));gl_FragColor=vec4(mix(vec3(.3,.6,1.),vec3(.7,.4,1.),ph),a*.5*(.4+.6*seg)*smoothstep(-27.,-21.,wx));}`});
   const rg=new THREE.Mesh(new THREE.RingGeometry(1,1.03,96,1),rm);rg.rotation.x=-Math.PI/2;rg.position.set(0,.3,PALACE_Z+6);g.add(rg);rings.push({rg,off:i/6});}
  const embers=makePoints(420,[70,70],0xff7a3a,.42,[0,10]);embers.position.set(0,0,-52);g.add(embers);
  g.userData={ru,rings,embers,warm};return g;}

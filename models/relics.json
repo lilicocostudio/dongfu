@@ -56,29 +56,25 @@
   "glb": "models/sword2.glb",
   "tone": "#cfd8e6",
   "pos": [
-   28.1,
-   4.6
-  ],
-  "hall": [
-   9,
-   0.9,
-   -9,
-   -1.5708
+   -65,
+   0.5
   ],
   "pose": [
-   -0.611,
+   0,
    0,
    3.1416
   ],
-  "rack": true,
-  "size": 3.8,
+  "size": 6.5,
   "flip": false,
   "sink": 0,
   "boost": false,
   "pending": false,
   "explode": true,
   "orbs": true,
-  "worn": true
+  "worn": true,
+  "rot": 1.8,
+  "float": 0.75,
+  "scene": "rite"
  },
  {
   "id": "tokamak",
@@ -160,13 +156,14 @@
   "glb": "models/throne.glb",
   "tone": "#8fd0ff",
   "pos": [
-   4,
-   13.5
+   2.2,
+   13.2
   ],
   "size": 7,
   "pending": false,
   "env": 1.6,
-  "emis": 0.5
+  "emis": 0.5,
+  "rot": 0
  },
  {
   "id": "dragon",
@@ -178,8 +175,8 @@
   "glb": "models/dragon.glb",
   "tone": "#9ad8ff",
   "pos": [
-   -3.5,
-   -9
+   -2.5,
+   -11
   ],
   "size": 11.5,
   "pending": false,
@@ -271,7 +268,7 @@
   "pending": false,
   "play": "walk",
   "creature": "walk4",
-  "roam": 3.6,
+  "roam": 2.4,
   "speed": 1,
   "gait": 3,
   "kneeLift": 0.55
@@ -304,21 +301,17 @@
   "material": "待里子補",
   "note": "為《叫我驅魔男神》製作。原型完成後開矽膠模翻製多把，再做金屬質感塗裝與做舊。",
   "tone": "#9aa4c0",
-  "size": 3.6,
+  "size": 6,
   "pending": false,
   "glb": "models/scythe.glb",
   "pos": [
-   11.45,
-   1.63
+   -60,
+   -12
   ],
-  "rot": -1.446,
-  "wrack": {
-   "hx": 0.108,
-   "hw": 1.008,
-   "hr": 0.13,
-   "top": 2.6
-  },
-  "gy": 0.35
+  "rot": 0.838,
+  "float": -0.75,
+  "scene": "ichor",
+  "plant": true
  },
  {
   "id": "armor",
@@ -491,17 +484,19 @@
   "glb": "models/sword_a.glb",
   "tone": "#5fe0ff",
   "pos": [
-   12.4,
-   -11.6
+   -37,
+   5.6
   ],
-  "size": 6.5,
-  "rot": 0.5,
+  "size": 5,
+  "rot": 4.71238898038469,
   "float": 0.35,
   "explode": true,
   "emis": 0.9,
   "pending": false,
   "layer": true,
-  "power": "sword"
+  "power": "sword",
+  "stage": true,
+  "gy": 1
  },
  {
   "id": "sword_b",
@@ -513,17 +508,19 @@
   "glb": "models/sword_b.glb",
   "tone": "#ffb347",
   "pos": [
-   12.2,
-   -6.9
+   -45.5,
+   -11.4
   ],
-  "size": 6.5,
-  "rot": -0.8,
+  "size": 5,
+  "rot": 1.5707963267948966,
   "float": 0.35,
   "explode": true,
   "emis": 0.9,
   "pending": false,
   "layer": true,
-  "power": "sword"
+  "power": "sword",
+  "stage": true,
+  "gy": 1.1
  },
  {
   "id": "sword_c",
@@ -535,17 +532,19 @@
   "glb": "models/sword_c.glb",
   "tone": "#b98cff",
   "pos": [
-   3.9,
-   -11.4
+   -54,
+   5.6
   ],
-  "size": 6.5,
-  "rot": 2.2,
+  "size": 5,
+  "rot": 4.71238898038469,
   "float": 0.35,
   "explode": true,
   "emis": 0.9,
   "pending": false,
   "layer": true,
-  "power": "sword"
+  "power": "sword",
+  "stage": true,
+  "gy": 0.12
  },
  {
   "small": true,
@@ -599,7 +598,6 @@
   "mask": "img/token_mask.png"
  },
  {
-  "small": true,
   "year": "2022",
   "material": "待里子補",
   "tone": "#b8c0d0",
@@ -609,13 +607,7 @@
   "en": "DAGGER",
   "note": "為《陳七殺》製作的影視道具：蛇形匕首。亮黑的握柄和護手，深藍的蛇纏在護手上，波浪形的刀身是亮面鋼。",
   "glb": "models/dagger.glb",
-  "local": [
-   4.86,
-   2.75,
-   -1.6,
-   -1.5708
-  ],
-  "size": 1.05,
+  "size": 3,
   "pose": [
    1.5708,
    0,
@@ -635,7 +627,14 @@
    "axis": "z",
    "only": "dagger"
   },
-  "env": 2.4
+  "env": 2.4,
+  "pos": [
+   -61.5,
+   6.5
+  ],
+  "float": 1,
+  "rot": 2.2612,
+  "scene": "night"
  },
  {
   "year": "2023",
@@ -648,25 +647,26 @@
   "glb": "models/flame.glb",
   "tone": "#ff9a4a",
   "pos": [
-   11.7,
-   3.63
+   -64,
+   -6
   ],
-  "size": 4.2,
-  "rot": -1.446,
-  "wrack": {
-   "hx": 0,
-   "hw": 1.008,
-   "hr": 0.11,
-   "top": 2.6
-  },
-  "gy": 0.35,
+  "size": 6.5,
+  "rot": 1.3597,
   "zone": {
    "y": [
     0.215,
     0.33
    ],
    "color": "#c9963c"
-  }
+  },
+  "float": -0.1,
+  "pose": [
+   3.1416,
+   0,
+   0
+  ],
+  "scene": "ember",
+  "plant": true
  },
  {
   "year": "2022",
@@ -727,10 +727,10 @@
   "glb": "models/beacon.glb",
   "tone": "#cfd8e6",
   "pos": [
-   9.5,
-   10.5
+   8,
+   8.5
   ],
-  "size": 8,
+  "size": 12,
   "env": 1.5,
   "gain": {
    "*": 0.95
