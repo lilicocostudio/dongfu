@@ -309,6 +309,8 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.04,.1,.5),kIce);`)
   r.g.add(G);r.rack=G;m.position.set(0,.06*k+h/2,(1.1-.595)*k-d/2);if(r.g.userData.beam)r.g.userData.beam.visible=false;}
  function setupPower(r,m){const u={p:{value:0},t:{value:0}},it=r.it;r.pw={u,p:0,dir:0,T:it.power==='tok'?11:7,steam:[]};const by={};m.traverse(n=>{if(n.isMesh){by[n.name]=n;n.material=n.material.clone();}});if(it.power==='sword'){setupSword(r,m,u);return;}
   /* 鉸鏈（牙套盒）：it.hinge={parts:[名字],pivot:[x,y,z],rest,open}，盒蓋繞插銷的軸（模型的 x 軸）轉。平常半開；按啟動先蓋上再整個掀開，按停止回到半開 */
+  if(it.twoSide)m.traverse(n=>{if(n.isMesh)n.material.side=THREE.DoubleSide;});   /* 殼狀的模型（牙套盒的蓋子）內側也要畫 */
+  if(it.shift)for(const k in it.shift)if(by[k])by[k].position.add(new THREE.Vector3(...it.shift[k]));   /* 個別零件挪位置（牙套盒：牙套放進底盒裡） */
   if(it.power==='hinge'){const h=it.hinge,G=new THREE.Group();r.pw.T=2.6;r.pw.keep=true;let par=null;for(const k of h.parts)if(by[k]){par=par||by[k].parent;by[k].position.sub(new THREE.Vector3(...h.pivot));G.add(by[k]);}if(par){G.position.set(...h.pivot);par.add(G);}const ang=p=>p<.4?h.rest*(1-p/.4):h.open*Math.min(1,(p-.4)/.5);G.rotation.x=ang(0);r.pw.tick=()=>{const p=r.pw.p,s=p*p*(3-2*p);G.rotation.x=ang(s);};return;}if(it.power==='cock'){r.pw.keep=true;setupCockpit(r,m,u);return;}
   r.pw.keep=true;   // 機器啟動之後，把它送回原位也繼續運轉；要再招來按 R 才停
   // 照示意影片調：托卡馬克是銅色線圈一個一個亮起來 → 電漿從暗紫色的環變成白粉色、亮到滿出來 → 熱管發橘光 → 變電、資料中心的機櫃亮藍光 → 冷卻塔冒蒸氣
