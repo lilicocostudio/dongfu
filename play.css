@@ -36,3 +36,4 @@ body.photoOn>*:not(canvas):not(#photoBar):not(#photoShot):not(#fade){display:non
 @media (max-width:760px){.cxCard .cxGo{min-height:44px;padding:8px 18px}.cxTour{min-height:44px}}
 @media (max-width:760px){#cxTourStop{bottom:auto;top:calc(118px + env(safe-area-inset-top))}}
 /* 圖鑑卡片的照片 */.cxShot{position:relative;display:inline-block;max-width:100%;margin:12px 0 10px;border:1px solid rgba(201,178,111,.45);background:#05070c;line-height:0}.cxShot img{display:block;max-width:100%;max-height:38vh;width:auto;height:auto}.cxTag{position:absolute;left:8px;bottom:8px;padding:2px 8px;font:400 11px "NotoSansTC",sans-serif;letter-spacing:.2em;line-height:1.6;color:#cfeee4;background:rgba(5,7,12,.72);border:1px solid rgba(160,230,200,.3)}
+.cxPaper .cxCard.on[role=button]{cursor:pointer}.cxPaper .cxCard.on[role=button]:hover,.cxPaper .cxCard.on[role=button]:focus-visible{border-color:#c9b26f;outline:none}
