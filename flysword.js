@@ -2,7 +2,7 @@
 // 沒有任何網址參數可以跳過取劍。自發光材質，不加燈，不載模型檔。
 import {V,C} from './flysword_geo.js';
 import {REACH} from './eggs_data.js';
-export const SPOT=[-61.2,-1.8];   // 魔杵後面、三座展台中間的空地（離魔杵 5.3 公尺，不擋它的正東面）
+export const SPOT=[-60,2];   // 魔杵側後方、大劍和匕首兩座展台前面的空地（離魔杵 6.4 公尺；從步道看過去偏在魔杵左邊，光柱不疊在它上面，里子 12/26）
 export const CAP={desk:58,phone:24};   // 手機空中模型用量實測最高 70 MB（12/26，模擬 iPhone）
 export function createFlySword({df,THREE,scene,camera,hot,ground,phone,calm,ui,eggs,found,owned,onTake}){
  /* 晚一步顯示（主線呼叫完會接著放自己的提示），幾秒後收掉；期間換成別的提示就不動它 */const now=()=>{const h=document.querySelector('#hint span');return h?h.textContent:'';},say=(t,ms)=>setTimeout(()=>{ui.hint(t);const mine=now();setTimeout(()=>{if(now()===mine)ui.hint('');},ms);},0);
