@@ -12,6 +12,10 @@ export const AREAS=[
  {id:'realm',name:'劍境',ids:['sword','sword_a','sword_b','sword_c','asura','dagger','flame','pestle']},
  {id:'forge',name:'煉器工房',ids:['ritual','armor','badge','clip','case','claw','censer','spectro','token']}];
 
+// 快速導覽的順序：從出生點旁邊開始，谷地繞一圈，再進煉器坊，最後到劍境。沒列到的公開法寶排在最後
+export const TOUR=['throne','jasmine','stellarator','cockpit','kexing','beacon','memory','pipewall','zipline','dragon','lixi1','lieji','tokamak','ritual','token','badge','armor','clip','case','claw','censer','spectro','sword','sword_a','sword_b','sword_c','asura','flame','pestle','dagger'];
+export function tourOrder(items){const L=items.filter(x=>x&&x.id&&!x.pending),by=new Map(L.map(x=>[x.id,x])),out=TOUR.map(i=>by.get(i)).filter(Boolean);for(const x of L)if(!TOUR.includes(x.id))out.push(x);return out;}
+
 // 名稱和工法照 LILICOCO 官網作品集（12/26 對過）。kind＝官網的分類，spec＝官網的工法那一行。
 // 官網沒列的作品不寫客戶名，只寫東西本身；說明用圖鑑自己的，不沿用玉簡裡的內部備註。
 const OWN={
@@ -33,6 +37,11 @@ const OWN={
  censer:{text:'影視道具：玉質檀香爐，實物約 6 × 6 × 15 公分。3D 建模、列印、塗裝做舊。'},
  dagger:{name:'Netflix《乩身》盤龍劍',kind:'影視特殊道具',spec:'3D 數位雕刻 × 列印白胚',text:'亮黑的握柄和護手，深藍的龍身盤在護手上，波浪形的刀身是亮面鋼。'},
  flame:{text:'影視道具。刀身做成一道道火舌，護手是古銅金。'}};
+// 圖鑑照片（里子 12/27）：有實物照的用實物照；沒有的用洞府裡的模型截圖（tools/codexshots.mjs 產生），卡片上標「模型」。
+// 都是 webp、長邊 800 以內、每張 80 KB 以內；打開那一件的卡片才載入。新增實物照：放進 img/，在 REAL 加一行。
+// 實物照逐張看過：畫面裡不能有客戶 logo 或 IP 名稱。
+const REAL={asura:'img/asura.webp',ritual:'img/ritual.webp'};
+export function photoOf(it){if(!it||it.pending)return null;return REAL[it.id]?{src:REAL[it.id],model:false}:{src:'img/codex/'+it.id+'.webp',model:true};}
 // 保險：之後新增的法寶如果說明裡帶書名號、又沒在上面寫好官網寫法，整句先拿掉
 const safe=s=>(String(s||'').match(/[^。]+。?/g)||[]).filter(x=>!/[《》]/.test(x)).join('');
 export function entry(it){const o=OWN[it.id]||{};return {id:it.id,name:o.name||it.name,en:it.en||'',kind:o.kind||'',spec:o.spec||'',year:/待/.test(it.year||'')?'':it.year||'',text:o.text||safe(it.note)};}
