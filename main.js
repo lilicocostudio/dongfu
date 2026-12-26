@@ -112,15 +112,33 @@ function altSet(v){if(!canFly){if(v>nav.alt+1e-3)flyDeny();return;}nav.alt=Math.
 function setFly(on){canFly=!!on;document.body.classList.toggle('canFly',canFly);if(canFly&&savedAlt>0&&performance.now()<savedAltT){nav.alt=Math.min(FLYMAX,savedAlt);}savedAlt=0;}
 let savedAltT=0;
 const ALT_MAX=58,insCam={dir:new THREE.Vector3(),dist:6};
-const groundY=(x,z)=>onFloor(x,z)?ws.position.y+.9:W.H(x,z);nav.y=groundY(nav.x,nav.z)+1.7;
+const baseY=(x,z)=>onFloor(x,z)?ws.position.y+.9:W.H(x,z);
 const blocks=[[tree.position.x,tree.position.z,1.7],...items.filter(i=>!i.small&&i.pos&&!i.float&&!i.creature&&!i.roof).map(i=>[i.pos[0],i.pos[1],Math.min(3.2,i.size*.3)])];
 /* 煉器坊小房間的牆角（世界座標 21.2, 0.8 附近）是直角，人貼著牆走會卡進去。切一個看不見的圓角，沿牆走會被帶出來（Mac 12/26：只改這個角落，不動全域的脫困門檻） */
-const allowed=(x,z)=>{if((x-21.25)**2+(z-1.2)**2<1.45)return false;if(inWs(x,z))return true;if(onFloor(x,z))return false;for(const b of blocks)if((x-b[0])**2+(z-b[1])**2<b[2]*b[2])return false;const d=Math.hypot(x/20,(z-2)/18);if(d<1&&z>-12)return true;if(x<-12&&W.realmD(x,z)<-1.3)return true;const hw=7+Math.max(0,-z-16)*.7;return z>-24&&z<=-8&&Math.abs(x)<Math.min(hw-3,12);};
+const baseOK=(x,z)=>{if((x-21.25)**2+(z-1.2)**2<1.45)return false;if(inWs(x,z))return true;if(onFloor(x,z))return false;for(const b of blocks)if((x-b[0])**2+(z-b[1])**2<b[2]*b[2])return false;const d=Math.hypot(x/20,(z-2)/18);if(d<1&&z>-12)return true;if(x<-12&&W.realmD(x,z)<-1.3)return true;const hw=7+Math.max(0,-z-16)*.7;return z>-24&&z<=-8&&Math.abs(x)<Math.min(hw-3,12);};
 // 飛行時的範圍：整個谷地加荒原上空，不能穿過殿體和山壁
 const allowedAir=(x,z)=>{
  {const l=wsLocal(x,z),ey=nav.y-ws.position.y;   // 飛著的時候也不能穿過大廠房的牆：屋頂以下只能待在廠房裡面，或從門洞（門楣以下）進出
   if(Math.abs(l.x)<HALL.x+.7&&l.z<HALL.z0+.5&&l.z>HALL.z1-.7&&ey<HALL.h+2.4)return (Math.abs(l.x)<HALL.x-.9&&l.z<=HALL.z0-.6&&l.z>HALL.z1+.9)||(ey<4.7&&l.x>HALL.gate[0]+.5&&l.x<HALL.gate[1]-.5&&l.z>HALL.z0-.7);}
  if(Math.abs(x)<17&&z<-27&&z>-52&&nav.alt<50)return false;if(Math.hypot(x/27,(z-2)/25)<1)return true;if(x<-12&&W.realmD(x,z)<1.5)return true;return z<=2&&z>-36&&Math.abs(x)<24;};
+/* 樓梯和架高的平台（里子 12/26：「架高的滑索台互動遊戲模型的樓梯沒辦法走上去 會穿模」「爐房的樓梯走不上去」）。
+   每一塊是一個長方形的面（在它自己的座標裡）：樓梯是一條沿著台階的斜坡，平台和天橋是平的。walk=false 的只擋人（平台上放著模型的那一塊）。
+   人腳下的高度記在 footY：面的高度和腳差不到 0.8 m 才踩得上去（從樓梯底走上去、在同一層走）；面比腳高 0.8–2.6 m 就是擋在身體前面的東西，過不去；更高的（頭上的天橋）不管它。
+   人在架高的地方時不能從邊緣走出去（要從樓梯下來）。 */
+const SURF=[];let footY=0,footX=0,footZ=0;
+{const hy=ws.position.y,HX=HALL.x,Z0=HALL.z0,Z1=HALL.z1,DY=8.07,wl=(x,z)=>{const l=wsLocal(x,z);return [l.x,l.z];},zb=Z0-1,zt=Z0-8.72,add=(loc,x0,x1,z0,z1,y,walk=true)=>SURF.push({loc,x0,x1,z0,z1,y,walk});
+ add(wl,-HX+2.95,-HX+4.25,zt,zb+.2,(x,z)=>hy+.9+Math.max(0,zb-z)/(zb-zt)*(DY-.9));   /* 爐房上天橋的階梯 */
+ add(wl,-HX+.6,-HX+4.25,zt-1.2,zt,()=>hy+DY);                           /* 階梯頂的平台，接左牆的天橋 */
+ add(wl,-HX+.6,-HX+2.15,Z1+.8,Z0-.8,()=>hy+DY);add(wl,HX-2.15,HX-.6,Z1+.8,Z0-.8,()=>hy+DY);   /* 沿左右牆的天橋 */
+ add(wl,-HX+2,HX-2,-8.65,-7.35,()=>hy+DY);add(wl,-HX+2,HX-2,-22.65,-21.35,()=>hy+DY);          /* 橫跨的兩道天橋 */
+ const zi=items.find(i=>i.id==='zipline');if(zi&&zi.stand){const cx=zi.pos[0],cz=zi.pos[1],ry=(zi.rot||0)+(zi.turn||0),c=Math.cos(ry),sn=Math.sin(ry),y0=W.H(cx,cz),h=zi.stand+.6,w=zi.size*1.16,d=zi.size*.74,loc=(x,z)=>{const dx=x-cx,dz=z-cz;return [dx*c-dz*sn,dx*sn+dz*c];},z1=d/2+.17,z2=z1+h/.3*.36;
+  add(loc,-.95,.95,z1,z2+.2,(x,z)=>y0+h*Math.max(0,z2-z)/(z2-z1));                    /* 滑索台的階梯 */
+  add(loc,-w/2+.3,w/2-.3,d/2-.28,z1,()=>y0+h);                           /* 階梯頂和平台前緣：模型佔了平台其他地方，站在這一條看沙盤 */
+  add(loc,-w/2,w/2,-d/2,d/2-.28,()=>y0+h,false);add(loc,-1.2,-.95,z1,z2,()=>y0+h,false);add(loc,.95,1.2,z1,z2,()=>y0+h,false);}}   /* 平台本體和階梯兩側的扶手：只擋人 */
+const surfAt=(x,z)=>{let b=null;for(const s of SURF){const l=s.loc(x,z);if(l[0]<s.x0||l[0]>s.x1||l[1]<s.z0||l[1]>s.z1)continue;const y=s.y(l[0],l[1]),d=y-footY,on=s.walk&&Math.abs(d)<.8;if(on)return {y,on:true};if(d>=.8&&d<2.6)b={y,on:false};}return b;};
+const groundY=(x,z)=>{const s=surfAt(x,z);return s&&s.on?s.y:baseY(x,z);};
+const allowed=(x,z)=>{const s=surfAt(x,z);if(s)return s.on;if(footY>baseY(nav.x,nav.z)+.6)return false;return baseOK(x,z);};
+footY=baseY(nav.x,nav.z);footX=nav.x;footZ=nav.z;nav.y=groundY(nav.x,nav.z)+1.7;
 const allowedG=allowed;
 /* 走路碰撞（百謙 12/26 封測：「很容易走一走卡在某個點」「其他人就會卡在外面」）：
    1. 撞到東西沿著它滑過去：直走不行就試往左右偏 30°、60°、85° 的方向（速度照夾角打折），不會頂著圓柱或牆角整個停住；
@@ -156,15 +174,18 @@ function stuckTick(dt,pushing){if(inMode!=='explore'||glide||zr||rescue||sealOn|
  /* 在牆角來回蹭（一下滑左、一下滑右）：按著方向 2 秒，離 2 秒前的位置不到 1 m 也算卡住 */
  stuckLT+=dt;if(stuckLT>=.5){stuckLT=0;stuckH.push([nav.x,nav.z,nav.alt]);if(stuckH.length>4){const o=stuckH.shift();if(Math.hypot(nav.x-o[0],nav.z-o[1])+Math.abs(nav.alt-o[2])<1){stuckT=9;stuckH.length=0;}}}   /* 每半秒記一次位置，和 2 秒前比 */
  if(stuckT<9&&Math.hypot(nav.x-stuckP[0],nav.z-stuckP[1])+Math.abs(nav.alt-stuckP[2])>.6){stuckW='moved '+Math.hypot(nav.x-stuckP[0],nav.z-stuckP[1]).toFixed(2)+' alt '+(nav.alt-stuckP[2]).toFixed(2);stuckT=0;stuckP=[nav.x,nav.z,nav.alt];return;}
- stuckT+=dt;if(stuckT<1.2)return;stuckW='fired';stuckT=0;let best=null;for(let r=1.5;r<=40&&!best;r+=.5)for(let i=0;i<16;i++){const a=i*Math.PI/8+r,px=nav.x+Math.cos(a)*r,pz=nav.z+Math.sin(a)*r;const s=safeSpot(px,pz,true);if(s&&Math.hypot(s[0]-nav.x,s[1]-nav.z)>=1.4){best=s;break;}}
+ stuckT+=dt;if(stuckT<1.2)return;stuckW='fired';stuckT=0;let best=null;
+ /* 人在樓梯、平台、天橋上（頂著欄杆走）：上面沒有「空曠處」，改成沿著同一層送到 1.5 m 外能站的地方，不把人丟下樓 */
+ if(footY>baseY(nav.x,nav.z)+.6){for(let r=1.5;r<=8&&!best;r+=.5)for(let i=0;i<16;i++){const a=i*Math.PI/8+r,px=nav.x+Math.cos(a)*r,pz=nav.z+Math.sin(a)*r;if(!allowedG(px,pz))continue;let ok=true;for(let d=.3;d<r&&ok;d+=.3)ok=allowedG(nav.x+Math.cos(a)*d,nav.z+Math.sin(a)*d);/* 送過去的直線要整段都在這一層上，不然半路會掉下去 */if(ok){best=[px,pz];break;}}}
+ else for(let r=1.5;r<=40&&!best;r+=.5)for(let i=0;i<16;i++){const a=i*Math.PI/8+r,px=nav.x+Math.cos(a)*r,pz=nav.z+Math.sin(a)*r;const s=safeSpot(px,pz,true);if(s&&Math.hypot(s[0]-nav.x,s[1]-nav.z)>=1.4){best=s;break;}}
  if(best){rescue={x:best[0],z:best[1]};stuckN++;if(nav.alt>4)nav.alt=Math.min(nav.alt,3.5);ui.hint('這裡走不過去，帶你回到空曠的地方');setTimeout(()=>{if(inMode==='explore')ui.hint('');},2600);}}
 /* 第一次來、在地面逛了 25 秒還沒升空過：提示一次怎麼看全景（百謙 12/26：別人不熟地圖會卡在外面）。只出現一次，錄影模式不出現 */
 let guideT=0,guideDone=REC;try{if(localStorage.getItem('df_guide'))guideDone=true;}catch(e){}
 function guideTick(dt){if(guideDone)return;if(zr||nav.alt>12){guideDone=true;try{localStorage.setItem('df_guide','1');}catch(e){}return;}if(inMode!=='explore'||sealOn||glide||zr||rescue)return;guideT+=dt;if(guideT<25)return;guideDone=true;try{localStorage.setItem('df_guide','1');}catch(e){}
  const ph=matchMedia('(pointer:coarse)').matches;ui.hint(canFly?(ph?'不知道去哪？按右下的「導覽」從高處看整個洞府':'不知道去哪？按住空白鍵升空看全景，按 0 回到地面'):'不知道去哪？找發光的索塔，點掛鉤搭滑索上山壁看全景');const b=$('mNav');if(b)b.classList.add('pulse');setTimeout(()=>{if(inMode==='explore')ui.hint('');if(b)b.classList.remove('pulse');},7000);}
 /* 重置視角（按 0，或畫面上的「重置視角」）：視線放平、降回地面；站的地方不能走就拉回最近的走道 */
-function resetView(){if(inMode!=='explore'||sealOn||zr)return;glide=null;flyV=0;vel.x=vel.z=0;const s=safeSpot(nav.x,nav.z,true)||safeSpot(nav.x,nav.z)||[0,17];glide={x0:nav.x,z0:nav.z,yaw0:nav.yaw,p0:nav.pitch,a0:nav.alt,x:s[0],z:s[1],yaw:nav.yaw,pitch:.06,t:0,d:.8,reset:1};}
-function applyNav(dt){let gy=groundY(nav.x,nav.z);if(nav.alt>4)gy=Math.min(gy,2.5);const ty=gy+1.7+nav.alt;nav.y+=(ty-nav.y)*Math.min(1,dt*6);camera.position.set(nav.x,nav.y,nav.z);camera.rotation.set(nav.pitch,nav.yaw,0,'YXZ');}
+function resetView(){if(inMode!=='explore'||sealOn||zr)return;glide=null;flyV=0;vel.x=vel.z=0;footY=baseY(nav.x,nav.z);/* 在樓梯、天橋上按重置：回到下面的地面 */const s=safeSpot(nav.x,nav.z,true)||safeSpot(nav.x,nav.z)||[0,17];glide={x0:nav.x,z0:nav.z,yaw0:nav.yaw,p0:nav.pitch,a0:nav.alt,x:s[0],z:s[1],yaw:nav.yaw,pitch:.06,t:0,d:.8,reset:1};}
+function applyNav(dt){if(Math.hypot(nav.x-footX,nav.z-footZ)>1.5||nav.alt>4)footY=baseY(nav.x,nav.z);/* 被送走、滑索、飛起來：腳下的高度重新從地面算 */let gy=groundY(nav.x,nav.z);footY=gy;footX=nav.x;footZ=nav.z;if(nav.alt>4)gy=Math.min(gy,2.5);const ty=gy+1.7+nav.alt;nav.y+=(ty-nav.y)*Math.min(1,dt*6);camera.position.set(nav.x,nav.y,nav.z);camera.rotation.set(nav.pitch,nav.yaw,0,'YXZ');}
 const isInside=()=>{const l=wsLocal(nav.x,nav.z);return (Math.abs(l.x)<5&&l.z<4.4&&l.z>-3.6)||(Math.abs(l.x)<HALL.x+.2&&l.z<=-3.6&&l.z>HALL.z1-.2);};
 // ---- 鎮府法寶 ----
 /* 場景的點光源數量一變，所有材質的 shader 都要重編（畫面會卡好幾秒）。所以延後才用到的燈（燈陣殿前三盞、晶球的燈）開場就先放好、亮度 0，之後只是拿來用，燈數從頭到尾不變 */
@@ -207,7 +228,7 @@ const RIGK=+(QS.get('rigk')||1);
 const zipnet=buildZipNet({loader:gltfL,lite:LITE});scene.add(zipnet.group);hot.push(...zipnet.hits);
 /* 引路箭頭和煉器坊門框。路線從出生後站的位置出發；走不到的格子不放箭頭 */
 const wayfind=(()=>{try{const V=zipnet.by.V,d0=wsWorld(.25,9.2),d1=wsWorld(.25,5.6);return buildWayfind({THREE,scene,ws,H:groundY,navOK:allowedG,clean:QS.get('way')!=='1'||document.documentElement.classList.contains('recClean'),/* 箭頭先關著：谷地的草比箭頭高，從人的視線看不到（12/26 實測），等里子決定做法；?way=1 可以打開看 */
-  routes:[[[0,15],[0,9],[0,-24.5]],[[-1.5,8],[-9,1],[-17,-2.4],[-27,-2.6]],[[1.5,8],[d0[0],d0[1]],[d1[0],d1[1]]],[[0,12],[V.sx,V.sz]]],gate:{x0:HALL.gate[0]+.5,x1:HALL.gate[1]-.5,h:4.35,z:[-3.52,-4.48]}});}catch(e){console.warn('wayfind',e);return null;}})();
+  routes:W.TRAILS,gate:{x0:HALL.gate[0]+.5,x1:HALL.gate[1]-.5,h:4.35,z:[-3.52,-4.48]}});}catch(e){console.warn('wayfind',e);return null;}})();
 /* 里子 12/26：「中央地面一座能往上就好 現在有兩座」→ 中央地面只留谷地站（接得上山壁頂的網）；原本那條只是擺著看的地面滑索（兩座塔、鋼索、吊籃）整組收掉。
    它塔上的兩盞燈不能少（燈數固定），搬到谷地站和新的東北山壁站的塔頂 */
 {const L=[];zip.traverse(o=>{if(o.isPointLight)L.push(o);});['V','R'].forEach((k,i)=>{const l=L[i],s=zipnet.by[k];if(l&&s){l.removeFromParent();l.position.set(s.x,s.top.y-1.2,s.z);scene.add(l);}});zip.visible=false;}

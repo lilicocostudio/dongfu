@@ -23,6 +23,15 @@ export function H(x,z){
  const c=corridor(x,z),wl=-.5+.9*fbm(x*.12,z*.12,5)+.35*Math.abs(vnoise(x*.4,z*.4)-.5);
  const h0=hv*(1-c)+wl*c,pk=1-sm(6.5,10,Math.hypot(x-LIXI.x,z-LIXI.z));const hm=h0>wl?h0+(wl-h0)*pk:h0;
  if(x>-12)return hm;const rk=1-sm(-.5,6,realmD(x,z));if(rk<=0)return hm;const fl=.3*(fbm(x*.15,z*.15)-.5);return hm>fl?hm+(fl-hm)*rk:hm;}
+/* 步道（里子 12/26：「可以直接清」→ 沿出生點往鋰烯殿、劍境、煉器坊、谷地滑索站的路線把草清掉，做成真的步道）。
+   四條線都從龍椅前面的岔口出發，繞開會擋人的法寶（霜龍、仿星器、滑索台、龍椅）。步道上不長草、不長晶花、不放石頭；地面換成踩實的土色，再鋪一排不規則的石板。 */
+export const TRAILS=[
+ [[0,16.5],[-.6,13],[0,9],[.5,-4],[2.7,-9],[2.7,-13],[0,-17],[0,-24.5]],          // 出生點 → 鋰烯殿
+ [[-.5,8.5],[-6.5,6.5],[-6.8,1],[-9.5,-3],[-13,-4.2],[-17,-2.8],[-27,-2.6]],     // → 劍境牌樓（經過滑索台的階梯口）
+ [[.8,8],[8.9,-1.65],[12.47,-2.08]],                                             // → 煉器坊門口
+ [[0,10.5],[4,10.2],[8.5,13],[11.56,12.27]]];                                    // → 谷地滑索站
+export const trailD=(x,z)=>{let m=1e9;for(const T of TRAILS)for(let i=0;i<T.length-1;i++){const ax=T[i][0],az=T[i][1],bx=T[i+1][0]-ax,bz=T[i+1][1]-az,t=Math.max(0,Math.min(1,((x-ax)*bx+(z-az)*bz)/(bx*bx+bz*bz))),d=Math.hypot(x-ax-bx*t,z-az-bz*t);if(d<m)m=d;}return m;};
+export const trail=(x,z)=>1-sm(1.0,2.1,trailD(x,z));
 export function buildTerrain(){
  const S=150,N=170,g=new THREE.PlaneGeometry(S,S,N,N);g.rotateX(-Math.PI/2);g.translate(0,0,-25);
  const p=g.attributes.position,col=new Float32Array(p.count*3),c=new THREE.Color();
@@ -33,6 +42,7 @@ export function buildTerrain(){
   const rock=new THREE.Color().setRGB(.035+.02*n,.04+.022*n,.058+.03*n);
   const rustN=sm(.52,.7,fbm(x*.21+9.,z*.21,3));const waste=new THREE.Color().setRGB(.028+.02*n+.13*rustN,.026+.018*n+.045*rustN,.028+.016*n+.012*rustN);
   c.copy(grass).lerp(rock,Math.max(sm(.75,.95,d),sm(.5,1.6,slope)));c.lerp(waste,cc);
+  {const tk=trail(x,z);if(tk>0){const m=fbm(x*1.1+4,z*1.1,3);c.lerp(new THREE.Color().setRGB(.16+.06*m,.15+.055*m,.13+.05*m),tk*.85*(1-cc*.7));}}   /* 步道：踩實的土，比草地亮一點、灰一點，邊緣是漸層 */
   if(x<-12){const rd=realmD(x,z);if(rd<3){/* 劍境的地面：冷色的石板地，不長草 */const st=new THREE.Color().setRGB(.03+.022*n,.038+.024*n,.06+.034*n);c.lerp(st,(1-sm(-1.5,3,rd))*(1-sm(.6,2.2,slope))*sm(-14,-19,x));}}
   col[i*3]=c.r;col[i*3+1]=c.g;col[i*3+2]=c.b;}
  g.setAttribute('color',new THREE.BufferAttribute(col,3));g.computeVertexNormals();
@@ -78,7 +88,7 @@ export function buildFlora(){
  // grass blades
  const bl=new THREE.BufferGeometry();bl.setAttribute('position',new THREE.BufferAttribute(new Float32Array([-.06,0,0,.06,0,0,0,.55,0, 0,0,-.06,0,0,.06,0,.55,0]),3));bl.computeVertexNormals();
  const GN=7000,gm=new THREE.InstancedMesh(bl,new THREE.MeshStandardMaterial({color:0xffffff,side:2,roughness:.9}),GN),m=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),s=new THREE.Vector3(),p=new THREE.Vector3(),cc=new THREE.Color();
- let k=0;while(k<GN){const x=(r()-.5)*44,z=(r()-.5)*40+2;const d=Math.hypot(x/23,(z-2)/21);if(d>.78||corridor(x,z)>.05||Math.hypot(x-SPRING.x,z-SPRING.z)<3.1||Math.hypot(x-POND.x,z-POND.z)<4.5)continue;
+ let k=0;while(k<GN){const x=(r()-.5)*44,z=(r()-.5)*40+2;const d=Math.hypot(x/23,(z-2)/21);if(d>.78||corridor(x,z)>.05||Math.hypot(x-SPRING.x,z-SPRING.z)<3.1||Math.hypot(x-POND.x,z-POND.z)<4.5||trailD(x,z)<1.35)continue;
   p.set(x,H(x,z),z);e.set((r()-.5)*.3,r()*6.28,(r()-.5)*.3);q.setFromEuler(e);const sc=.6+r()*1.1;s.set(sc,sc*(.8+r()*.8),sc);m.compose(p,q,s);gm.setMatrixAt(k,m);
   cc.setHSL(.43+r()*.09,.45,.05+r()*.075);gm.setColorAt(k,cc);k++;}
  // 生物走過的地方草會倒：每幀由 main 更新 tr（x、z、半徑），半徑內的草葉壓到兩成高
@@ -88,7 +98,7 @@ export function buildFlora(){
  // glow flowers: stalk + bloom
  const FN=420,bloom=new THREE.InstancedMesh(new THREE.OctahedronGeometry(.075,0),new THREE.MeshBasicMaterial({color:0xffffff}),FN),stalk=new THREE.InstancedMesh(new THREE.CylinderGeometry(.015,.025,1,5),new THREE.MeshStandardMaterial({color:0x1d5a4a}),FN);
  k=0;const pal=[0x5fb4ff,0xa070ff,0x7ee0ff,0xc08cff];const beds=[];
- while(k<FN){const x=(r()-.5)*40,z=(r()-.5)*36+3;const d=Math.hypot(x/23,(z-2)/21);if(d>.75||corridor(x,z)>.05||Math.hypot(x-SPRING.x,z-SPRING.z)<3.4||Math.hypot(x-POND.x,z-POND.z)<4.8)continue;
+ while(k<FN){const x=(r()-.5)*40,z=(r()-.5)*36+3;const d=Math.hypot(x/23,(z-2)/21);if(d>.75||corridor(x,z)>.05||Math.hypot(x-SPRING.x,z-SPRING.z)<3.4||Math.hypot(x-POND.x,z-POND.z)<4.8||trailD(x,z)<1.5)continue;
   // cluster into beds (靈田)
   if(vnoise(x*.25,z*.25)<.5)continue;
   const h=.35+r()*.6;p.set(x,H(x,z)+h/2,z);q.identity();s.set(1,h,1);m.compose(p,q,s);stalk.setMatrixAt(k,m);
@@ -100,9 +110,14 @@ export function buildFlora(){
  // rocks
  const rg=new THREE.IcosahedronGeometry(.6,2);{const a=rg.attributes.position;for(let i=0;i<a.count;i++){const x=a.getX(i),y=a.getY(i),z=a.getZ(i),d=1+.38*(fbm(x*2.3+3,y*2.3+z*2.1,3)-.5)+.2*(vnoise(x*6,z*6+y*5)-.5);a.setXYZ(i,x*d,y*d*.8,z*d);}rg.computeVertexNormals();}
  const rk=new THREE.InstancedMesh(rg,new THREE.MeshStandardMaterial({color:0x14171d,roughness:.92}),70);
- k=0;while(k<70){const x=(r()-.5)*44,z=(r()-.5)*40+2;const d=Math.hypot(x/23,(z-2)/21);if(d>.8||corridor(x,z)>.05||Math.hypot(x-SPRING.x,z-SPRING.z)<4||Math.hypot(x-POND.x,z-POND.z)<4)continue;
+ k=0;while(k<70){const x=(r()-.5)*44,z=(r()-.5)*40+2;const d=Math.hypot(x/23,(z-2)/21);if(d>.8||corridor(x,z)>.05||Math.hypot(x-SPRING.x,z-SPRING.z)<4||Math.hypot(x-POND.x,z-POND.z)<4||trailD(x,z)<2.2)continue;
   p.set(x,H(x,z)+.1,z);e.set(r(),r()*6,r());q.setFromEuler(e);const sc=.4+r()*1.3;s.set(sc*1.3,sc*.8,sc);m.compose(p,q,s);rk.setMatrixAt(k,m);k++;}
- grp.add(rk);grp.userData.halo=halo;grp.userData.bloom=bloom;return grp;}
+ grp.add(rk);
+ // 步道的石板：沿每條線每 0.9 m 一塊，左右錯開，大小、方向不一；不發光，顏色比土深一點（不搶戲）
+ {const sg=new THREE.CylinderGeometry(.44,.5,.07,7);{const a=sg.attributes.position;for(let i=0;i<a.count;i++){const x=a.getX(i),z=a.getZ(i),d=1+.3*(vnoise(x*5+1,z*5)-.5);a.setX(i,x*d);a.setZ(i,z*d);}sg.computeVertexNormals();}
+  const L=[],rs=rng(77);for(const T of TRAILS){let carry=0,side=1;for(let i=0;i<T.length-1;i++){const ax=T[i][0],az=T[i][1],bx=T[i+1][0]-ax,bz=T[i+1][1]-az,len=Math.hypot(bx,bz);for(let d=carry;d<len;d+=.9){const u=d/len,o=side*(.12+rs()*.3);side=-side;L.push([ax+bx*u-bz/len*o,az+bz*u+bx/len*o,rs()*6.28,.62+rs()*.5]);}carry=(carry-len)%.9;if(carry<0)carry+=.9;}}
+  const st=new THREE.InstancedMesh(sg,new THREE.MeshStandardMaterial({color:0x66707a,roughness:.95,metalness:0}),L.length);L.forEach((v,i)=>{p.set(v[0],H(v[0],v[1])+.015,v[1]);e.set(0,v[2],0);q.setFromEuler(e);s.set(v[3],1,v[3]*(.75+((i*7)%5)*.08));m.compose(p,q,s);st.setMatrixAt(i,m);});st.name='trailStones';grp.add(st);}
+ grp.userData.halo=halo;grp.userData.bloom=bloom;return grp;}
 // ancient tree
 export function buildTree(pos){
  const g=new THREE.Group(),r=rng(7);const bark=new THREE.MeshStandardMaterial({color:0x0e0c0b,roughness:1});

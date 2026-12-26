@@ -12,7 +12,7 @@ export const STN=[
  {k:'G',n:'劍境山口',x:-19,z:-12.5},
  {k:'R',n:'東北山壁',x:19,z:-12.5,via:true},   /* 里子 12/26 紅線圖：右上山壁新增一座（和左上的劍境山口對稱、一樣高）；左上靠殿那座（鋰烯殿隘口）拿掉。via：路過的站，到站自動接下一段 */
  {k:'E',n:'煉器坊上方',x:27,z:12},
- {k:'X',n:'劍境',x:-45.5,z:-1,g:true},
+ {k:'X',n:'劍境',x:-38,z:-16.5,g:true},   /* 里子 12/26：「劍境的滑索移靠山壁一點很礙眼擋住魔杵了」→ 從劍境中間 (-45.5,-1) 移到北側山壁腳下，塔和鋼索都不在步道看魔杵的視線上 */
 ];
 // 鋼索：兩端的站。最後一條從西南山壁橫跨整個谷地到煉器坊上方
 /* 里子 12/26：舊的兩條交叉線（劍境山口↔隘口、煉器坊上方↔隘口）拿掉，換成跨殿長索（劍境山口→東北山壁）和右側弧線（東北山壁→煉器坊上方，第三個數字是往外彎的公尺數，沿右側山壁繞過煉器坊外側） */
@@ -27,7 +27,7 @@ export function buildZipNet({loader,lite=false,extra=[]}={}){
  const G=new THREE.Group(),by={},U={t:{value:0}},hits=[],cables=[];
  for(const s of STN){s.y=H(s.x,s.z);s.top=new THREE.Vector3(s.x,s.y+TOWER_H,s.z);s.links=[];by[s.k]=s;
   // 站的位置：塔旁邊、朝谷地中間那一側 2.6 公尺
-  const cx=s.k==='X'?s.x+10:0,cz=s.k==='X'?s.z:2,dx=cx-s.x,dz=cz-s.z,l=Math.hypot(dx,dz)||1;s.sx=s.x+dx/l*2.6;s.sz=s.z+dz/l*2.6;s.eye=H(s.sx,s.sz)+1.7;s.face=Math.atan2(-(cx-s.sx),-(cz-s.sz));}   /* face：落地後面向谷地（劍境站面向劍境裡面） */
+  const cx=s.k==='X'?-48:0,cz=s.k==='X'?-3:2,dx=cx-s.x,dz=cz-s.z,l=Math.hypot(dx,dz)||1;s.sx=s.x+dx/l*2.6;s.sz=s.z+dz/l*2.6;s.eye=H(s.sx,s.sz)+1.7;s.face=Math.atan2(-(cx-s.sx),-(cz-s.sz));}   /* face：落地後面向谷地（劍境站站在塔朝劍境中間那一側，面向劍境裡面） */
  // 鋼索
  const amber=new THREE.MeshBasicMaterial({color:0xffb050,fog:false}),hm=new THREE.MeshBasicMaterial({visible:false});
  LINKS.forEach(([a,b,bow=0],i)=>{const A=by[a],B=by[b],len=A.top.distanceTo(B.top),pts=[],bl=Math.hypot(B.x-A.x,B.z-A.z)||1,bx=(B.z-A.z)/bl,bz=-(B.x-A.x)/bl;for(let j=0;j<=24;j++){const u=j/24,p=A.top.clone().lerp(B.top,u),s=Math.sin(u*Math.PI);p.y-=s*len*.035;p.x+=bx*s*bow;p.z+=bz*s*bow;pts.push(p);}

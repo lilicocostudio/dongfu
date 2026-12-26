@@ -93,7 +93,7 @@ export function buildWorkshop(signTex,opt={}){
    for(const s of [-1,1]){const o=s*(w/2);edge.push(along?[cx,Y+.08,cz+o,L,.04,.05]:[cx+o,Y+.08,cz,.05,.04,L]);rail.push(along?[cx,Y+1.05,cz+o,L,.06,.06]:[cx+o,Y+1.05,cz,.06,.06,L]);rail.push(along?[cx,Y+.55,cz+o,L,.04,.04]:[cx+o,Y+.55,cz,.04,.04,L]);
     for(let d=-L/2;d<=L/2+.01;d+=1.5)post.push(along?[cx+d,Y+.55,cz+o,.06,1.05,.06]:[cx+o,Y+.55,cz+d,.06,1.05,.06]);}
    for(let d=-L/2+1.5;d<L/2;d+=4.5)for(const s of [-1,1]){const o=s*(w/2);hang.push(along?[cx+d,(Y+TOP)/2,cz+o,.05,TOP-Y,.05]:[cx+o,(Y+TOP)/2,cz+d,.05,TOP-Y,.05]);}};
-  walk(-HX+2.2,-8,HX-2.2,-8,1.7);walk(-HX+2.2,-22,HX-2.2,-22,1.7);walk(-HX+1.4,Z0-.6,-HX+1.4,Z1+.6,1.9);walk(HX-1.4,Z0-.6,HX-1.4,Z1+.6,1.9);
+  walk(-HX+2.2,-8,HX-2.2,-8,1.7);walk(-HX+2.2,-22,HX-2.2,-22,1.7);walk(-HX+1.4,Z0-.6,-HX+1.4,Z0-8.72,1.9);walk(-HX+1.4,Z0-9.92,-HX+1.4,Z1+.6,1.9);deck.push([-HX+2.35,Y,Z0-9.32,3.8,.14,1.2]);/* 左牆天橋在階梯頂留一個缺口（欄杆斷開），補一塊平台接到階梯 */walk(HX-1.4,Z0-.6,HX-1.4,Z1+.6,1.9);
   inst(UB,grate,deck,hall);inst(UB,teal,edge,hall);inst(UB,trim,post,hall);inst(UB,trim,rail,hall);inst(UB,hull2,hang,hall);
   // 上天橋的階梯（左牆邊，靠門這一側）
   const st=[];for(let i=0;i<18;i++)st.push([-HX+3.6+i*.0,FY+.2+i*(Y-FY)/18,Z0-1.4-i*.42,1.4,.08,.36]);inst(UB,grate,st,hall);box(.06,.06,8.2,-HX+2.95,FY+(Y-FY)/2+1,Z0-5,trim,hall).rotation.x=Math.atan2(Y-FY,7.56);box(.06,.06,8.2,-HX+4.25,FY+(Y-FY)/2+1,Z0-5,trim,hall).rotation.x=Math.atan2(Y-FY,7.56);}
