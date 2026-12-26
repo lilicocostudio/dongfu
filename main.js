@@ -14,6 +14,7 @@ import * as W from './world.js';
 import {createKiln} from './kiln.js';
 import {buildRealm,SPOTS as RSPOT} from './swordrealm.js';
 import {buildZipNet} from './zipnet.js';
+import {buildWayfind} from './wayfind.js';
 import {buildZone} from './zone.js';import {PET} from './pets.js';import {phoneLights} from './phonelight.js';
 import {buildPalace,attachSilhouette,attachEmblem,attachGen2,buildGen2Mountain,buildWasteland,shaft} from './palace.js';
 import {buildWorkshop,HALL} from './forge.js';
@@ -137,6 +138,14 @@ function safeSpot(x,z,open){const ok=(px,pz)=>{if(!allowedG(px,pz))return false;
  if(ok(x,z))return [x,z];for(let r=.5;r<=60;r+=.5)for(let i=0;i<16;i++){const a=i*Math.PI/8+r,px=x+Math.cos(a)*r,pz=z+Math.sin(a)*r;if(ok(px,pz))return [px,pz];}return null;}
 /* 出界拉回：人在地面附近、站在不能走的地方、按了方向卻動不了，就往最近的可走位置平順推回去（每秒 9 m，快到時減速）。飛在高處不管，降下來才算 */
 let resP=[0,0],stuckLT=0,stuckH=[],stuckW='',hushWas=false,rescue=null,stuckT=0,stuckP=[0,0,0],stuckN=0,outN=0;
+/* 鏡頭待在碰撞體裡（建築、作品、山壁裡面）滿 1 秒：不管有沒有按方向，都送回最近的空曠處。
+   地面附近看的是地面可走範圍，飛在 4 m 以上看的是空中的範圍（殿體、廠房外殼）。滑索、山壁站、導覽、細看、錄影、被送回途中都不算 */
+let insideT=0;
+function insideTick(dt){if(inMode!=='explore'||glide||zr||perch||sealOn||REC||outro||rescue||climbT!==null||breakT<1.8){insideT=0;return;}
+ const air=nav.alt>4,bad=air?!allowedAir(nav.x,nav.z):!allowedG(nav.x,nav.z);if(!bad||(canFly&&!air&&nav.alt>.05)){insideT=0;return;}   /* 能飛時低空出界會自動被抬到 5 m，交給那邊處理 */
+ insideT+=dt;if(insideT<1)return;insideT=0;let s=null;
+ if(air){for(let r=.5;r<=60&&!s;r+=.5)for(let i=0;i<16;i++){const a=i*Math.PI/8+r,px=nav.x+Math.cos(a)*r,pz=nav.z+Math.sin(a)*r;if(allowedAir(px,pz)){s=[px,pz];break;}}}else s=safeSpot(nav.x,nav.z,true)||safeSpot(nav.x,nav.z);
+ if(s){rescue={x:s[0],z:s[1]};outN++;}}
 function rescueTick(dt,pushing){if(inMode!=='explore'||glide||zr||sealOn){rescue=null;return;}
  /* 只有「人想走、卻一步也動不了」才出手：站著不動（導覽、飛到定點看東西）不會被拉走 */
  const blocked=pushing&&Math.abs(nav.x-resP[0])+Math.abs(nav.z-resP[1])<1e-4;resP=[nav.x,nav.z];
@@ -196,6 +205,9 @@ const RIGK=+(QS.get('rigk')||1);
 /* 劍境：西側另外挖出來的一區（swordrealm.js）。入口牌樓點了會走進去 */const realm=buildRealm({lite:LITE,env,loader:PHONE&&QS.get('stageglb')!=='1'?null:gltfL,qs:QS});   /* 手機：第一座舞台用程式拼的版本，不載 2 MB、20 萬面的模型檔（?stageglb=1 強制載） */scene.add(realm.group);hot.push(realm.hit);const zone=buildZone({realm});scene.add(zone.group);rigInit();const plight=PL6?phoneLights({scene,keep:[...LKEEP,relics.roam,...rig.L.map(q=>q.l)],glowTex,hemi,room:ws}):null;window.__plight=plight;/* 測試用 */
 /* 滑索網（zipnet.js）：六座索塔、六條鋼索，點鋼索端的掛鉤就滑過去。原本那條滑索兩端我自己拼的鐵塔拿掉，換成模型的索塔（塔上那兩盞燈留著，燈數不變） */
 const zipnet=buildZipNet({loader:gltfL,lite:LITE});scene.add(zipnet.group);hot.push(...zipnet.hits);
+/* 引路箭頭和煉器坊門框。路線從出生後站的位置出發；走不到的格子不放箭頭 */
+const wayfind=(()=>{try{const V=zipnet.by.V,d0=wsWorld(.25,9.2),d1=wsWorld(.25,5.6);return buildWayfind({THREE,scene,ws,H:groundY,navOK:allowedG,clean:QS.get('way')!=='1'||document.documentElement.classList.contains('recClean'),/* 箭頭先關著：谷地的草比箭頭高，從人的視線看不到（12/26 實測），等里子決定做法；?way=1 可以打開看 */
+  routes:[[[0,15],[0,9],[0,-24.5]],[[-1.5,8],[-9,1],[-17,-2.4],[-27,-2.6]],[[1.5,8],[d0[0],d0[1]],[d1[0],d1[1]]],[[0,12],[V.sx,V.sz]]],gate:{x0:HALL.gate[0]+.5,x1:HALL.gate[1]-.5,h:4.35,z:[-3.52,-4.48]}});}catch(e){console.warn('wayfind',e);return null;}})();
 /* 里子 12/26：「中央地面一座能往上就好 現在有兩座」→ 中央地面只留谷地站（接得上山壁頂的網）；原本那條只是擺著看的地面滑索（兩座塔、鋼索、吊籃）整組收掉。
    它塔上的兩盞燈不能少（燈數固定），搬到谷地站和新的東北山壁站的塔頂 */
 {const L=[];zip.traverse(o=>{if(o.isPointLight)L.push(o);});['V','R'].forEach((k,i)=>{const l=L[i],s=zipnet.by[k];if(l&&s){l.removeFromParent();l.position.set(s.x,s.top.y-1.2,s.z);scene.add(l);}});zip.visible=false;}
@@ -520,7 +532,7 @@ function frame(dt,t){if(!(dt>0)||!isFinite(dt))dt=.016;for(const k of ['x','z','
  if(inMode==='explore'){
   let fw=(keys.w?1:0)-(keys.s?1:0),sd=(keys.d?1:0)-(keys.a?1:0);if(joy){fw=-joy.y;sd=joy.x;}const ln=Math.hypot(fw,sd);if(ln>1){fw/=ln;sd/=ln;}
   const top=(keys.shift?8.2:4.4),f=[-Math.sin(nav.yaw),-Math.cos(nav.yaw)],r=[Math.cos(nav.yaw),-Math.sin(nav.yaw)],tx=(f[0]*fw+r[0]*sd)*top,tz=(f[1]*fw+r[1]*sd)*top,ak=Math.min(1,dt*(ln>0?9:12));
-  if(ln>0)glide=null;vel.x+=(tx-vel.x)*ak;vel.z+=(tz-vel.z)*ak;if(!glide&&Math.abs(vel.x)+Math.abs(vel.z)>.02){const px=nav.x,pz=nav.z;walk(vel.x*dt,vel.z*dt);if(nav.x===px)vel.x=0;if(nav.z===pz)vel.z=0;}guideTick(dt);rescueTick(dt,ln>.3);stuckTick(dt,ln>.3);
+  if(ln>0)glide=null;vel.x+=(tx-vel.x)*ak;vel.z+=(tz-vel.z)*ak;if(!glide&&Math.abs(vel.x)+Math.abs(vel.z)>.02){const px=nav.x,pz=nav.z;walk(vel.x*dt,vel.z*dt);if(nav.x===px)vel.x=0;if(nav.z===pz)vel.z=0;}guideTick(dt);insideTick(dt);rescueTick(dt,ln>.3);stuckTick(dt,ln>.3);
   // 轉向：方向鍵、游標在畫面邊緣 8% 時持續轉；目標角度平滑跟上
   if(nav.yaw!==look.ny||nav.pitch!==look.np)syncLook();
   if(glide)syncLook();else{look.yaw+=(((keys.arrowleft?1:0)-(keys.arrowright?1:0))*1.6-look.ex*1.5)*dt;look.pitch=Math.max(-PMAX,Math.min(PMAX,look.pitch+(((keys.arrowup?1:0)-(keys.arrowdown?1:0))*1.1-look.ey*1.0)*dt));look.fast=dt<.03;if(look.inert&&!look.fast){look.inert=false;look.go=false;}if(look.inert){if(performance.now()-look.tt>120&&!look.go){look.inert=false;}else{look.go=true;look.yaw+=look.vy*dt;look.pitch=Math.max(-PMAX,Math.min(PMAX,look.pitch+look.vp*dt));const dk=Math.exp(-5*dt);look.vy*=dk;look.vp*=dk;if(Math.abs(look.vy)+Math.abs(look.vp)<.02){look.inert=false;look.go=false;}}}const sk=Math.min(1,dt*(mobile?14:22));nav.yaw+=(look.yaw-nav.yaw)*sk;nav.pitch+=(look.pitch-nav.pitch)*sk;}look.ny=nav.yaw;look.np=nav.pitch;
@@ -593,5 +605,5 @@ try{const objs=[];scene.traverseVisible(o=>{if((o.isMesh||o.isPoints||o.isLine||
  objs.forEach((o,j)=>{o.visible=true;o.frustumCulled=fc[j];});window.__dfWarm={n:objs.length,ms:Math.round(performance.now()-t0)};}catch(e){console.warn('warm',e);}
 setProgAll(1);
 loop();
-window.__df={setFly,setFlyMax:v=>{v=+v;if(isFinite(v)&&v>0)FLYMAX=Math.min(ALT_MAX,v);if(nav.alt>FLYMAX&&!glide&&!zr&&!perch)nav.alt=FLYMAX;},get canFly(){return canFly;},get flyMax(){return FLYMAX;},onFlyDenied:null,H:W.H,get guide(){return {t:guideT,done:guideDone};},navOK:(x,z)=>allowedG(x,z),safeSpot,resetView,get stuck(){return {stuck:stuckN,out:outN,rescue:!!rescue,t:+stuckT.toFixed(2),why:stuckW,glide:!!glide,mode:inMode,zr:!!zr,keys:Object.keys(keys).filter(k=>keys[k]).join('')};},REC,outroGo,get outro(){return outro;},get joy(){return joy;},get wheel(){return WH;},get flyV(){return flyV;},rig,realm,zipnet,zipGo,get zr(){return zr;},get perch(){return perch;},kiln,music,perf:PERF,renderer,setHud,palaceObj:palace,treeObj:tree,get towers(){return FIELD.towers;},why:(nx,ny)=>{mv.set(nx,ny);ray.setFromCamera(mv,camera);return ray.intersectObjects(hot,false).map(h=>{const u=h.object.userData,it=u.id==='relic'?relics.list[u.idx].it:null;return [it?it.id:u.id,+h.distance.toFixed(1),it?blocked(h,Math.max(1.5,it.size*.5),it.roof,it.wall):blocked(h,1.5),it?+(it.size*1.2+26+nav.alt*2+(it.roof?30:0)).toFixed(1):0];});},zip,music,plates,ear,toggleEar,get earB(){return earB;},get party(){return party;},toggleParty,loadParty,PARTY,cast,scene,ws,pick:(x,y)=>{const o=pickAt(x,y);return o&&o.userData.id;},sealed:()=>sealOn,manual:v=>{manual=v;},step:(dt)=>{mt+=dt;frame(dt,mt);},info:()=>({...renderer.info.render,geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures}),snap:()=>{nav.y=groundY(nav.x,nav.z)+1.7;syncLook();},look,nav,relics,camera,scene,renderer,endBreak:()=>{breakT=99;},act,setHover:o=>{hover=o;},breakSeal,wsWorld,WS,THREE};
+window.__df={wayfind,setFly,setFlyMax:v=>{v=+v;if(isFinite(v)&&v>0)FLYMAX=Math.min(ALT_MAX,v);if(nav.alt>FLYMAX&&!glide&&!zr&&!perch)nav.alt=FLYMAX;},get canFly(){return canFly;},get flyMax(){return FLYMAX;},onFlyDenied:null,H:W.H,get guide(){return {t:guideT,done:guideDone};},navOK:(x,z)=>allowedG(x,z),safeSpot,resetView,get stuck(){return {stuck:stuckN,out:outN,rescue:!!rescue,t:+stuckT.toFixed(2),why:stuckW,glide:!!glide,mode:inMode,zr:!!zr,keys:Object.keys(keys).filter(k=>keys[k]).join('')};},REC,outroGo,get outro(){return outro;},get joy(){return joy;},get wheel(){return WH;},get flyV(){return flyV;},rig,realm,zipnet,zipGo,get zr(){return zr;},get perch(){return perch;},kiln,music,perf:PERF,renderer,setHud,palaceObj:palace,treeObj:tree,get towers(){return FIELD.towers;},why:(nx,ny)=>{mv.set(nx,ny);ray.setFromCamera(mv,camera);return ray.intersectObjects(hot,false).map(h=>{const u=h.object.userData,it=u.id==='relic'?relics.list[u.idx].it:null;return [it?it.id:u.id,+h.distance.toFixed(1),it?blocked(h,Math.max(1.5,it.size*.5),it.roof,it.wall):blocked(h,1.5),it?+(it.size*1.2+26+nav.alt*2+(it.roof?30:0)).toFixed(1):0];});},zip,music,plates,ear,toggleEar,get earB(){return earB;},get party(){return party;},toggleParty,loadParty,PARTY,cast,scene,ws,pick:(x,y)=>{const o=pickAt(x,y);return o&&o.userData.id;},sealed:()=>sealOn,manual:v=>{manual=v;},step:(dt)=>{mt+=dt;frame(dt,mt);},info:()=>({...renderer.info.render,geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures}),snap:()=>{nav.y=groundY(nav.x,nav.z)+1.7;syncLook();},look,nav,relics,camera,scene,renderer,endBreak:()=>{breakT=99;},act,setHover:o=>{hover=o;},breakSeal,wsWorld,WS,THREE};
 if(!REC)try{attachPlay({df:window.__df,ui,relics,items,composer,phone:PHONE,hot,ground:groundY});}catch(e){console.warn('play',e);}   /* 圖鑑、拍照、記憶挑戰紀錄（play.js） */
