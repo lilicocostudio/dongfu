@@ -236,16 +236,19 @@ const wayfind=(()=>{try{const V=zipnet.by.V,d0=wsWorld(.25,9.2),d1=wsWorld(.25,5
    zr.eye 是鏡頭高度：山壁頂的站不在可以走路的範圍裡，落地後用 perch 把鏡頭固定在塔旁邊，等人搭下一段或用導覽飛走 */
 let zr=null,perch=null,chain=null;const zv=new THREE.Vector3(),zv2=new THREE.Vector3();
 function zipGo(u){if(zr||sealOn||inMode!=='explore')return;const c=zipnet.cables[u.c],from=u.end?c.b:c.a,to=u.end?c.a:c.b;glide=null;flyV=0;vel.x=vel.z=0;perch=null;
- zr={c,rev:!!u.end,from,to,t:0,ph:0,p0:camera.position.clone(),yaw0:nav.yaw,pitch0:nav.pitch,dur:Math.max(3,Math.min(8,c.len/11)),eye:camera.position.y,roll:0};if(music&&music.clank)music.clank();}
+ zr={c,rev:!!u.end,from,to,t:0,ph:0,p0:camera.position.clone(),yaw0:nav.yaw,pitch0:nav.pitch,dur:Math.max(3,Math.min(8,c.len/11)),eye:camera.position.y,roll:0,roll0:0,d0:.85,vin:0,nx:null};{const nx=to.via&&to.links.find(l=>l.c!==c);if(nx)zr.nx=nx;}if(music&&music.clank)music.clank();}
 function zipTick(dt,t){if(!zr&&chain){if(!perch||keys.escape||keys.s||glide)chain=null;else if((chain.t-=dt)<=0){const u=chain.u;chain=null;zipGo(u);}}if(!zr){if(perch){if(glide||Math.hypot(nav.x-perch.x,nav.z-perch.z)>.6||keys[' ']||keys.c)perch=null;else{nav.alt=Math.max(0,perch.y-4.2);nav.y=perch.y;}}return;}
  const c=zr.c,U=k=>zr.rev?1-k:k,hang=1.45;flyV=0;vel.x=vel.z=0;glide=null;
- if(zr.ph===0){zr.t=Math.min(1,zr.t+dt/.85);const k=zr.t*zr.t*(3-2*zr.t);c.curve.getPoint(U(.07),zv);zv.y-=hang;nav.x=zr.p0.x+(zv.x-zr.p0.x)*k;nav.z=zr.p0.z+(zv.z-zr.p0.z)*k;zr.eye=zr.p0.y+(zv.y-zr.p0.y)*k;
-  c.curve.getPoint(U(.2),zv2);const ty=Math.atan2(-(zv2.x-zv.x),-(zv2.z-zv.z)),dy=((ty-zr.yaw0+Math.PI)%6.2832+6.2832)%6.2832-Math.PI;nav.yaw=zr.yaw0+dy*k;nav.pitch=zr.pitch0+(-.12-zr.pitch0)*k;if(zr.t>=1){zr.ph=1;zr.t=0;}}
- else{const p=zr.t;zr.t=Math.min(1,zr.t+dt/zr.dur);const e=x=>x*x*(3-2*x),k=e(zr.t),sp=6*zr.t*(1-zr.t)/1.5,u=.07+.86*k;c.curve.getPoint(U(u),zv);c.curve.getPoint(U(Math.min(.99,u+.03)),zv2);
-  const land=W.sm(.86,1,zr.t);nav.x=zv.x+(zr.to.sx-zv.x)*land;nav.z=zv.z+(zr.to.sz-zv.z)*land;zr.eye=(zv.y-hang)+(zr.to.eye-(zv.y-hang))*land;
-  const ty=land>.05?zr.to.face:Math.atan2(-(zv2.x-zv.x),-(zv2.z-zv.z)),dy=((ty-nav.yaw+Math.PI)%6.2832+6.2832)%6.2832-Math.PI;nav.yaw+=dy*Math.min(1,dt*(land>.05?3:4));   /* 快到的時候轉向谷地，落地後不會面對山壁 */nav.pitch+=((Math.atan2(zv2.y-zv.y,Math.hypot(zv2.x-zv.x,zv2.z-zv.z))*.6-.05)-nav.pitch)*Math.min(1,dt*3);
-  const calm=RMOTION||$('deskCalm').checked;zr.roll=calm?0:(Math.sin(t*1.9)*.035+dy*.5)*sp*(1-land);if(music&&music.zip)music.zip(zr.t<1?Math.max(.05,sp*(1-land)):0);
-  if(zr.t>=1){const s=zr.to;nav.x=s.sx;nav.z=s.sz;if(s.g){nav.alt=0;perch=null;}else perch={x:s.sx,z:s.sz,y:s.eye};/* 路過的站（東北山壁）：停半秒自動接下一段；按 Esc、S、空白、C 或動一下就留在這一站 */{const nx=s.via&&s.links.find(l=>l.c!==zr.c);chain=nx?{t:.55,u:{c:nx.c.i,end:nx.end}}:null;}zr=null;mNavLbl();if(music){music.zip&&music.zip(0);music.clank&&music.clank();}syncLook();return;}}
+ if(zr.ph===0){zr.t=Math.min(1,zr.t+dt/zr.d0);const T0=zr.t,ks=T0*T0*(3-2*T0),k=zr.bz?ks+zr.s0*T0*(1-T0)*(1-T0)+zr.s1*T0*T0*(T0-1):ks;zr.roll=zr.roll0*(1-ks);c.curve.getPoint(U(.07),zv);zv.y-=hang;
+  if(zr.bz){/* 從上一條索接過來：帶著速度沿一條弧線滑過塔邊，不停、不走折線 */const a=(1-k)*(1-k),b2=2*k*(1-k),c2=k*k,B=zr.bz;nav.x=a*zr.p0.x+b2*B.x+c2*zv.x;nav.z=a*zr.p0.z+b2*B.z+c2*zv.z;zr.eye=a*zr.p0.y+b2*B.y+c2*zv.y;}else{nav.x=zr.p0.x+(zv.x-zr.p0.x)*k;nav.z=zr.p0.z+(zv.z-zr.p0.z)*k;zr.eye=zr.p0.y+(zv.y-zr.p0.y)*k;}
+  c.curve.getPoint(U(.2),zv2);const ty=Math.atan2(-(zv2.x-zv.x),-(zv2.z-zv.z)),dy=((ty-zr.yaw0+Math.PI)%6.2832+6.2832)%6.2832-Math.PI;nav.yaw=zr.yaw0+dy*ks;nav.pitch=zr.pitch0+(-.12-zr.pitch0)*ks;if(zr.t>=1){zr.ph=1;zr.t=0;}}
+ else{const p=zr.t;zr.t=Math.min(1,zr.t+dt/zr.dur);if(zr.nx&&zr.t<.8&&(keys.escape||keys.s))zr.nx=null;/* 滑到八成之前按 Esc 或 S：到路過的站就停下來，不接下一段 */const T=zr.t,vo=zr.nx?.9:0,vi=zr.vin,k=T*T*(3-2*T)+vo*T*T*(T-1)+vi*T*(1-T)*(1-T),sp=(6*T*(1-T)+vo*(3*T*T-2*T)+vi*(1-T)*(1-3*T))/1.5,u=.07+.86*k;c.curve.getPoint(U(u),zv);c.curve.getPoint(U(Math.min(.99,u+.03)),zv2);
+  const land=zr.nx?0:W.sm(.86,1,zr.t);nav.x=zv.x+(zr.to.sx-zv.x)*land;nav.z=zv.z+(zr.to.sz-zv.z)*land;zr.eye=(zv.y-hang)+(zr.to.eye-(zv.y-hang))*land;
+  let ty=land>.05?zr.to.face:Math.atan2(-(zv2.x-zv.x),-(zv2.z-zv.z)),turn=land>.05?3:4;if(zr.nx&&zr.t>.72){const q=zr.nx,a=q.c.curve.getPoint(q.end?.93:.07),b2=q.c.curve.getPoint(q.end?.75:.25),w=W.sm(.72,1,zr.t)*.6,ny=Math.atan2(-(b2.x-a.x),-(b2.z-a.z));ty+=(((ny-ty+Math.PI)%6.2832+6.2832)%6.2832-Math.PI)*w;turn=2.4;}/* 快到路過的站：先往下一段的方向轉一部分，轉接時就不用甩頭 */const dy=((ty-nav.yaw+Math.PI)%6.2832+6.2832)%6.2832-Math.PI;nav.yaw+=dy*Math.min(1,dt*turn);   /* 快到的時候轉向谷地，落地後不會面對山壁 */nav.pitch+=((Math.atan2(zv2.y-zv.y,Math.hypot(zv2.x-zv.x,zv2.z-zv.z))*.6-.05)-nav.pitch)*Math.min(1,dt*3);
+  const calm=RMOTION||$('deskCalm').checked;zr.roll=calm?0:(Math.sin(t*1.9)*.035+dy*.5)*sp*(1-land)*Math.min(1,zr.t*8);if(music&&music.zip)music.zip(zr.t<1?Math.max(.05,sp*(1-land)):0);
+  if(zr.t>=1&&zr.nx){/* 路過的站（東北山壁）：不落地、不停，鏡頭 0.7 秒從這條索尾滑到下一條索頭 */const q=zr.nx,ey=zr.eye,rl=zr.roll,to0=zr.to,v1=.9*.86*c.len/zr.dur;zr=null;zipGo({c:q.c.i,end:q.end});if(zr){zr.p0.set(nav.x,ey,nav.z);zr.eye=ey;zr.roll0=rl;zr.roll=rl;zr.vin=.9;
+   {const P2=q.c.curve.getPoint(q.end?.93:.07);P2.y-=hang;const M=zr.p0.clone().add(P2).multiplyScalar(.5),T=to0.top.clone();T.y-=hang;const C=M.clone().sub(T);C.y=0;C.setLength(2.2).add(M);C.y-=.5;/* 弧線往塔的外側推開、略低：鏡頭離塔頂的滑輪環和燈 3 公尺以上，不會貼著擦過去 */const L=(zr.p0.distanceTo(C)+C.distanceTo(P2)+zr.p0.distanceTo(P2))/2,v2=.9*.86*q.c.len/zr.dur;zr.d0=Math.max(.5,Math.min(.8,L/((v1+v2)/2)));zr.bz=C;zr.s0=v1*zr.d0/L;zr.s1=v2*zr.d0/L;}nav.alt=Math.max(0,ey-4.2);nav.y=ey;return;}zr={c,to:to0,t:1,eye:ey,nx:null};/* 接不上（極少見）：照舊落在這一站 */}
+  if(zr.t>=1){const s=zr.to;nav.x=s.sx;nav.z=s.sz;if(s.g){nav.alt=0;perch=null;}else perch={x:s.sx,z:s.sz,y:s.eye};chain=null;zr=null;mNavLbl();if(music){music.zip&&music.zip(0);music.clank&&music.clank();}syncLook();return;}}
  nav.alt=Math.max(0,zr.eye-4.2);nav.y=zr.eye;}
 function zipCam(){const y=zr?zr.eye:perch?perch.y:null;if(y===null)return;nav.y=y;camera.position.set(nav.x,y,nav.z);camera.rotation.set(nav.pitch,nav.yaw,zr?zr.roll:0,'YXZ');}
 // ---- 洞府燈陣：殿前地面的陣圖是開關。走近才下載燈效程式（party.js）和布線程式（ledfield.js）；燈位照地形現場算，不讀燈位檔 ----
@@ -612,13 +615,16 @@ function frame(dt,t){if(!(dt>0)||!isFinite(dt))dt=.016;for(const k of ['x','z','
   pv.project(camera);if(pv.z<1&&nm){label.style.left=(pv.x*.5+.5)*innerWidth+'px';label.style.top=Math.max(120,(-pv.y*.5+.5)*innerHeight)+'px';label.firstElementChild.textContent=nm[0];label.lastElementChild.textContent=nm[1];shown=true;}}
  label.style.opacity=shown?1:0;label.style.pointerEvents=shown?'auto':'none';
  if(bokeh){const tf=inMode==='inspect'?insCam.dist:(isInside()?5:15+nav.alt);focus+=(tf-focus)*Math.min(1,dt*3);bokeh.uniforms.focus.value=focus;bokeh.uniforms.aperture.value=inMode==='inspect'?.00014:.00009*Math.max(0,1-nav.alt/12);}
- {const te=(inMode==='inspect'?.82:1-.4*near+.25*Math.min(1,nav.alt/30))*(1-(party?party.k:0)*(SHOWX?.62-.22*FIELD.lum:.5));renderer.toneMappingExposure+=(te-renderer.toneMappingExposure)*Math.min(1,dt*2);if(bloom)bloom.strength=(mobile?.95:.5)*(1-.45*near);}
+ {const te=(inMode==='inspect'?.82:1-.4*near+.25*Math.min(1,nav.alt/30))*(1-(party?party.k:0)*(SHOWX?.62-.22*FIELD.lum:.5))*(REC?1+.38*recRealmK():1);/* 錄影模式在劍境裡曝光多給一點（直式畫面那段偏暗）；訪客看到的亮度不變 */renderer.toneMappingExposure+=(te-renderer.toneMappingExposure)*Math.min(1,dt*2);if(bloom)bloom.strength=(mobile?.95:.5)*(1-.45*near);}
  safe('rig',()=>rigTick(dt));
  if(window.__df&&__df.camFix)__df.camFix(camera);   /* 測試截圖用：覆寫鏡頭 */
  if(composer)composer.render(dt);else renderer.render(scene,camera);}
 /* 破禁還在演的時候做完這兩件事，而且拆成很多小步，每一步之間讓出一格，破禁動畫才不會一頓一頓：
    一、shader 分批編（場景最上層一組一批）；二、模型和貼圖分批送進顯示卡（每格只畫幾樣東西，照上一格花的時間調整份量） */
+function recRealmK(){const R=W.REALM,e=((nav.x-R.x)/R.rx)**2+((nav.z-R.z)/R.rz)**2;return 1-W.sm(.9,1.5,e);}
 const nextFrame=()=>new Promise(r=>{const t=setTimeout(r,80);requestAnimationFrame(()=>{clearTimeout(t);r();});});
+/* 錄影模式（?rec=1）：先把全部法寶載進來，跟場景一起編好、送進顯示卡，錄的時候走到哪裡、開陣升空都不會因為臨時載模型而停格。訪客不走這裡，照舊走近才載 */
+if(REC){try{for(const r of relics.list)if(r.state==='idle'&&!r.failed){await relics.load(r);await nextFrame();}}catch(e){console.warn('rec preload',e);}window.__dfRecPre=relics.list.filter(r=>r.state==='ready').length;}
 try{const ps=[];for(const c of scene.children.slice()){let has=false;c.traverse(o=>{if(o.material)has=true;});if(!has)continue;ps.push(compileFor(c));setProgAll(.92+.03*ps.length/scene.children.length);await nextFrame();}await Promise.all(ps);}catch(e){console.warn('compile',e);}
 try{const objs=[];scene.traverseVisible(o=>{if((o.isMesh||o.isPoints||o.isLine||o.isSprite)&&o.material&&o.material.visible!==false)objs.push(o);});const fc=objs.map(o=>o.frustumCulled),t0=performance.now();for(const o of objs)o.visible=false;
  const tgt=composer?composer.renderTarget1:null;let i=0,k=1;while(i<objs.length&&performance.now()-t0<12000){const a=i,t=performance.now();for(;i<a+k&&i<objs.length;i++){objs[i].visible=true;objs[i].frustumCulled=false;}

@@ -492,5 +492,5 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.04,.1,.5),kIce);`)
     if(done)P.t=-1;}
    if(ins.dir<0&&ins.t<=0){m.rotation.set(0,0,0);if(!it.float&&!it.still)m.position.y=r.baseY;r.g.remove(ins.circle);if(ins.play&&ins.play.g)ins.play.c.remove(ins.play.g);ins.hid.forEach(o=>o.visible=true);ins.hid=[];ins.occ=[];if(ins.shade)ins.shade.visible=false;if(ins.r&&ins.r.kitH){ins.r.kitH.visible=false;ins.r.model.children[0].visible=true;}ins.on=false;ins.r=null;ins.circle=null;ins.ex=null;ins.play=null;ctx.onMode('explore');}}
  }
- return {stat,strm,roam,list,hits,update,inspect,release,explode,play,game,orbNext,power,input,get inspecting(){return ins.on;},get near(){return nearIdx;},ins};
+ return {stat,strm,roam,list,hits,load,update,inspect,release,explode,play,game,orbNext,power,input,get inspecting(){return ins.on;},get near(){return nearIdx;},ins};
 }
