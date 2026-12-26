@@ -32,6 +32,9 @@ export const TRAILS=[
  [[0,10.5],[4,10.2],[8.5,13],[11.56,12.27]]];                                    // → 谷地滑索站
 export const trailD=(x,z)=>{let m=1e9;for(const T of TRAILS)for(let i=0;i<T.length-1;i++){const ax=T[i][0],az=T[i][1],bx=T[i+1][0]-ax,bz=T[i+1][1]-az,t=Math.max(0,Math.min(1,((x-ax)*bx+(z-az)*bz)/(bx*bx+bz*bz))),d=Math.hypot(x-ax-bx*t,z-az-bz*t);if(d<m)m=d;}return m;};
 export const trail=(x,z)=>1-sm(1.0,2.1,trailD(x,z));
+/* 南側山壁（出生點背後）沒有燈照得到，升空轉身會看到一片純黑（Mac 12/27）。在材質裡補一點冷色的面光，從鋰烯殿那側斜上方來，照出山壁的起伏和岩層；只作用在 z 10 以南，不加燈 */
+const southFill=mt=>{mt.customProgramCacheKey=()=>'southfill';mt.onBeforeCompile=sh=>{sh.vertexShader='varying vec3 vSf,vSn;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvSf=(modelMatrix*vec4(position,1.)).xyz;vSn=normal;');
+ sh.fragmentShader='varying vec3 vSf,vSn;float sfh(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}float sfn(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(sfh(i),sfh(i+vec2(1,0)),f.x),mix(sfh(i+vec2(0,1)),sfh(i+vec2(1,1)),f.x),f.y);}float sfr(vec2 q){return .34*abs(2.*sfn(q*.55)-1.)+.30*abs(2.*sfn(q*1.6+3.)-1.)+.22*abs(2.*sfn(q*4.3+9.)-1.)+.14*sfn(q*11.);}\n'+sh.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n{float sw=smoothstep(10.,19.,vSf.z)*smoothstep(1.,5.,vSf.y);if(sw>0.){float k=max(dot(normalize(vSn),vec3(-.45,.42,-.79)),0.);vec2 q=vec2(vSf.x*.8+vSf.z*.45,vSf.y*1.15);float sd=clamp(.42+(sfr(q)-sfr(q+vec2(.10,.15)))*3.6,0.,1.),st=smoothstep(.25,.6,abs(fract(vSf.y*.32+sfn(q*.35)*1.6)-.5)*2.);totalEmissiveRadiance+=vec3(.36,.45,.72)*sw*(.016+.075*k*k)*(.38+1.05*sd)*(.6+.4*st)*(.8+.5*smoothstep(4.,20.,vSf.y));}}');};return mt;};
 export function buildTerrain(){
  const S=150,N=170,g=new THREE.PlaneGeometry(S,S,N,N);g.rotateX(-Math.PI/2);g.translate(0,0,-25);
  const p=g.attributes.position,col=new Float32Array(p.count*3),c=new THREE.Color();
@@ -46,7 +49,7 @@ export function buildTerrain(){
   if(x<-12){const rd=realmD(x,z);if(rd<3){/* 劍境的地面：冷色的石板地，不長草 */const st=new THREE.Color().setRGB(.03+.022*n,.038+.024*n,.06+.034*n);c.lerp(st,(1-sm(-1.5,3,rd))*(1-sm(.6,2.2,slope))*sm(-14,-19,x));}}
   col[i*3]=c.r;col[i*3+1]=c.g;col[i*3+2]=c.b;}
  g.setAttribute('color',new THREE.BufferAttribute(col,3));g.computeVertexNormals();
- return new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,metalness:0}));}
+ return new THREE.Mesh(g,southFill(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,metalness:0})));}
 // ---------- env map (for mirror metal) ----------
 export function buildEnv(renderer){
  const s=new THREE.Scene();
