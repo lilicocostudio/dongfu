@@ -65,16 +65,18 @@ export function createParty({scene,glowTex,center,groundY,mobile,leds,sound}){
   K:new Float32Array(9),Kt:new Float32Array(9),strikes:[],packets:[],orb:{x:0,y:1.5,hit:0},scanT:9,scanAx:0,sparkSeed:1,glitchSeed:1,densSeed:1,hitflash:0,flashSeq:[],sweep:9,sweepDir:1,
   airQ:[],blinder:0,blackout:0,strobe:0,sphase:0,build:0,sparkBoost:0,glitchBoost:0,lr:0,cascade:null,dropT:-99,manual:{},held:new Set(),low:0,flash:0,lastKickBeat:-1,glow:[0,0,0],bolt:0};
  const man=(k)=>st.manual[k]!==undefined&&st.clock-st.manual[k]<20;      // 手動碰過 20 秒內，自動不搶
- function strike(amp,ports,spread=0){for(const port of ports){if(st.strikes.length>(FIELD?30:8))st.strikes.shift();st.strikes.push({port,t:-Math.random()*spread,seed:Math.random()*100,amp});}   // spread：每條各自晚一點點才開始，不要整排同時
+ /* now＝有音樂在帶的時候：先導（0.1–0.4 秒）跳過，主擊直接落在鼓點上，不然每一道雷都比鼓晚 */
+ const leadOf=(amp,seed)=>(amp>1.2?.1+.1*hash(seed+7):.18+.22*hash(seed+7))*(st.calm?1.7:1);
+ function strike(amp,ports,spread=0,now=false){for(const port of ports){if(st.strikes.length>(FIELD?30:8))st.strikes.shift();const seed=Math.random()*100;st.strikes.push({port,t:now?leadOf(amp,seed)-Math.random()*spread:-Math.random()*spread,seed,amp});}   // spread：每條各自晚一點點才開始，不要整排同時
   const n=ports.length>2?3+Math.floor(Math.random()*3):Math.random()<.6?1:0;for(let i=0;i<n;i++)st.airQ.push(st.clock+Math.random()*(spread+.12));if(!st.calm&&n)for(let i=0;i<1+Math.floor(Math.random()*2);i++)st.airQ.push(st.clock+spread+.15+.03+Math.random()*.2);}
- function fullStrike(){st.strikes.length=0;if(FIELD){strike(1.5,TOW,.5);strike(1.1,BOLTS.filter(p=>PLEN[p]<=1.8).sort(()=>Math.random()-.5).slice(0,10),.7);}else strike(1.5,BOLTS,.22);const c=st.clock;st.flashSeq=[c+.04,c+.13+Math.random()*.05,c+.3+Math.random()*.07];}
- function drop(){st.dropT=st.clock;st.pal=(st.pal+1)%PALETTES.length;fullStrike();const k0=Math.floor(Math.random()*TOW.length),ps=FIELD?TOW.map((_,i)=>TOW[(i+k0)%TOW.length]):BOLTS.slice().sort(()=>Math.random()-.5);st.cascade={ports:ps.concat(ps),next:st.clock+.25,gap:.16};   /* 燈陣：沿著稜線一座接一座繞全場 */if(!st.calm)st.strobe=st.clock+1;pick(true);}
+ function fullStrike(now=false){st.strikes.length=0;if(FIELD){strike(1.5,TOW,now?0:.5,now);strike(1.1,BOLTS.filter(p=>PLEN[p]<=1.8).sort(()=>Math.random()-.5).slice(0,10),now?.12:.7,now);}else strike(1.5,BOLTS,now?0:.22,now);const c=st.clock;if(now){st.hitflash=1;for(let i=0;i<3;i++)st.airQ.push(c);}st.flashSeq=now?[c+.34+Math.random()*.05]:[c+.04,c+.13+Math.random()*.05,c+.3+Math.random()*.07];}
+ function drop(now=false){st.dropT=st.clock;if(!now||st.driveK==='live')st.pal=(st.pal+1)%PALETTES.length;fullStrike(now);const k0=Math.floor(Math.random()*TOW.length),ps=FIELD?TOW.map((_,i)=>TOW[(i+k0)%TOW.length]):BOLTS.slice().sort(()=>Math.random()-.5);st.cascade={ports:ps.concat(ps),next:st.clock+.25,gap:.16};   /* 燈陣：沿著稜線一座接一座繞全場 */if(!st.calm)st.strobe=st.clock+1;pick(true);}
  function pick(force){const I=st.I,want=st.kind==='rest'||I<.35?1:I<.75?2:3;const pool=st.kind==='idle'?[1]:st.kind==='rest'?[1,2,7]:st.kind==='build'?[2,4,7,8]:st.kind==='verse'?[1,2,4,5,6,7]:[3,4,5,6,7,8,2];
   const ch=pool.slice().sort(()=>Math.random()-.5).slice(0,want);for(let i=1;i<=8;i++)st.Kt[i]=ch.includes(i)?(.75+.25*Math.random()):0;if(st.kind==='drop'||st.kind==='peak')st.Kt[3]=1;st.focusUntil=st.clock+6+Math.random()*6;}
  // 打點鍵（控燈台、鍵盤 1–8）
  const HITS=['雷擊','爆閃','掃描','閃爍','色塊','光球','全黑','蓄力'];
  function hit(i,down){st.manual.hit=st.clock;if(down)st.held.add(i);else st.held.delete(i);
-  if(i===0&&down)fullStrike();if(i===1&&down&&!st.calm)st.strobe=st.clock+.7;if(i===2&&down){st.sweep=0;st.sweepDir=-st.sweepDir;}
+  if(i===0&&down)fullStrike(true);if(i===1&&down&&!st.calm)st.strobe=st.clock+.7;if(i===2&&down){st.sweep=0;st.sweepDir=-st.sweepDir;}
   if(i===3&&down)st.sparkBoost=2;if(i===4&&down){st.glitchBoost=2;st.glitchSeed=Math.random()*99;}if(i===5&&down)hop(1);
   if(i===7&&!down){if(st.build>.15)drop();st.build=0;}}
  function hop(amp){const i=Math.floor(Math.random()*N);st.orb.x=P[i*3];st.orb.y=P[i*3+1];st.orb.hit=amp;}
@@ -93,6 +95,13 @@ export function createParty({scene,glowTex,center,groundY,mobile,leds,sound}){
    if(st.K[4]>.05)launch(1.2,2.6+Math.random()*2);if(st.K[6]>.05&&st.beat%2===0){st.scanT=0;st.scanAx=Math.floor(Math.random()*3);}if(st.lrOn)st.lr=-(st.lr||1);}
   if(ev.snare){st.snare=1;sound&&sound.snare&&sound.snare();st.glitchSeed=Math.random()*99;if(st.K[4]>.05&&Math.random()<.6)launch(.7,4+Math.random()*3);}
   if(ev.hat){st.hat=1;sound&&sound.hat&&sound.hat();if(st.K[4]>.05&&Math.random()<.35)launch(.35,5+Math.random()*4);}}
+ // ---- 有音樂在帶（director.js）：效果開關、疏密、速度照譜走，打點照鼓走；自己的 128 BPM 時鐘不用 ----
+ function driven(D,dt){const e=D.ev,on=st.on;st.driveK=D.kind;st.clock+=dt;st.kick=D.kick;st.snare=D.snare;st.hat=D.hat;st.low=D.kick;st.lowslow=D.lowslow;st.I=D.I;st.kind=D.part;st.hasKick=true;st.focusUntil=st.clock+9;
+  for(let i=1;i<=8;i++)st.K[i]=D.K[i];if(D.kind==='show')st.pal=D.pal%PALETTES.length;if(!man('build')&&!st.held.has(7))st.build=D.build;st.lr=D.lr;st.sdrive=D.strobe;st.blindD=D.blind;
+  if(st.auto){if(!man('dens'))st.dens=D.dropAge<2?1:D.dens;if(!man('speed'))st.speed=D.speed;if(!man('bright'))st.bright+=(1-st.bright)*Math.min(1,dt*.5);}
+  if(!on)return;if(e.drop){drop(true);st.strobe=0;}
+  for(const a of e.strike)strike(a,[BOLTS[Math.floor(Math.random()*BOLTS.length)]],0,true);if(e.hop&&(st.K[5]>.05))hop(.6+.4*D.kick);if(e.scan>=0){st.scanT=0;st.scanAx=e.scan;}if(e.sweep){st.sweep=0;st.sweepDir=-st.sweepDir;}if(e.kick&&Math.random()<.3||e.col)st.densSeed=Math.random()*99;if(e.snare)st.glitchSeed=Math.random()*99;
+  if(e.hat)st.sparkSeed=Math.random()*99;if(st.K[4]>.03)for(const p of e.packet){launch(1,1);const q=st.packets[st.packets.length-1];q.len=p[1]*(FIELD?1.6:1);q.spd=p[2]*(FIELD?1.4:1);q.amp=p[3]/99;}}
  function launch(len,spd){if(st.packets.length>20)st.packets.shift();st.packets.push({port:PORTS[Math.floor(Math.random()*PORTS.length)],head:0,len:len*(.5+Math.random()),spd:spd*(.6+.9*Math.random()),amp:.45+.55*Math.random(),jump:Math.random()<.3?.8+Math.random()*2.5:0});}
  // ---- 每顆燈的顏色 ----
  const c=[0,0,0],b0=[0,0,0],lc=[0,0,0],bolt=[0,0,0];
@@ -105,7 +114,7 @@ export function createParty({scene,glowTex,center,groundY,mobile,leds,sound}){
   const la=Math.max(b0[0],b0[1],b0[2]),lb=Math.max(r,g,b),w=ss(-.15,.15,lb-la);
   c[0]=(b0[0]+.25*r)*(1-w)+(r+.25*b0[0])*w;c[1]=(b0[1]+.25*g)*(1-w)+(g+.25*b0[1])*w;c[2]=(b0[2]+.25*b)*(1-w)+(b+.25*b0[2])*w;b0[0]=c[0];b0[1]=c[1];b0[2]=c[2];}
  function render(dt){const show=st.show;if(show){pu.base.value.set(show.tint[0],show.tint[1],show.tint[2]).multiplyScalar(.01+.1*show.gain);fu.c.value.set(show.tint[0],show.tint[1],show.tint[2]).multiplyScalar(.03+.3*show.gain);}else{pu.base.value.set(.075,.04,.19);fu.c.value.set(.16,.14,.3);}const t=st.t,K=st.K,pal=PALETTES[st.pal],cov=st.dens,idle=st.kind==='idle'||st.kind==='rest';
-  const strobeOn=!st.calm&&st.clock<st.strobe,sdim=strobeOn&&fr(st.clock*(globalThis.__SHOWX?3:9))>.5?1:0   /* 頻閃每秒最多 3 次（光敏感，里子 12/25） */,hf=st.calm?0:st.hitflash,blind=st.calm?Math.min(st.blinder,.25):st.blinder;
+  const strobeOn=!st.calm&&st.clock<st.strobe,sdim=strobeOn&&fr(st.clock*(globalThis.__SHOWX?3:9))>.5?1:!st.calm&&st.drv&&st.sdrive>.05&&fr(st.clock*3)>.5?st.sdrive:0   /* 頻閃每秒最多 3 次（光敏感，里子 12/25） */,hf=st.calm?0:st.hitflash,blind=st.calm?Math.min(st.blinder,.25):st.drv?Math.max(st.blinder,st.blindD*.85):st.blinder;
   const sw=st.sweep*1.6,smooth=st.calm?Math.min(1,dt*3):1;let lowSum=0,gR=0,gG=0,gB=0;
   for(let i=0;i<N;i++){const x=P[i*3],y=P[i*3+1],z=P[i*3+2],port=PORT[i],al=AL[i],len=LEN[i],kind=KIND[i],rnd=RND[i],s=al*len;
    c[0]=c[1]=c[2]=b0[0]=b0[1]=b0[2]=bolt[0]=bolt[1]=bolt[2]=0;
@@ -132,7 +141,7 @@ export function createParty({scene,glowTex,center,groundY,mobile,leds,sound}){
    // 6 掃描：一道光牆輪流沿左右、前後、高低掃過去
    k=K[6]*M;if(k>.001&&st.scanT<3){const cc=st.scanAx===0?(x+XR)/(2*XR):st.scanAx===1?(FIELD?(z+XR)/(2*XR):(z+1.6)/3.6):y/YR,v=Math.exp(-Math.pow((cc-st.scanT*.9)/.06,2))*Math.exp(-st.scanT*.4);addmix(k*v,VO,WH,.3);}tintLay(pal[5]);
    // 7 火花：隨機閃爍，hi-hat 越密越多
-   k=Math.max(K[7],st.sparkBoost>0?1:0);if(k>.001){const h=hash2(rnd*913+port,st.sparkSeed),dens=(.03+.4*st.hat+(st.sparkBoost>0?.3:0))*(.2+.8*cov);if(h>1-dens)addmix(k,EM,WH,.45*hash(h*77));}tintLay(pal[6]);
+   k=Math.max(K[7],st.sparkBoost>0?1:0,st.drv?st.hat*.75:0);if(k>.001){const h=hash2(rnd*913+port,st.sparkSeed),dens=((st.drv?0:.03)+(st.drv?.3:.4)*st.hat+(st.sparkBoost>0?.3:0))*(.2+.8*cov);if(h>1-dens)addmix(k,EM,WH,.45*hash(h*77));}tintLay(pal[6]);
    // 8 色塊：燈帶一段一段亂跳，小鼓時爆開
    k=Math.max(K[8]*M,st.glitchBoost>0?lit:0);if(k>.001){const h=hash2(Math.floor(s*2.5)+port*37,st.glitchSeed);if(h>.72-.45*st.snare-(st.glitchBoost>0?.25:0))addc(k,h>.97?WH:h>.85?VO:CR);}tintLay(pal[7]);
    // 太亮：整個顏色照比例縮，不要每個色版各自截掉（截掉會變白）
@@ -149,27 +158,27 @@ export function createParty({scene,glowTex,center,groundY,mobile,leds,sound}){
   st.glow[0]=gR/N;st.glow[1]=gG/N;st.glow[2]=gB/N;{let m=0;for(const sk of st.strikes)if(sk.t>0&&sk.t<1.2)m=Math.max(m,sk.amp*Math.exp(-Math.max(0,sk.t-.25)*5));st.bolt=m;}
   {const rc=strip.rc;for(let i=0;i<N;i++){const o=i*6,q=i*3;rc[o]=rc[o+3]=colA[q];rc[o+1]=rc[o+4]=colA[q+1];rc[o+2]=rc[o+5]=colA[q+2];}}geo.attributes.color.needsUpdate=true;st.flash=lowSum/(N*3);}
  // ---- 每幀 ----
- function update(dt,t){const tgt=st.on?1:0;st.k+=(tgt-st.k)*Math.min(1,dt*(st.on?.9:1.4));if(st.k<.002&&!st.on){if(pts.visible){pts.visible=false;airR.m.visible=false;fu.k.value=0;}st.low=0;st.flash=0;return;}
+ function update(dt,t,D){const drv=st.drv=!!(D&&D.on);const tgt=st.on?1:0;st.k+=(tgt-st.k)*Math.min(1,dt*(st.on?.9:1.4));if(st.k<.002&&!st.on){if(pts.visible){pts.visible=false;airR.m.visible=false;fu.k.value=0;}st.low=0;st.flash=0;return;}
   pts.visible=true;const rise=ss(.15,1,st.k);pu.rise.value=rise;pu.res.value.set(innerWidth,innerHeight);fu.k.value=st.k;fu.t.value=t;
   const sp=st.speed;st.t+=dt*sp;
-  const base=clockStep(dt),ev=source?source(st,dt,base):base;if(st.on)onEvents(ev);
-  const d=Math.exp(-dt*8);st.kick*=d;st.snare*=Math.exp(-dt*10);st.hat*=Math.exp(-dt*16);st.low*=Math.exp(-dt*5);st.lowslow+=((st.hasKick?.9:.35)-st.lowslow)*Math.min(1,dt*.8);st.orb.hit*=Math.exp(-dt/.3);
-  for(let i=1;i<=8;i++)st.K[i]+=(st.Kt[i]-st.K[i])*Math.min(1,dt/(st.clock-st.dropT<1?.3:1.6));
+  if(drv)driven(D,dt);else{const base=clockStep(dt),ev=source?source(st,dt,base):base;if(st.on)onEvents(ev);
+  const d=Math.exp(-dt*8);st.kick*=d;st.snare*=Math.exp(-dt*10);st.hat*=Math.exp(-dt*16);st.low*=Math.exp(-dt*5);st.lowslow+=((st.hasKick?.9:.35)-st.lowslow)*Math.min(1,dt*.8);}st.orb.hit*=Math.exp(-dt/.3);
+  if(!drv)for(let i=1;i<=8;i++)st.K[i]+=(st.Kt[i]-st.K[i])*Math.min(1,dt/(st.clock-st.dropT<1?.3:1.6));
   if(st.clock>(st.focusUntil||0))pick();
   for(const s of st.strikes)s.t+=dt;while(st.strikes.length&&st.strikes[0].t>3)st.strikes.shift();
   for(const p of st.packets){p.head+=p.spd*dt*(.7+.6*st.kick)*sp;if(p.jump&&p.head>p.jump){p.port=PORTS[Math.floor(Math.random()*PORTS.length)];p.head=0;p.jump=0;}}
   while(st.airQ.length&&st.clock>=Math.min(...st.airQ)){st.airQ.splice(st.airQ.indexOf(Math.min(...st.airQ)),1);airBolt(1);}airStep(dt);st.packets=st.packets.filter(p=>p.head-p.len<6);
-  st.scanT+=dt*sp;st.sweep+=dt;st.sparkBoost-=dt;st.glitchBoost-=dt;if(Math.floor(st.clock*20)!==st.sparkTick){st.sparkTick=Math.floor(st.clock*20);st.sparkSeed=Math.random()*99;}
+  st.scanT+=dt*sp;st.sweep+=dt;st.sparkBoost-=dt;st.glitchBoost-=dt;if(!drv&&Math.floor(st.clock*20)!==st.sparkTick){st.sparkTick=Math.floor(st.clock*20);st.sparkSeed=Math.random()*99;}
   while(st.flashSeq.length&&st.clock>=st.flashSeq[0]){st.flashSeq.shift();st.hitflash=1;}st.hitflash*=Math.exp(-dt*14);
-  if(st.cascade&&st.clock>=st.cascade.next){strike(1,[st.cascade.ports.pop()]);st.cascade.next=st.clock+st.cascade.gap;if(!st.cascade.ports.length)st.cascade=null;}
+  if(st.cascade&&st.clock>=st.cascade.next){strike(1,[st.cascade.ports.pop()],0,drv);st.cascade.next=st.clock+st.cascade.gap;if(!st.cascade.ports.length)st.cascade=null;}
   st.blackout=st.held.has(6)?1:0;st.blinder=0;if(st.held.has(7))st.build=Math.min(1,st.build+dt/3);if(st.held.has(0)&&st.clock>(st.nextBolt||0)){strike(1,[BOLTS[Math.floor(Math.random()*BOLTS.length)]]);st.nextBolt=st.clock+.35;}
   // 自動模式：疏密、速度跟著段落走；手動碰過 20 秒內不搶
-  if(st.auto){if(!man('dens'))st.dens+=((st.kind==='idle'?.8:st.kind==='rest'?.3:st.clock-st.dropT<2?1:.22+.7*st.I)-st.dens)*Math.min(1,dt*1.2);if(!man('speed'))st.speed+=((.8+.4*st.I)*(st.clock-st.dropT<2?1.3:1)-st.speed)*Math.min(1,dt*.5);if(!man('bright'))st.bright+=(1-st.bright)*Math.min(1,dt*.5);}
+  if(st.auto&&!drv){if(!man('dens'))st.dens+=((st.kind==='idle'?.8:st.kind==='rest'?.3:st.clock-st.dropT<2?1:.22+.7*st.I)-st.dens)*Math.min(1,dt*1.2);if(!man('speed'))st.speed+=((.8+.4*st.I)*(st.clock-st.dropT<2?1.3:1)-st.speed)*Math.min(1,dt*.5);if(!man('bright'))st.bright+=(1-st.bright)*Math.min(1,dt*.5);}
   render(dt);}
  function open(){if(st.on)return;st.airQ.length=0;st.on=true;st.clock=0;st.beat=-1;st.sec=-1;st.hb=-1;st.dropT=-99;st.strikes.length=0;st.packets.length=0;st.manual={};st.held.clear();}
  function close(){st.on=false;st.held.clear();}
  return {root,st,HITS,update,open,close,toggle(){st.on?close():open();return st.on;},hit,
   set(k,v){st.manual[k]=st.clock;if(k==='pal')st.pal=((v|0)%PALETTES.length+PALETTES.length)%PALETTES.length;else if(k==='auto')st.auto=!!v;else if(k==='calm')st.calm=!!v;else st[k]=+v;},
   setSource(fn){source=fn;},setShow(s){st.show=s;},jump(sec){st.clock=sec*SEC_BEATS*BEAT-.05;st.beat=-1;st.sec=-1;st.hb=-1;st.strobe=0;st.dropT=-99;st.flashSeq=[];st.cascade=null;st.focusUntil=0;st.nextBolt=0;for(const k in st.manual)st.manual[k]=-99;},count:N,
-  get on(){return st.on;},get k(){return st.k;},get low(){return st.low*st.k;},get flash(){return st.flash;},get strips(){return STRIPS;},get glow(){return st.glow;},get bolt(){return st.bolt*st.k;},get dropAge(){return st.clock-st.dropT;},get kind(){return st.kind;},get kickE(){return st.low;},get hatE(){return st.hat;},get beatf(){return st.clock/BEAT;},towers:leds.towers||[],get airLive(){return air.filter(b=>b.age<b.life).length;},airBolt};
+  get on(){return st.on;},get k(){return st.k;},get low(){return st.low*st.k;},get flash(){return st.flash;},get strips(){return STRIPS;},get glow(){return st.glow;},get bolt(){return st.bolt*st.k;},get dropAge(){return st.clock-st.dropT;},get kind(){return st.kind;},get kickE(){return st.low;},get hatE(){return st.hat;},get driven(){return !!st.drv;},get beatf(){return st.clock/BEAT;},towers:leds.towers||[],get airLive(){return air.filter(b=>b.age<b.life).length;},airBolt};
 }

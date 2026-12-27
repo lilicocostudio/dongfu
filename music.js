@@ -6,13 +6,13 @@ export const LIMIT={from:.8,top:.891,range:4};   // 從多大開始壓、上限�
 export const limit=x=>{const a=Math.abs(x),k=LIMIT.top-LIMIT.from;return a<=LIMIT.from?x:Math.sign(x)*(LIMIT.from+k*Math.tanh((a-LIMIT.from)/k));};
 let getBus=null;export const sharedBus=()=>getBus?getBus():null;   // {ac,out}：要跟洞府的聲音一起進限幅器的，接到 out
 export function createMusic(){
- const AC=window.AudioContext||window.webkitAudioContext;let ac=null,lim=null,master=null,fxBus=null,loopBus=null,vol=1,ducked=false,hushed=false,bgm=null,trk=null;
+ const AC=window.AudioContext||window.webkitAudioContext;let ac=null,lim=null,master=null,fxBus=null,loopBus=null,vol=1,ducked=false,hushed=false,bgm=null,trk=null,trkN=0,trkMute=false;const TB={};
  try{const v=parseFloat(localStorage.getItem('df_vol'));if(isFinite(v))vol=Math.min(1.5,Math.max(0,v));}catch(e){}
  function ctx(){if(!ac&&AC){ac=new AC();master=ac.createGain();const cp=ac.createDynamicsCompressor();cp.threshold.value=-10;cp.knee.value=6;cp.ratio.value=12;cp.attack.value=.003;cp.release.value=.2;
   {const ws=ac.createWaveShaper(),N=8192,c=new Float32Array(N+1);for(let i=0;i<=N;i++)c[i]=limit((i/N*2-1)*LIMIT.range);ws.curve=c;lim=ac.createGain();lim.gain.value=1/LIMIT.range;lim.connect(ws).connect(ac.destination);}
   master.connect(cp).connect(lim);fxBus=ac.createGain();fxBus.connect(cp);loopBus=ac.createGain();loopBus.connect(fxBus);/* 一直響的背景音（機器的穩態循環、開爐的嗡聲）另外走 loopBus：放派對歌或放送時淡出到 0，停了再淡回來（里子 12/25：「放派對歌的時候背景音一直持續很吵應該要切掉」）。單次音效和滑索聲留著，壓低一半 *//* 機器音效走自己的路：放送、開陣放音樂時洞府的 BGM 會讓路靜音，但機器啟動的聲音要照樣聽得到 */apply();}if(ac&&ac.state==='suspended')ac.resume().catch(()=>{});return ac;}
  getBus=()=>ctx()?{ac,out:lim}:null;
- function apply(){if(master){const g=master.gain,t=ac.currentTime;g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);if(ducked||hushed)g.linearRampToValueAtTime(0,t+1);else g.setTargetAtTime(vol,t,.9);/* 讓路：1 秒內線性淡到完全 0（以前是指數趨近，1 秒時還剩 6%）；回來約 2–3 秒淡入 */fxBus.gain.setTargetAtTime(vol*(ducked?.3:1),ac.currentTime,.2);/* 放歌時單次音效壓到 30%（里子 12/26） */loopBus.gain.setTargetAtTime(ducked?0:1,ac.currentTime,ducked?.35:.9);}}   // 讓路時約 1 秒淡出，回來約 2–3 秒淡入
+ function apply(){if(trk&&ac)trk.v.gain.setTargetAtTime(trkMute?0:vol,ac.currentTime,.08);if(master){const g=master.gain,t=ac.currentTime;g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);if(ducked||hushed)g.linearRampToValueAtTime(0,t+1);else g.setTargetAtTime(vol,t,.9);/* 讓路：1 秒內線性淡到完全 0（以前是指數趨近，1 秒時還剩 6%）；回來約 2–3 秒淡入 */fxBus.gain.setTargetAtTime(vol*(ducked?.3:1),ac.currentTime,.2);/* 放歌時單次音效壓到 30%（里子 12/26） */loopBus.gain.setTargetAtTime(ducked?0:1,ac.currentTime,ducked?.35:.9);}}   // 讓路時約 1 秒淡出，回來約 2–3 秒淡入
  async function load(url){const a=ctx();const buf=await (await fetch(url)).arrayBuffer();return await a.decodeAudioData(buf);}
  function start(buf,loop){const s=ac.createBufferSource();s.buffer=buf;s.loop=loop;const g=ac.createGain(),an=ac.createAnalyser();an.fftSize=2048;s.connect(g).connect(an).connect(master);s.start();return {s,g,an,t0:ac.currentTime,stop(){try{s.stop();}catch(e){}}};}
  // ---- 機器音效：audio/fx/<名字>_ignite.ogg、_loop.ogg、_off.ogg。第一次啟動才下載 ----
@@ -44,6 +44,9 @@ export function createMusic(){
   // 環境 BGM：無縫循環的 ogg
   async loop(url){const buf=await load(url);if(bgm)bgm.stop();bgm=start(buf,true);bgm.g.gain.setValueAtTime(0,ac.currentTime);bgm.g.gain.linearRampToValueAtTime(.8,ac.currentTime+3);return bgm;},stopLoop(){if(!bgm)return;const b=bgm;bgm=null;b.g.gain.setTargetAtTime(0,ac.currentTime,.25);setTimeout(()=>b.stop(),1200);},get looping(){return !!bgm;},get ducked(){return ducked;},get buses(){return master?{bgm:master.gain.value,loop:loopBus.gain.value,fx:fxBus.gain.value,vol}:null;},
   // 派對陣法曲：固定 BPM，beats 是節拍時間表（秒）。回傳的物件有 an（AnalyserNode）和 time()，給燈網當節拍來源
-  async track(url,meta){if(trk)trk.stop();const t=start(await load(url),true);trk=Object.assign(t,{meta:meta||{},time:()=>(ac.currentTime-t.t0)%t.s.buffer.duration});return trk;},stopTrack(){if(trk)trk.stop();trk=null;},
+  /* 走自己的線直接進限幅器：開陣時 BGM 會讓路（master 淡到 0），曲子不能跟著消失。lat() 是聲音送出去到聽得到的時間（藍牙可能 0.2 秒），燈要等它 */
+  async track(url,meta){const id=trkN=(trkN||0)+1,buf=TB[url]||(TB[url]=await load(url));if(id!==trkN||!ctx())return null;if(trk)trk.stop();const s=ac.createBufferSource(),g=ac.createGain(),v=ac.createGain(),t0=ac.currentTime+.05;s.buffer=buf;s.loop=true;s.connect(g).connect(v).connect(lim);g.gain.value=(meta&&meta.gain)||.63;v.gain.value=vol*(trkMute?0:1);s.start(t0);
+   trk={s,g,v,t0,meta:meta||{},time:()=>{const x=ac.currentTime-t0;return x<0?0:x%buf.duration;},stop(){const t=ac.currentTime;v.gain.cancelScheduledValues(t);v.gain.setValueAtTime(v.gain.value,t);v.gain.linearRampToValueAtTime(0,t+.5);setTimeout(()=>{try{s.stop();v.disconnect();}catch(e){}},600);}};return trk;},
+  stopTrack(){trkN=(trkN||0)+1;if(trk)trk.stop();trk=null;},get trk(){return trk;},trackMute(m){trkMute=!!m;apply();},lat(){return ac?(ac.outputLatency||ac.baseLatency||0):0;},
   get ac(){return ac;}};
 }

@@ -8,7 +8,7 @@ const API='https://w.soundcloud.com/player/api.js',PLAYER='https://w.soundcloud.
 export function createCast({onStart,onEnd,onLocal}){
  const $=id=>document.getElementById(id);let pend=0,mixes=[],cur=null,widget=null,playing=false,vol=100,lastVol=0,apiP=null,tl=null,pos0=0,at=0,bi=0;const out={beat:0,low:0,mid:0,high:0,synced:false};
  // 自架音檔（跨年現場）：audio/ny/list.json；還沒有就試 audio/ny_vocal/（只在本機預覽，公開版沒有這個資料夾）。點了才下載，用 <audio> 邊下邊播
- let locals=[],au=null,fadeT=0;const getList=d=>fetch('./'+d+'list.json').then(r=>{if(!r.ok)throw 0;return r.json();}).then(j=>(j.tracks||[]).filter(t=>t&&t.title&&/^[^\/\\]+\.ogg$/.test(t.file||'')).map(t=>({local:true,title:t.title,note:t.note||'',bpm:t.bpm||0,src:'./'+d+encodeURIComponent(t.file)})));
+ let locals=[],au=null,fadeT=0;const getList=d=>fetch('./'+d+'list.json').then(r=>{if(!r.ok)throw 0;return r.json();}).then(j=>(j.tracks||[]).filter(t=>t&&t.title&&/^[^\/\\]+\.ogg$/.test(t.file||'')).map(t=>({local:true,title:t.title,note:t.note||'',bpm:t.bpm||0,file:t.file,src:'./'+d+encodeURIComponent(t.file)})));
  getList('audio/ny/').catch(()=>getList('audio/ny_vocal/')).then(l=>{locals=l;render();}).catch(()=>{});
  const ok=u=>typeof u==='string'&&/^https:\/\/(on\.)?soundcloud\.com\/[^\s"'<>]+$/.test(u);
  fetch('./mixes.json').then(r=>r.json()).then(j=>{mixes=(Array.isArray(j)?j:j.tracks||[]).filter(m=>m&&ok(m.url)&&m.title);render();}).catch(()=>{mixes=[];render();});
