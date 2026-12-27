@@ -1,5 +1,6 @@
 // 聲音來源：麥克風（mic），或之後的自架音檔（media）。只在這台裝置上即時分析頻譜，不錄音、不存檔、不上傳。
 // read() 每幀叫一次，回傳 {on,low,mid,high（0–1，已用滑動最大值正規化）,beat（kick 之後的衰減）,kick,snare,hat（這一幀有沒有打點）}
+import {sharedBus} from './music.js';
 export function createEar(){
  const AC=window.AudioContext||window.webkitAudioContext,out={on:false,kind:'',low:0,mid:0,high:0,beat:0,kick:false,snare:false,hat:false};
  let e=null,sens=1,onChange=null;const sess=t=>{try{if(navigator.audioSession)navigator.audioSession.type=t;}catch(_){}};
@@ -14,7 +15,7 @@ export function createEar(){
   attach(ac,ac.createMediaStreamSource(stream),'mic',stream);for(const tr of stream.getAudioTracks())tr.addEventListener('ended',()=>{if(e&&e.stream===stream)stop();});
   return {ok:true,msg:'收音中'};}
  // 自架音檔：傳入 <audio> 元素（同網域或有 CORS）。聲音照常從喇叭出來，另外分一路給分析器。放送清單的「跨年現場」用這條。
- function media(el){stop();if(!el._ear){const ac=new AC(),src=ac.createMediaElementSource(el);src.connect(ac.destination);el._ear={ac,src};}   // 一個 <audio> 只能接一次，接好就留著
+ function media(el){stop();if(!el._ear){const b=sharedBus(),ac=b?b.ac:new AC(),src=ac.createMediaElementSource(el);src.connect(b?b.out:ac.destination);/* 跟洞府的聲音相加後一起過總限幅器（music.js），不然疊起來會破表 */el._ear={ac,src};}   // 一個 <audio> 只能接一次，接好就留著
   if(el._ear.ac.state==='suspended')el._ear.ac.resume().catch(()=>{});attach(el._ear.ac,el._ear.src,'file',null);return {ok:true};}
  function read(){out.kick=out.snare=out.hat=false;if(!e)return out;e.an.getByteFrequencyData(e.buf);const now=performance.now()/1000,R=[[30,150],[150,2000],[2000,10000]],v=[0,0,0],hit=[false,false,false];
   for(let i=0;i<3;i++){let s=0,n=0;for(let k=Math.max(1,Math.floor(R[i][0]/e.hz));k<=Math.min(e.buf.length-1,Math.ceil(R[i][1]/e.hz));k++){s+=e.buf[k];n++;}const raw=n?s/n/255:0;

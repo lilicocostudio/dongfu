@@ -10,25 +10,57 @@ export const SPRING={x:-4.5,z:4}, POUCH=new THREE.Vector3(-4.5,3.3,4), PALACE_Z=
 // ---------- 劍境（12/25 里子：洞府不夠大可以把腹地再擴大） ----------
 // 西側山壁外面另外挖出來的一塊谷地，用一條步道從滑索塔和裂脊之間穿過山壁接到原本的谷地。
 // realmD 回傳「離劍境範圍邊緣幾公尺」：負的在裡面，正的在外面。範圍＝一個橢圓谷地加一條步道。
-export const REALM={x:-48,z:-3,rx:21,rz:17,gate:[-16.5,-2.4],hw:3.2};
+/* 外府（里子 12/27）：劍境、大型道具、煉器坊搬到洞府外的新世界。整區照原來的相對位置平移 OX 公尺，內外用 x 分辨 */
+export const OX=800;export const worldAt=x=>x>OX/2?'out':'in';
+/* 禁制門：x、z 是門的位置，to 是從另一邊穿過來時站的位置和面向 */
+export const GATES={in:{x:-18.4,z:-2.6,ry:Math.PI/2,to:{x:-13.8,z:-2.9,yaw:-Math.PI/2}},out:{x:OX,z:-18.6,ry:0,to:{x:OX,z:-13.6,yaw:Math.PI}}};
+export const REALM={x:OX-48,z:-3,rx:21,rz:17,gate:[OX-16.5,-2.4],hw:3.2};
 export function realmD(x,z){const R=REALM,e=(Math.hypot((x-R.x)/R.rx,(z-R.z)/R.rz)-1)*R.rz;const x0=R.x+R.rx-3,x1=R.gate[0],cx=Math.max(x0,Math.min(x1,x)),c=Math.hypot(x-cx,z-R.gate[1])-R.hw;return Math.min(e,c);}
 // ---------- terrain ----------
 /* 里子 12/26：「有些管子穿過山壁了 把山壁讓開」→ 鋰烯殿兩側（z -34…-43）的山壁往外退到 |x| 33.5 以外（殿體最外側的管子到 32.6），管子和山壁之間留 1 m 左右 */
 export const corridor=(x,z)=>{const hw=7+Math.max(0,-z-16)*.7,c=(1-sm(hw-3,hw+3,Math.abs(x)))*sm(-7,-13,z),nt=(1-sm(33.5,37.5,Math.abs(x)))*sm(-31,-34.5,z)*(1-sm(-43,-46,z));return Math.max(c,nt);};
-export function H(x,z){
+export function H(x,z){if(x>OX/2)return HO(x-OX,z);
  const d=Math.hypot(x/23,(z-2)/21),n=fbm(x*.08,z*.08);
  let hv=.35*(fbm(x*.15,z*.15)-.5)+24*sm(.8,1.12,d)*(.7+.6*n);
  hv-=.3*(1-sm(2.5,4,Math.hypot(x-SPRING.x,z-SPRING.z)));
  hv-=.55*(1-sm(3.5,5.6,Math.hypot(x-POND.x,z-POND.z)));
  const c=corridor(x,z),wl=-.5+.9*fbm(x*.12,z*.12,5)+.35*Math.abs(vnoise(x*.4,z*.4)-.5);
  const h0=hv*(1-c)+wl*c,pk=1-sm(6.5,10,Math.hypot(x-LIXI.x,z-LIXI.z));const hm=h0>wl?h0+(wl-h0)*pk:h0;
- if(x>-12)return hm;const rk=1-sm(-.5,6,realmD(x,z));if(rk<=0)return hm;const fl=.3*(fbm(x*.15,z*.15)-.5);return hm>fl?hm+(fl-hm)*rk:hm;}
+ return hm;}
+// ---------- 外府的地形（座標是外府自己的：草地中心 0,0；劍境在西邊 -48,-3） ----------
+export const trailDist=(TR,x,z)=>{let m=1e9;for(const T of TR)for(let i=0;i<T.length-1;i++){const ax=T[i][0],az=T[i][1],bx=T[i+1][0]-ax,bz=T[i+1][1]-az,t=Math.max(0,Math.min(1,((x-ax)*bx+(z-az)*bz)/(bx*bx+bz*bz))),d=Math.hypot(x-ax-bx*t,z-az-bz*t);if(d<m)m=d;}return m;};
+const ringPts=[];for(let i=0;i<=20;i++){const a=i/20*Math.PI*2-Math.PI/2;ringPts.push([Math.cos(a)*10.5,6+Math.sin(a)*10.5]);}
+export const TRAILS_OUT=[
+ [[0,-16.5],[0,-4.5]],                                     // 禁制門 → 草地
+ ringPts,                                                  // 繞信標塔一圈，展品圍在外面
+ [[8.6,0],[10.6,-1.4],[12.47,-2.08]],                      // → 煉器坊門口
+ [[-6,-2.6],[-17,-2.6],[-27,-2.6]]];                       // → 劍境牌樓
+/* 離「平地範圍」邊緣幾公尺：負的在裡面。平地＝草地橢圓＋過渡岩坡＋劍境 */
+const passD=(x,z)=>Math.hypot(x-Math.max(-34,Math.min(-14,x)),z+2.4)-8;
+export const outD=(x,z)=>Math.min((Math.hypot(x/27,(z-4.5)/24)-1)*24,passD(x,z),realmD(x+OX,z));
+/* 0＝草地，1＝岩石荒地；中間用雜訊咬出不規則的邊 */
+export const rockK=(x,z)=>sm(-15,-29,x+7*(fbm(x*.11+3,z*.11,3)-.45));
+/* 劍境裡要保持平的地方（舞台、展台、取劍點）：[x,z,半徑] */
+const PADS=[[-37,5.6,5.2],[-45.5,-11.4,5.2],[-54,5.6,5.2],[-60,-12,3.6],[-64,-6,3.6],[-65,.5,3.6],[-61.5,6.5,3.6],[-56,-3,4.2],[-60,2,1.5]];
+/* 洞府那座山的外側：禁制門後面一整面一層一層往後退的岩壁（Mac 12/27）。門前後各 4 公尺保持平整，門框才接得上 */
+export const cliffK=(x,z)=>z>-18.5?0:1-sm(25,36,Math.abs(x+1));
+function cliff(x,z){const ax=Math.abs(x+1);if(z>-18.5||ax>36)return 0;const t=-19.9-3.4*fbm(x*.13+7,3.3,3)*sm(3.5,9,Math.abs(x))-10*sm(14,36,ax)-z;if(t<-1.5)return 0;let h=0;for(let i=0;i<6;i++){const o=i*2.1+1.5*(vnoise(x*.3+i*9.1,i*3.7)-.5)*(i?1:sm(3,7,Math.abs(x)));let c=(i?5.6:6.4)*(.75+.5*vnoise(x*.09+i*5.3,i*7.1));if(!i)c+=Math.max(0,7.6-c)*(1-sm(4.5,8,Math.abs(x)));/* 門正後方這一層至少 7.6 公尺，蓋過石拱（頂約 6.3） */h+=c*sm(o,o+1,t);}return h*(1-sm(20,36,ax));}
+const terr=(h,s)=>{const q=h/s,f=Math.floor(q);return (f+sm(.5,1,q-f))*s;};
+export function HO(x,z){const n=fbm(x*.08,z*.08),D=outD(x,z),rk=rockK(x,z),rg=1-Math.abs(2*fbm(x*.16+11,z*.16,3)-.9);
+ let h=.45*(fbm(x*.12,z*.12)-.5)+1.1*Math.exp(-(((x+24)/6)**2))*sm(3,-3,passD(x,z)-2);          // 過渡帶微微隆起
+ /* 荒地：沙丘和岩脊的起伏，舞台、展台和步道附近是平的 */
+ if(rk>0){let k=rk*sm(1.5,4.5,trailDist(TRAILS_OUT,x,z));for(const p of PADS)k*=sm(p[2],p[2]+3,Math.hypot(x-p[0],z-p[1]));if(k>0)h+=k*(2.1*(fbm(x*.14+4,z*.14,3)-.42)+.55*Math.pow(1-Math.abs(2*vnoise(x*.32+1,z*.32)-1),3));}
+ /* 邊緣：草地是緩丘；荒地是高低不一、分層的斷崖，有缺口看得到遠處的石柱 */
+ const a=Math.atan2(z+3,x+48),v=.3+1.45*fbm(Math.cos(a)*1.9+5,Math.sin(a)*1.9+5,3);
+ let e=sm(-.5,8,D)*((2.6+3.2*n)*(1-rk)+(6+6*n+2.5*rg)*v*rk);e+=sm(9,46,D)*(9+20*fbm(x*.03+2,z*.03,3))*(1-.55*rk);
+ if(rk>0&&D>0)e+=(terr(e,3.1)-e)*.8*rk;h+=e;
+ const w=(1-sm(.62,1,Math.hypot((x-39)/24,(z+3)/27)))*sm(18.5,27,x);h+=17*w*(.85+.3*n);                             // 煉器坊背後的山
+ return Math.max(h,cliff(x,z));}
 /* 步道（里子 12/26：「可以直接清」→ 沿出生點往鋰烯殿、劍境、煉器坊、谷地滑索站的路線把草清掉，做成真的步道）。
    四條線都從龍椅前面的岔口出發，繞開會擋人的法寶（霜龍、仿星器、滑索台、龍椅）。步道上不長草、不長晶花、不放石頭；地面換成踩實的土色，再鋪一排不規則的石板。 */
 export const TRAILS=[
  [[0,16.5],[-.6,13],[0,9],[.5,-4],[2.7,-9],[2.7,-13],[0,-17],[0,-24.5]],          // 出生點 → 鋰烯殿
- [[-.5,8.5],[-6.5,6.5],[-6.8,1],[-9.5,-3],[-13,-4.2],[-17,-2.8],[-27,-2.6]],     // → 劍境牌樓（經過滑索台的階梯口）
- [[.8,8],[8.9,-1.65],[12.47,-2.08]],                                             // → 煉器坊門口
+ [[-.5,8.5],[-6.5,6.5],[-6.8,1],[-9.5,-3],[-13,-3.4],[-17.4,-2.6]],     // → 禁制門（經過滑索台的階梯口）
  [[0,10.5],[4,10.2],[8.5,13],[11.56,12.27]]];                                    // → 谷地滑索站
 export const trailD=(x,z)=>{let m=1e9;for(const T of TRAILS)for(let i=0;i<T.length-1;i++){const ax=T[i][0],az=T[i][1],bx=T[i+1][0]-ax,bz=T[i+1][1]-az,t=Math.max(0,Math.min(1,((x-ax)*bx+(z-az)*bz)/(bx*bx+bz*bz))),d=Math.hypot(x-ax-bx*t,z-az-bz*t);if(d<m)m=d;}return m;};
 export const trail=(x,z)=>1-sm(1.0,2.1,trailD(x,z));
@@ -46,7 +78,6 @@ export function buildTerrain(){
   const rustN=sm(.52,.7,fbm(x*.21+9.,z*.21,3));const waste=new THREE.Color().setRGB(.028+.02*n+.13*rustN,.026+.018*n+.045*rustN,.028+.016*n+.012*rustN);
   c.copy(grass).lerp(rock,Math.max(sm(.75,.95,d),sm(.5,1.6,slope)));c.lerp(waste,cc);
   {const tk=trail(x,z);if(tk>0){const m=fbm(x*1.1+4,z*1.1,3);c.lerp(new THREE.Color().setRGB(.24+.08*m,.225+.075*m,.195+.065*m),tk*.85*(1-cc*.7));}}   /* 步道：踩實的土，比草地亮一點、灰一點，邊緣是漸層 */
-  if(x<-12){const rd=realmD(x,z);if(rd<3){/* 劍境的地面：冷色的石板地，不長草 */const st=new THREE.Color().setRGB(.03+.022*n,.038+.024*n,.06+.034*n);c.lerp(st,(1-sm(-1.5,3,rd))*(1-sm(.6,2.2,slope))*sm(-14,-19,x));}}
   col[i*3]=c.r;col[i*3+1]=c.g;col[i*3+2]=c.b;}
  g.setAttribute('color',new THREE.BufferAttribute(col,3));g.computeVertexNormals();
  return new THREE.Mesh(g,southFill(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,metalness:0})));}

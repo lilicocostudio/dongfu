@@ -4,17 +4,22 @@
 export const KEY='df_play',VER=1;
 export const QUOTE='https://lilicocostudio.github.io/quote?src=dongfu';
 
-// 分頁：四頁。鋰烯殿內部 12/26 取消，大鋰烯併進外場大型。紀錄只認法寶 id，不記區域，之後改分法不用搬紀錄。FINAL=false 會退回只有一頁。
+// 分頁：四頁，照內外兩個世界分（里子 12/27）：洞府一頁，外府照草原、煉器坊、劍境分三頁。分頁名要短，手機才放得下；外府那三頁在分頁列上圈成一組，上面一個小字「外府」（GROUP），不用每頁重複寫（Mac 12/27）。紀錄只認法寶 id，不記區域，之後改分法不用搬紀錄。FINAL=false 會退回只有一頁。
+// 每一頁只能放同一個世界的法寶（relics.json 的 world 欄位）；tools/playdata.mjs 會檢查。
 export const FINAL=true;
 export const AREAS=[
- {id:'field',name:'外場大型',ids:['lixi1','dragon','throne','jasmine','beacon','pipewall','zipline','kexing','lieji','memory']},
- {id:'tech',name:'科技區',ids:['tokamak','stellarator','cockpit']},
- {id:'realm',name:'劍境',ids:['sword','sword_a','sword_b','sword_c','asura','dagger','flame','pestle']},
- {id:'forge',name:'煉器工房',ids:['ritual','armor','badge','clip','case','claw','censer','spectro','token']}];
+ {id:'field',name:'洞府',world:'in',ids:['lixi1','dragon','kexing','lieji','zipline']},
+ {id:'meadow',name:'草原',world:'out',ids:['throne','jasmine','stellarator','cockpit','beacon','memory','pipewall','tokamak']},
+ {id:'forge',name:'煉器坊',world:'out',ids:['ritual','armor','badge','clip','case','claw','censer','spectro','token']},
+ {id:'realm',name:'劍境',world:'out',ids:['sword','sword_a','sword_b','sword_c','asura','dagger','flame','pestle']}];
 
-// 快速導覽的順序：從出生點旁邊開始，谷地繞一圈，再進煉器坊，最後到劍境。沒列到的公開法寶排在最後
-export const TOUR=['throne','jasmine','stellarator','cockpit','kexing','beacon','memory','pipewall','zipline','dragon','lixi1','lieji','tokamak','ritual','token','badge','armor','clip','case','claw','censer','spectro','sword','sword_a','sword_b','sword_c','asura','flame','pestle','dagger'];
-export function tourOrder(items){const L=items.filter(x=>x&&x.id&&!x.pending),by=new Map(L.map(x=>[x.id,x])),out=TOUR.map(i=>by.get(i)).filter(Boolean);for(const x of L)if(!TOUR.includes(x.id))out.push(x);return out;}
+// 快速導覽的順序：先把洞府走完（從出生點往殿前），再到外府：禁制門出來的草地繞一圈 → 煉器坊 → 劍境。只換一次世界，不來回跳。沒列到的公開法寶排在自己那個世界的最後
+export const GROUP={out:'外府'};
+export const TOUR=['zipline','lieji','kexing','dragon','lixi1','pipewall','beacon','stellarator','cockpit','jasmine','throne','memory','ritual','token','badge','armor','clip','case','claw','censer','spectro','tokamak','sword_a','sword_b','pestle','sword_c','dagger','sword','flame','asura'];
+const wOf=x=>x.world==='out'?'out':'in';
+export function tourOrder(items){const L=items.filter(x=>x&&x.id&&!x.pending),by=new Map(L.map(x=>[x.id,x])),out=TOUR.map(i=>by.get(i)).filter(Boolean);for(const x of L)if(!TOUR.includes(x.id))out.push(x);
+ /* 保險：就算上面的順序寫錯、或法寶之後搬了家，也照世界分成兩段（同一段裡維持原順序） */
+ return [...out.filter(x=>wOf(x)==='in'),...out.filter(x=>wOf(x)==='out')];}
 
 // 名稱和工法照 LILICOCO 官網作品集（12/26 對過）。kind＝官網的分類，spec＝官網的工法那一行。
 // 官網沒列的作品不寫客戶名，只寫東西本身；說明用圖鑑自己的，不沿用玉簡裡的內部備註。
@@ -37,14 +42,19 @@ const OWN={
  censer:{text:'影視道具：玉質檀香爐，實物約 6 × 6 × 15 公分。3D 建模、列印、塗裝做舊。'},
  dagger:{name:'Netflix《乩身》盤龍劍',kind:'影視特殊道具',spec:'3D 數位雕刻 × 列印白胚',text:'亮黑的握柄和護手，深藍的龍身盤在護手上，波浪形的刀身是亮面鋼。'},
  flame:{text:'影視道具。刀身做成一道道火舌，護手是古銅金。'}};
-// 圖鑑照片（里子 12/27）：有實物照的用實物照；沒有的用洞府裡的模型截圖（tools/codexshots.mjs 產生），卡片上標「模型」。
-// 都是 webp、長邊 800 以內、每張 80 KB 以內；打開那一件的卡片才載入。新增實物照：放進 img/，在 REAL 加一行。
-// 實物照逐張看過：畫面裡不能有客戶 logo 或 IP 名稱。
-const REAL={asura:'img/asura.webp',ritual:'img/ritual.webp'};
-export function photoOf(it){if(!it||it.pending)return null;return REAL[it.id]?{src:REAL[it.id],model:false}:{src:'img/codex/'+it.id+'.webp',model:true};}
+// 圖鑑照片（里子 12/27：「洞府的那些道具說明要附上真實作品完工照片這樣才能與真實世界有所連結」）：第一張放完工實拍、標「實體作品」，洞府裡的模型截圖（tools/codexshots.mjs）排第二張、標「模型」；沒有實拍的只有模型截圖。
+// 實拍：官網作品集和里子作品集資料夾的成品照，tools/realphotos.mjs 轉成 webp、長邊 1200 以內、150 KB 以內，放 img/real/，在 REAL 加一行。模型截圖長邊 800、80 KB 以內。都是打開那一件的卡片才載入。
+// 實拍逐張看過：畫面裡不能有客戶 logo、IP 名稱、人臉、個資。渲染圖、AI 修過背景的主視覺都不算實拍；白胚要標「實體白胚」，不能標「實體作品」。
+export const REAL=Object.fromEntries(['lixi1','dragon','throne','jasmine','beacon','ritual','pestle','token','badge','clip','armor','asura','flame','spectro','case','dagger'].map(i=>[i,'img/real/'+i+'.webp']));
+// 還沒上色的白胚（Mac 12/27：盤龍劍先用白胚照、標「實體白胚」，之後有完工照再換）
+export const BLANK=['dagger'];
+// 還沒有實體的標清楚（Mac 12/27）
+const DOING='3D 設計・實體製作中',IDEA='原創設計・尚未實體化';
+export const STATE={sword:DOING,stellarator:DOING,tokamak:DOING,sword_a:IDEA,sword_b:IDEA,sword_c:IDEA,cockpit:IDEA,pipewall:IDEA,zipline:IDEA,kexing:IDEA,lieji:IDEA,memory:IDEA};
+export function photosOf(it){if(!it||it.pending)return [];return [...(REAL[it.id]?[{src:REAL[it.id],model:false,tag:BLANK.includes(it.id)?'實體白胚':'實體作品'}]:[]),{src:'img/codex/'+it.id+'.webp',model:true}];}
 // 保險：之後新增的法寶如果說明裡帶書名號、又沒在上面寫好官網寫法，整句先拿掉
 const safe=s=>(String(s||'').match(/[^。]+。?/g)||[]).filter(x=>!/[《》]/.test(x)).join('');
-export function entry(it){const o=OWN[it.id]||{};return {id:it.id,name:o.name||it.name,en:it.en||'',kind:o.kind||'',spec:o.spec||'',year:/待/.test(it.year||'')?'':it.year||'',text:o.text||safe(it.note)};}
+export function entry(it){const o=OWN[it.id]||{};return {id:it.id,name:o.name||it.name,en:it.en||'',kind:o.kind||'',spec:o.spec||'',year:/待/.test(it.year||'')?'':it.year||'',text:o.text||safe(it.note),state:REAL[it.id]?'':STATE[it.id]||''};}
 
 // 隨身法寶：不算在作品件數裡
 export const CARRY=[{id:'fly',title:'層羽御劍',en:'LAYERED PLUME · FLIGHT',text:'在劍境盡頭取得的層羽劍影，踩著它就能在洞府裡飛。原作「原創大劍・層羽」還在劍境的展台上。',clue:'劍境盡頭有一把發光的劍'}];
@@ -70,5 +80,5 @@ export function createStore(ls){let st=blank(),ok=true;const read=()=>{const t=l
 
 // 公開的法寶分到各頁；沒列在 AREAS 的放最後一頁「其他」，不會消失
 export function pages(items,final=FINAL){const L=items.filter(x=>x&&x.id&&!x.pending);if(!final)return [{id:'all',name:'全部',items:L}];
- const by=new Map(L.map(x=>[x.id,x])),out=AREAS.map(a=>({id:a.id,name:a.name,items:a.ids.map(i=>by.get(i)).filter(Boolean)}));const used=new Set(AREAS.flatMap(a=>a.ids)),rest=L.filter(x=>!used.has(x.id));if(rest.length)out.push({id:'other',name:'其他',items:rest});return out.filter(p=>p.items.length);}
+ const by=new Map(L.map(x=>[x.id,x])),out=AREAS.map(a=>({id:a.id,name:a.name,world:a.world,items:a.ids.map(i=>by.get(i)).filter(Boolean)}));const used=new Set(AREAS.flatMap(a=>a.ids)),rest=L.filter(x=>!used.has(x.id));if(rest.length)out.push({id:'other',name:'其他',items:rest});return out.filter(p=>p.items.length);}
 export function progress(list,seen){const n=list.filter(x=>seen[x.id]).length;return {n,total:list.length,full:list.length>0&&n===list.length};}

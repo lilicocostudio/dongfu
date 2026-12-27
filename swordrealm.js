@@ -3,23 +3,26 @@
 // 規矩：這個檔不加任何燈（全場固定 21 盞），亮的東西全部用自發光材質和加色貼片。
 // 舞台的尺寸、時間表抄自 raw/大劍三舞台/ 的兩份 json（原始單位是公尺、Z 朝上；這裡用 P() 換成 three 的 Y 朝上）。
 import * as THREE from 'three';
-import {H,REALM,rng,sm} from './world.js';
+import {H,REALM,OX,rng,sm} from './world.js';
 import {JIAN,JING,strokeRibbon} from './brush.js';
 
 export const STAGE_S=2.4;   // 舞台整組放大倍率：原始的劍高 1.8 公尺，洞府裡的大劍約 4.5 公尺；一座舞台直徑約 9.6 公尺
 // 三座舞台和兵器區的位置（世界座標 x、z）和朝向（ry：舞台正面朝步道）
 export const SPOTS={A:{x:-37,z:5.6,ry:Math.PI},B:{x:-45.5,z:-11.4,ry:0},C:{x:-54,z:5.6,ry:Math.PI},armory:{x:-63,z:-3},ichor:{x:-60,z:-12},ember:{x:-64,z:-6},rite:{x:-65,z:.5},night:{x:-61.5,z:6.5},gate:{x:-18.5,z:REALM.gate[1]}};
+for(const k in SPOTS)SPOTS[k].x+=OX;   // 劍境在外府（12/27）：上面寫的是外府自己的座標
 const P=(x,y,z)=>new THREE.Vector3(x,z,-y);
 const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
 
 function jitter(geo,r,amt){const p=geo.attributes.position,seen=new Map();for(let i=0;i<p.count;i++){const k=p.getX(i).toFixed(3)+','+p.getY(i).toFixed(3)+','+p.getZ(i).toFixed(3);let d=seen.get(k);if(!d){d=[(r()-.5)*amt,(r()-.5)*amt,(r()-.5)*amt];seen.set(k,d);}p.setXYZ(i,p.getX(i)+d[0],p.getY(i)+d[1],p.getZ(i)+d[2]);}geo.computeVertexNormals();return geo;}
 function glowTexture(){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),g=x.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.25,'rgba(255,255,255,.55)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,128,128);return new THREE.CanvasTexture(c);}
+/* 劍境搬到白天的外府（12/27）：夜裡用來撐場面的霧幕、低霧、雪地自發光，在陽光下會變成一片灰白，照這幾個倍率壓下來 */
+const DAYK={back:.28,fog:.4,snowglow:.03,groundglow:.02};
 // 背景霧幕：舞台後面一片半圓的漸層（下濃上淡），代替短片裡的背景牆和體積霧
-function backdrop(col,a,R=2.7,h=3.4){const m=new THREE.Mesh(new THREE.CylinderGeometry(R,R,h,28,1,true,Math.PI*.5+.35,Math.PI-.7),new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms:{c:{value:new THREE.Color(col)},a:{value:a}},
+function backdrop(col,a,R=2.7,h=3.4){const m=new THREE.Mesh(new THREE.CylinderGeometry(R,R,h,28,1,true,Math.PI*.5+.35,Math.PI-.7),new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms:{c:{value:new THREE.Color(col)},a:{value:a*DAYK.back}},
   vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader:'varying vec2 v;uniform vec3 c;uniform float a;void main(){float e=smoothstep(0.,.18,v.x)*smoothstep(1.,.82,v.x);float y=pow(1.-v.y,1.6);gl_FragColor=vec4(c,a*e*y);}'}));m.position.y=h/2;m.renderOrder=-1;return m;}
 // 低霧：幾片貼地的柔邊霧片
-function fogCards(col,n,r,a){const g=new THREE.Group(),rr=rng(77);const mat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms:{c:{value:new THREE.Color(col)},a:{value:a},t:{value:0}},
+function fogCards(col,n,r,a){const g=new THREE.Group(),rr=rng(77);const mat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms:{c:{value:new THREE.Color(col)},a:{value:a*DAYK.fog},t:{value:0}},
   vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader:'varying vec2 v;uniform vec3 c;uniform float a,t;void main(){vec2 q=v-.5;float d=length(q)*2.;float n=.6+.4*sin(q.x*9.+t*.3)*sin(q.y*7.-t*.2);gl_FragColor=vec4(c,a*n*smoothstep(1.,.2,d));}'});
  for(let i=0;i<n;i++){const m=new THREE.Mesh(new THREE.PlaneGeometry(r*(1.2+rr()),r*(1.2+rr())),mat);m.rotation.x=-Math.PI/2;m.position.set((rr()-.5)*r,.06+i*.07,(rr()-.5)*r);m.rotation.z=rr()*6;g.add(m);}g.userData.mat=mat;return g;}
@@ -53,15 +56,15 @@ function stageA(lite,gt){const g=new THREE.Group(),r=rng(11);
 
 // ---------- A 霜（正式用這一版，里子 12/25 定）：用大劍分頁匯出的 stage_A.glb；上面的程式幾何版只在網址加 ?stageglb=0 時拿來對照 ----------
 // glb 裡的 25 盞點光、整把大劍、40×40 的雪地和背景牆都拿掉（燈數固定 21，大劍用洞府自己的那一把）；亮度靠雪岩、地面、霧自己發白光
-function stageAglb(lite,gt,env,loader,q){const g=new THREE.Group(),sg=+(q.get('snowglow')??.3),gg=+(q.get('groundglow')??.32),RK=+(q.get('rock')??1.5);   /* 1.8 倍會溢出六角台面、把冰柱埋掉，1.5 倍剛好填滿 */
- const cap=new THREE.Mesh(new THREE.CylinderGeometry(1.93,1.93,.02,6),new THREE.MeshStandardMaterial({color:0xe6eef6,roughness:.95,emissive:0xc4d8ea,emissiveIntensity:gg}));cap.position.y=.005;g.add(cap);
+function stageAglb(lite,gt,env,loader,q){const g=new THREE.Group(),sg=+(q.get('snowglow')??DAYK.snowglow),gg=+(q.get('groundglow')??DAYK.groundglow),RK=+(q.get('rock')??1.5);   /* 1.8 倍會溢出六角台面、把冰柱埋掉，1.5 倍剛好填滿 */
+ const cap=new THREE.Mesh(new THREE.CylinderGeometry(1.93,1.93,.02,6),new THREE.MeshStandardMaterial({color:0x8296a8,roughness:.8,emissive:0xc4d8ea,emissiveIntensity:gg}));cap.position.y=.005;g.add(cap);
  const fog=fogCards(0xe8f4ff,lite?2:4,3.2,.16);g.add(fog);g.add(backdrop(0xc4dcee,.42));
  const pillars=[],minis=[],glow=[];let snow=null;
  loader.load('./models/stage_A.glb',gl=>{const sc=gl.scene,kill=[];sc.updateMatrixWorld(true);
   sc.traverse(o=>{if(o.isLight)kill.push(o);});for(const o of sc.children)if(/^(大劍|背景牆|雪地)/.test(o.name))kill.push(o);for(const o of kill)o.parent&&o.parent.remove(o);
   const bx=new THREE.Box3(),c=new THREE.Vector3();
   for(const o of [...sc.children]){const ms=[];o.traverse(m=>{if(m.isMesh)ms.push(m);});if(!ms.length)continue;const nm=ms[0].material.name;
-   if(nm==='雪岩'){/* 岩堆放大，填滿台面（里子 12/25 定的，約 1.8 倍） */o.position.multiplyScalar(RK);o.scale.multiplyScalar(RK);for(const m of ms){if(!snow){snow=m.material;snow.emissive.set(0xffffff);snow.emissiveMap=snow.map;snow.emissiveIntensity=sg;}m.material=snow;}}
+   if(nm==='雪岩'){/* 岩堆放大，填滿台面（里子 12/25 定的，約 1.8 倍） */o.position.multiplyScalar(RK);o.scale.multiplyScalar(RK);for(const m of ms){if(!snow){snow=m.material;snow.color.multiplyScalar(.62);snow.emissive.set(0xffffff);snow.emissiveMap=snow.map;snow.emissiveIntensity=sg;}m.material=snow;}}
    else if(nm==='樹脂冰柱'){bx.setFromObject(o).getCenter(c);const mat=ms[0].material.clone();mat.depthWrite=false;mat.envMap=env;mat.opacity=.4;for(const m of ms)m.material=mat;pillars.push({mat,t0:2.9+.647*c.x});   }   /* 柱底不放光斑：地面已經是發白的雪地，加色光斑會被地面切出一條平邊 */
    else if(nm==='樹脂小劍'||/^懸浮小劍/.test(o.name)){const mat=ms.find(m=>m.material.name==='樹脂小劍')?.material.clone();if(mat){mat.depthWrite=false;for(const m of ms)if(m.material.name==='樹脂小劍')m.material=mat;}
     const pv=new THREE.Group();pv.position.copy(o.position);o.position.set(0,0,0);sc.add(pv);pv.add(o);const i=minis.length;minis.push({pv,mat,y0:pv.position.y,ts:[2.4,2.78,3.16,3.54][i%4],t0:[2.6,3.05,3.5,3.95][i%4]});}

@@ -3,7 +3,8 @@
 import {V,C} from './flysword_geo.js';
 import {REACH} from './eggs_data.js';
 import {bladeMaterial,kindOf} from './flyblade.js';
-export const SPOT=[-60,2];   // 魔杵側後方、大劍和匕首兩座展台前面的空地（離魔杵 6.4 公尺；從步道看過去偏在魔杵左邊，光柱不疊在它上面，里子 12/26）
+import {OX} from './world.js';
+export const SPOT=[OX-60,2];   // 魔杵側後方、大劍和匕首兩座展台前面的空地（離魔杵 6.4 公尺；從步道看過去偏在魔杵左邊，光柱不疊在它上面，里子 12/26）
 export const CAP={desk:58,phone:24};   // 手機空中模型用量實測最高 70 MB（12/26，模擬 iPhone）
 // 站在劍上（里子 12/27：「劍太擋畫面了 露一點點有透視的劍尖就好 像真的站在上面一樣」）：劍平躺在眼睛正下方 1.6 m、劍尖朝前，劍尖停在畫面下緣往上 13.5% 的地方。
 // 看的角度變了就跟著鏡頭俯仰，往下看也不會佔到畫面中間；抬頭超過 0.2 弧度後留在原處，自然離開畫面

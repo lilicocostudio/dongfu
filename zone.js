@@ -1,9 +1,9 @@
 // 分區（里子 12/26）：魔杵在劍境盡頭的展台、科技區的地面光線。不加燈，全部自發光。
 import * as THREE from 'three';
-import {H} from './world.js';
-export const PESTLE={x:-56,z:-3};
+import {H,OX} from './world.js';
+export const PESTLE={x:OX-56,z:-3};
 /* 科技區光線走的路：谷地中間的仿星器和座艙 → 跨過水池 → 煉器坊正面（托卡馬克嵌在它的外牆上） */
-export const TECH=[[-.3,4.6],[3.2,5],[6.6,3.9],[9,1.6],[10.6,-.9]];
+export const TECH=[[-13.9,11.2],[-10.6,1.6],[-6,-3.2],[1,-5],[7,-3.4],[10.6,-1.6]].map(p=>[p[0]+OX,p[1]]);
 function pestleStage(){const g=new THREE.Group(),R=3.1;let y=-9;for(let i=0;i<8;i++)y=Math.max(y,H(PESTLE.x+Math.cos(i*.785)*R,PESTLE.z+Math.sin(i*.785)*R));g.position.set(PESTLE.x,y,PESTLE.z);
  const dark=new THREE.MeshStandardMaterial({color:0x0d1016,roughness:.7,metalness:.5}),lit=new THREE.MeshBasicMaterial({color:0xb4c4ea,fog:false}),dim=new THREE.MeshBasicMaterial({color:0x4a587c,fog:false});
  for(const [r,h,yy] of [[R,.22,.06],[R*.78,.22,.26],[R*.56,.2,.46]]){const b=new THREE.Mesh(new THREE.CylinderGeometry(r,r+.1,h,8),dark);b.position.y=yy;b.rotation.y=Math.PI/8;g.add(b);const e=new THREE.Mesh(new THREE.TorusGeometry(r,.022,4,8),r===R?dim:lit);e.rotation.x=Math.PI/2;e.rotation.z=Math.PI/8;e.position.y=yy+h/2+.01;g.add(e);}

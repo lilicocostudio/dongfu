@@ -22,6 +22,7 @@
  },
  {
   "id": "stellarator",
+  "world": "out",
   "name": "仿星器",
   "en": "STELLARATOR · W7-X",
   "year": "2026",
@@ -29,22 +30,24 @@
   "glb": "models/stellarator.glb",
   "tone": "#d98a4e",
   "pos": [
-   -3.8,
-   3.6
+   -16.5,
+   13
   ],
   "size": 6,
-  "float": 8.2,
+  "ped": true,
+  "float": 2.2,
   "pending": false,
   "power": "stel",
   "snd": "stel",
   "hitBox": [
    3.4,
    4.2,
-   9.3
+   3.3
   ]
  },
  {
   "id": "sword",
+  "world": "out",
   "name": "大劍",
   "en": "GREATSWORD",
   "year": "2026",
@@ -74,6 +77,7 @@
  },
  {
   "id": "tokamak",
+  "world": "out",
   "name": "托卡馬克核融合 AI 資料中心",
   "en": "TOKAMAK FUSION · AI DATA CENTER",
   "year": "2026",
@@ -124,6 +128,7 @@
  },
  {
   "id": "cockpit",
+  "world": "out",
   "name": "原創科幻座艙",
   "en": "ORIGINAL COCKPIT",
   "year": "2026",
@@ -131,8 +136,8 @@
   "glb": "models/cockpit.glb",
   "tone": "#6fa8c9",
   "pos": [
-   -3.8,
-   3.6
+   -9.5,
+   22
   ],
   "size": 6.5,
   "pending": false,
@@ -142,6 +147,7 @@
  },
  {
   "id": "throne",
+  "world": "out",
   "name": "冰龍王座",
   "en": "ICE DRAGON THRONE",
   "year": "2025",
@@ -149,14 +155,14 @@
   "glb": "models/throne.glb",
   "tone": "#8fd0ff",
   "pos": [
-   1.95,
-   13.35
+   15.5,
+   19.5
   ],
   "size": 7,
   "pending": false,
   "env": 1.6,
   "emis": 0.5,
-  "rot": 3.1416,
+  "rot": -2.7036,
   "explode": true,
   "kit": {
    "names": {
@@ -215,6 +221,7 @@
  },
  {
   "id": "pipewall",
+  "world": "out",
   "emisCap": 3.2,
   "name": "第九汲站 · 管線牆",
   "en": "PIPE WALL · INTERACTIVE PUZZLE",
@@ -223,10 +230,27 @@
   "glb": "models/pipewall.glb",
   "tone": "#58d6c8",
   "pos": [
-   -12.5,
-   11
+   -14,
+   -10
   ],
-  "size": 6,
+  "size": 3.745,
+  "cut": "電源線",
+  "base": 0.25,
+  "rise": 0.035,
+  "nudge": {
+   "說明牌": 0.032
+  },
+  "posts": "牆",
+  "arm": "零件架",
+  "lift": 0,
+  "dist": 5.4,
+  "block": 2.1,
+  "clear": 2.28,
+  "hitBox": [
+   1.95,
+   2.5,
+   1.47
+  ],
   "pending": false,
   "explode": true,
   "play": "wall"
@@ -241,8 +265,8 @@
   "glb": "models/zipline.glb",
   "tone": "#8fe0d0",
   "pos": [
-   -12.5,
-   1
+   -10.5,
+   11
   ],
   "rot": 1.57,
   "size": 6,
@@ -281,8 +305,8 @@
   "glb": "models/lieji.glb",
   "tone": "#c06a5a",
   "pos": [
-   -13.5,
-   -7
+   10.5,
+   7.5
   ],
   "size": 6.5,
   "pending": false,
@@ -295,6 +319,7 @@
  },
  {
   "id": "ritual",
+  "world": "out",
   "small": true,
   "name": "人頭燭台",
   "en": "HEAD CANDELABRUM",
@@ -315,6 +340,7 @@
  },
  {
   "id": "asura",
+  "world": "out",
   "name": "黑液鐮刀",
   "en": "BLACK ICHOR SCYTHE",
   "year": "2023",
@@ -334,6 +360,7 @@
  },
  {
   "id": "armor",
+  "world": "out",
   "small": true,
   "name": "廢土盔甲",
   "en": "WASTELAND ARMOR",
@@ -355,6 +382,7 @@
  },
  {
   "id": "badge",
+  "world": "out",
   "small": true,
   "name": "胸章",
   "en": "BADGE",
@@ -378,6 +406,7 @@
  },
  {
   "id": "clip",
+  "world": "out",
   "small": true,
   "name": "領口夾",
   "en": "COLLAR CLIP",
@@ -400,6 +429,7 @@
   "tone": "#7fe0c8",
   "pending": false,
   "id": "case",
+  "world": "out",
   "name": "牙套收納盒與透明牙套",
   "en": "ALIGNER CASE",
   "note": "為 zenyum 製作：牙套收納盒，上下蓋用插銷連著開合，透明牙套放在盒裡。3D 列印原型。按啟動可以開合。",
@@ -452,6 +482,7 @@
   "tone": "#ffb060",
   "pending": false,
   "id": "claw",
+  "world": "out",
   "name": "伸縮爪",
   "en": "TELESCOPIC CLAW",
   "note": "影視用機關道具：伸縮爪的零件組，依工程圖列印。",
@@ -471,6 +502,7 @@
   "tone": "#7fd0b0",
   "pending": false,
   "id": "censer",
+  "world": "out",
   "name": "檀香爐",
   "en": "INCENSE BURNER",
   "note": "影視道具：玉質檀香爐，實物約 6 × 6 × 15 公分。3D 建模、列印、塗裝做舊。",
@@ -486,6 +518,7 @@
  },
  {
   "id": "memory",
+  "world": "out",
   "name": "亮燈記憶挑戰",
   "en": "MEMORY LIGHTS · INTERACTIVE",
   "year": "2026",
@@ -493,8 +526,8 @@
   "proc": "memory",
   "tone": "#9fe8b0",
   "pos": [
-   14.3,
-   8.9
+   15.5,
+   8
   ],
   "size": 5.2,
   "rot": -1.8854,
@@ -504,6 +537,7 @@
  },
  {
   "id": "sword_a",
+  "world": "out",
   "name": "原創大劍・裂光",
   "en": "ORIGINAL GREATSWORD · RIFT LIGHT",
   "year": "2026",
@@ -528,6 +562,7 @@
  },
  {
   "id": "sword_b",
+  "world": "out",
   "name": "原創大劍・環核",
   "en": "ORIGINAL GREATSWORD · RING CORE",
   "year": "2026",
@@ -552,6 +587,7 @@
  },
  {
   "id": "sword_c",
+  "world": "out",
   "name": "原創大劍・層羽",
   "en": "ORIGINAL GREATSWORD · LAYERED PLUME",
   "year": "2026",
@@ -580,6 +616,7 @@
   "tone": "#ffb060",
   "pending": false,
   "id": "spectro",
+  "world": "out",
   "name": "光譜儀",
   "en": "SPECTROSCOPE",
   "note": "仿古光譜儀道具：依十九世紀本生與克希荷夫式光譜儀重建，三支觀測筒、底座與螺絲分件列印。",
@@ -601,6 +638,7 @@
   "tone": "#b8c0d0",
   "pending": false,
   "id": "token",
+  "world": "out",
   "name": "黑令牌",
   "en": "BLACK TOKEN",
   "note": "為Netflix《乩身》製作的影視道具：黑令牌。黑色石頭質感的浮雕，「令」字填紅漆，框線和火焰紋描金。",
@@ -629,6 +667,7 @@
   "tone": "#b8c0d0",
   "pending": false,
   "id": "dagger",
+  "world": "out",
   "name": "Netflix《乩身》盤龍劍",
   "en": "SWORD",
   "note": "為Netflix《乩身》製作的影視道具：盤龍劍。亮黑的握柄和護手，深藍的蛇纏在護手上，波浪形的刀身是亮面鋼。",
@@ -666,6 +705,7 @@
   "year": "2023",
   "pending": false,
   "id": "flame",
+  "world": "out",
   "name": "火焰刀",
   "en": "FLAME BLADE",
   "note": "為《叫我驅魔男神》製作：刀身做成一道道火舌，護手是古銅金。",
@@ -697,6 +737,7 @@
   "year": "2022",
   "pending": false,
   "id": "pestle",
+  "world": "out",
   "name": "魔杵",
   "en": "DEMON PESTLE",
   "note": "為Netflix《乩身》製作的影視道具：魔杵。暗色的舊銀，只有稜線、刃緣和骷髏凸起的地方擦出銀光，凹處壓黑。這裡放大展示，看得到雕刻的細節。",
@@ -720,15 +761,17 @@
   "year": "2025",
   "pending": false,
   "id": "jasmine",
+  "world": "out",
   "name": "茉莉",
   "en": "JASMINE",
   "note": "為《寒霜啟示錄》製作的角色立像，真人尺寸。這裡用官方的模型和貼圖展示。",
   "glb": "models/jasmine.glb",
   "tone": "#cfd8e6",
   "pos": [
-   -5.5,
-   14.5
+   8.5,
+   -11
   ],
+  "rot": -1.7455,
   "size": 4.4,
   "env": 1.6,
   "gain": {
@@ -801,14 +844,15 @@
   "year": "2024",
   "pending": false,
   "id": "beacon",
+  "world": "out",
   "name": "信標塔",
   "en": "BEACON TOWER",
   "note": "為《鳴潮》製作的信標塔，實體高 3.5 公尺。",
   "glb": "models/beacon.glb",
   "tone": "#cfd8e6",
   "pos": [
-   8,
-   8.5
+   0,
+   6
   ],
   "size": 12,
   "env": 1.5,

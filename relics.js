@@ -2,7 +2,7 @@ import {liteLoader} from './lite.js';import {createStream,PHONE_GLB} from './str
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/GLTFLoader.js';
 import {DRACOLoader} from 'three/addons/DRACOLoader.js';
-import {H} from './world.js';
+import {H} from './world.js';import {OX} from './world.js';const groundH=(x,z)=>H(x,z);
 const ORB=[0x35e06a,0xf2d23a,0xf03a2e,0x3a7bff,0xa24dff];   // 綠→黃→紅→藍→紫→關
 const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
 // 鎮府法寶：巨型道具立在洞府四周；走近才載入、亮起並浮出玉簡；點選後原地飛昇細看
@@ -18,7 +18,7 @@ export function createRelics(ctx){
    const q=new THREE.Quaternion().setFromRotationMatrix(wsMatrix);g.quaternion.copy(q).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),it.local[3]||0));
    hit=new THREE.Mesh(new THREE.BoxGeometry(it.hitW||it.size*1.15,it.size*1.15,.5)/* hitW：細長的小件（燭台、盔甲）點擊範圍照實際寬度，不然會蓋到隔壁 */,new THREE.MeshBasicMaterial({visible:false}));
   }else{let [x,z]=it.pos,y=it.gy!==undefined?it.gy:H(x,z);   /* gy：指定地面高度（兵器架兩段要同高） */if(it.roof){const p=new THREE.Vector3(it.roof[0],it.roof[1],it.roof[2]).applyMatrix4(wsMatrix);x=p.x;y=p.y;z=p.z;it.pos=[x,z];}   /* 放在煉器坊屋頂的大件：roof 是煉器坊自己座標裡的位置 */if(it.hall){const p=new THREE.Vector3(it.hall[0],it.hall[1],it.hall[2]).applyMatrix4(wsMatrix);x=p.x;y=p.y;z=p.z;it.pos=[x,z];}   /* 放在煉器坊大廠房裡的大件：hall 是煉器坊自己座標裡的位置和朝向，點擊照室內規則（人在裡面才點得到） */
-   g.position.set(x,y,z);if(it.wall)g.quaternion.setFromRotationMatrix(wsMatrix);/* 嵌在煉器坊牆上的：跟房子同一個朝向 */else if(it.hall)g.quaternion.setFromRotationMatrix(wsMatrix).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),it.hall[3]||0));else g.rotation.y=(it.rot!==undefined?it.rot:Math.atan2(0-x,10-z))+(it.turn||0);
+   g.position.set(x,y,z);if(it.wall)g.quaternion.setFromRotationMatrix(wsMatrix);/* 嵌在煉器坊牆上的：跟房子同一個朝向 */else if(it.hall)g.quaternion.setFromRotationMatrix(wsMatrix).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),it.hall[3]||0));else g.rotation.y=(it.rot!==undefined?it.rot:Math.atan2((it.world==='out'?OX:0)-x,10-z))+(it.turn||0);
    const r=Math.max(2.2,it.size*.36);
    if(it.stand){   // 金屬台座：把桌上型的展品架高，前面有階梯，檯面邊緣一圈青光
     const h=it.stand,w=it.size*1.16,d=it.size*.74,met=new THREE.MeshStandardMaterial({color:0x2a3038,metalness:.85,roughness:.38,envMap:env,envMapIntensity:1.6}),dk=new THREE.MeshStandardMaterial({color:0x101318,metalness:.7,roughness:.55}),lit=new THREE.MeshBasicMaterial({color:tone.clone().multiplyScalar(1.5),fog:false});
@@ -27,8 +27,8 @@ export function createRelics(ctx){
     for(const sx of[-1,1])for(const sz of[-1,1]){const x=sx*(w/2-.45),z=sz*(d/2-.4);B(x,(h+.3)/2,z,.34,h+.3,.34,met);B(x,.09,z,.9,.18,.9,dk);const br=B(x-sx*.75,h*.55,z,1.9,.12,.12,dk);br.rotation.z=sx*.75;}
     B(0,h*.5,-d/2+.4,w-1.2,.14,.14,dk);B(0,h*.5,d/2-.4,w-1.2,.14,.14,dk);B(0,.5,0,1.5,1,1.1,dk);B(0,1.02,0,1.1,.05,.8,lit);for(let i=0;i<3;i++)B(-.45+i*.45,(h+.3)/2+.5,0,.09,h-.75,.09,met);
     const n=Math.ceil((h+.6)/.3);for(let i=0;i<n;i++)B(0,(i+.5)*(h+.6)/n-.02,d/2+.35+(n-1-i)*.36,2.2,(h+.6)/n,.38,i%2?met:dk);for(const sx of[-1,1]){const rl=B(sx*1.16,(h+.6)/2+.95,d/2+.35+(n-1)*.18,.07,.07,n*.36+.3,met);rl.rotation.x=Math.atan2(h+.6,n*.36);for(const k of[0,n-1])B(sx*1.16,(k+1)*(h+.6)/n+.45,d/2+.35+(n-1-k)*.36,.07,.95,.07,met);}
-   }else if(!it.creature&&!it.float&&!it.roof&&!it.hall){const pl=new THREE.Mesh(new THREE.CylinderGeometry(r,r*1.15,.7,10),stone);pl.position.y=.25;g.add(pl);}
-   const ring=new THREE.Mesh(new THREE.TorusGeometry(r*1.02,.05,6,48),new THREE.MeshBasicMaterial({color:tone.clone().multiplyScalar(.5)}));ring.rotation.x=Math.PI/2;ring.position.y=.62;if(!it.creature&&!it.float&&!it.stand&&!it.roof&&!it.hall){g.add(ring);g.userData.ring=ring;}
+   }else if(!it.creature&&(!it.float||it.ped)/* ped：浮著的也要台座 */&&!it.roof&&!it.hall){const pl=new THREE.Mesh(new THREE.CylinderGeometry(r,r*1.15,.7,10),stone);pl.position.y=(it.base??.6)-.35;/* base：台座檯面離地多高，預設 .6 */g.add(pl);}
+   const ring=new THREE.Mesh(new THREE.TorusGeometry(r*1.02,.05,6,48),new THREE.MeshBasicMaterial({color:tone.clone().multiplyScalar(.5)}));ring.rotation.x=Math.PI/2;ring.position.y=(it.base??.6)+.02;if(!it.creature&&(!it.float||it.ped)&&!it.stand&&!it.roof&&!it.hall){g.add(ring);g.userData.ring=ring;}
    // 未載入前：一道微光柱佔位
    const beam=new THREE.Mesh(new THREE.CylinderGeometry(r*.25,r*.5,it.size,12,1,true),new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:2,blending:THREE.AdditiveBlending,uniforms:{c:{value:tone}},
     vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 v;uniform vec3 c;void main(){gl_FragColor=vec4(c,.16*(1.-v.y)*(1.-v.y));}'}));
@@ -38,6 +38,15 @@ export function createRelics(ctx){
   hit.userData={id:'relic',idx:i};g.add(hit);hits.push(hit);scene.add(g);
   list.push({it,g,hit,tone,state:'idle',model:null,glow:0,ph:i*1.7});
  });
+ /* 兩根深色金屬立柱，從台座撐住牆面背後（管線牆，Mac 12/27）。放在模型的群組裡，細看轉動時跟著一起轉；柱子正面一條細光，顏色同台座光圈 */
+ function buildPosts(it,m,o){const k=m.scale.x;let w=null;o.traverse(x=>{if(!w&&x.name===it.posts)w=x;});if(!w)return;m.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(w).applyMatrix4(m.matrixWorld.clone().invert()),G=new THREE.Group();G.scale.setScalar(1/k);G.name='立柱';
+  const met=new THREE.MeshStandardMaterial({color:0x2a3038,metalness:.85,roughness:.38,envMap:env,envMapIntensity:1.6}),dk=new THREE.MeshStandardMaterial({color:0x101318,metalness:.7,roughness:.55}),lit=new THREE.MeshBasicMaterial({color:new THREE.Color(it.tone).multiplyScalar(1.1),fog:false});
+  const B=(x,y,z,sx,sy,sz,mt)=>{const q=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),mt);q.position.set(x,y,z);G.add(q);},y0=-m.userData.h/2-(it.rise||0),y1=b.max.y*k+.1,yb=b.min.y*k,zb=b.min.z*k-.1;
+  for(const s of [-1,1]){const x=(b.min.x+b.max.x)/2*k+s*((b.max.x-b.min.x)/2*k-.11);B(x,(y0+y1)/2,zb,.16,y1-y0,.2,met);B(x,y0+.05,zb,.5,.1,.56,dk);B(x,y1+.02,zb,.2,.05,.24,dk);B(x,(y0+yb)/2+.03,zb+.105,.035,yb-y0-.16,.02,lit);}
+  B((b.min.x+b.max.x)/2*k,yb+.12,zb,(b.max.x-b.min.x)*k-.3,.09,.09,dk);
+  /* 旁邊的小架子（it.arm）：兩根同色短支架，從牆框裡伸到架子背板後面，貼著背板 */
+  if(it.arm){let a=null;o.traverse(x=>{if(!a&&x.name===it.arm)a=x;});if(a){const c=new THREE.Box3().setFromObject(a).applyMatrix4(m.matrixWorld.clone().invert()),x0=b.max.x*k-.06,x1=(c.min.x+c.max.x)/2*k,h=(c.max.y-c.min.y)*k;for(const f of [.24,.76])B((x0+x1)/2,c.min.y*k+h*f,c.min.z*k-.027,x1-x0,.06,.055,met);}}
+  m.add(G);}
  function fit(o,size){const bb=new THREE.Box3().setFromObject(o),sz=bb.getSize(new THREE.Vector3()),c=bb.getCenter(new THREE.Vector3());o.position.sub(c);const w=new THREE.Group();w.add(o);w.scale.setScalar(size/Math.max(sz.x,sz.y,sz.z));w.userData.h=sz.y*size/Math.max(sz.x,sz.y,sz.z);return w;}
  /* 每件法寶只載一次：r.p 是那次載入的 promise，載入中再被點到就等同一個 promise（以前載入中點下去會直接被丟掉） */
  function load(r){if(r.p)return r.p;if(r.failed||r.state!=='idle')return Promise.resolve();r.prog=0;active++;return r.p=load0(r).finally(()=>{active--;});}
@@ -71,7 +80,7 @@ export function createRelics(ctx){
         .replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nmetalnessFactor=mix(metalnessFactor,1.,mG);metalnessFactor=mix(metalnessFactor,.2,mR);');};}
      if(it.aged){mt.color.set(0xffffff);mt.metalness=1;mt.customProgramCacheKey=()=>'aged';mt.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vOP;').replace('#include <begin_vertex>','#include <begin_vertex>\nvOP=position;');
        sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vOP;float ah(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}float an(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(ah(i),ah(i+vec2(1,0)),f.x),mix(ah(i+vec2(0,1)),ah(i+vec2(1,1)),f.x),f.y);}float an3(vec3 p){return (an(p.xy)+an(p.yz+7.3)+an(p.zx+3.1))/3.;}float aR=.5;float aH=0.;float aF=0.;')
-        .replace('#include <color_fragment>','{float m=vColor.r;float bl=an3(vOP*38.)*.6+an3(vOP*130.)*.4;float sc=an(vec2((vOP.x+vOP.z*1.7)*620.,vOP.y*9.))*.6+an(vec2((vOP.x*1.3-vOP.z)*260.+vOP.y*40.,vOP.y*5.))*.4;float flat_=smoothstep(.12,.46,m);float edge=smoothstep(.7,.97,m)*(.25+.75*smoothstep(.38,.66,bl));vec3 gun=vec3(.36,.37,.40)*(.5+1.*bl);gun=mix(gun,vec3(.34,.29,.55),smoothstep(.62,.9,an3(vOP*17.+4.))*.55);gun*=.62+.76*sc;float scr=smoothstep(.72,.9,sc)*flat_;vec3 col=mix(vec3(.012,.012,.016),gun,flat_);col=mix(col,vec3(.86,.87,.9),max(edge,scr*.5));col*=.6+.75*sc;col=mix(col,col*1.2,flat_);diffuseColor.rgb=col;aH=sc*.7+bl*.3;aF=flat_*smoothstep(.35,.7,an3(vOP*11.+9.));aR=mix(.85,mix(.78,.5,bl),flat_);aR=mix(aR,.36,max(edge,scr*.6));aR+=(sc-.5)*.42;}')
+        .replace('#include <color_fragment>','{float m=vColor.r;float bl=an3(vOP*38.)*.6+an3(vOP*130.)*.4;float sc=an(vec2((vOP.x+vOP.z*1.7)*620.,vOP.y*9.))*.6+an(vec2((vOP.x*1.3-vOP.z)*260.+vOP.y*40.,vOP.y*5.))*.4;float flat_=smoothstep(.12,.46,m);float edge=smoothstep(.7,.97,m)*(.25+.75*smoothstep(.38,.66,bl));vec3 gun=vec3(.36,.37,.40)*(.5+1.*bl);gun=mix(gun,vec3(.34,.29,.55),smoothstep(.62,.9,an3(vOP*17.+4.))*.55);gun*=.62+.76*sc;float scr=smoothstep(.72,.9,sc)*flat_;vec3 col=mix(vec3(.012,.012,.016),gun,flat_);col=mix(col,vec3(.86,.87,.9),max(edge,scr*.5));col*=.6+.75*sc;col=mix(col,col*1.2,flat_);diffuseColor.rgb=col*.5;/* 白天的外府：天空和太陽比夜裡亮很多，壓一半才像暗槍鐵 */aH=sc*.7+bl*.3;aF=flat_*smoothstep(.35,.7,an3(vOP*11.+9.));aR=mix(.85,mix(.78,.5,bl),flat_);aR=mix(aR,.36,max(edge,scr*.6));aR+=(sc-.5)*.42;}')
         .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=clamp(aR,.24,.95);')
         /* 高光壓縮：站在劍境幾盞兵器燈中間，亮金屬會整片爆白。暗部幾乎不變，越亮壓越多，最亮約 1.1 */
         .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\n{float hl=max(reflectedLight.directSpecular.r,max(reflectedLight.directSpecular.g,reflectedLight.directSpecular.b));reflectedLight.directSpecular/=1.+hl*.9;}')
@@ -79,11 +88,12 @@ export function createRelics(ctx){
         .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n{vec3 sp=-vViewPosition;vec3 dpx=dFdx(sp),dpy=dFdy(sp);float hx=dFdx(aH),hy=dFdy(aH);vec3 r1=cross(dpy,normal),r2=cross(normal,dpx);float det=dot(dpx,r1);vec3 gr=sign(det)*(hx*r1+hy*r2);normal=normalize(abs(det)*normal-.03*gr);float fr=pow(1.-abs(dot(normal,normalize(vViewPosition))),1.6);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.7,.75,1.7)+vec3(.05,.03,.14),fr*aF*.85);}');};}
      if(it.gold){mt.color.set(0xe8c860);mt.metalness=1;mt.roughness=.3;mt.emissive=new THREE.Color(0x3a2a08);}}});
     if(it.flip)o.rotation.x=Math.PI;if(it.pose)o.rotation.set(it.pose[0],it.pose[1],it.pose[2]);
-    m=fit(o,it.size);
+    if(it.cut){const rm=[];o.traverse(x=>{if(x.name&&x.name.includes(it.cut))rm.push(x);});rm.forEach(x=>x.removeFromParent());}if(it.nudge)for(const n of o.children)for(const k in it.nudge)if(n.name.startsWith(k))n.position.y+=it.nudge[k];/* nudge：最上層零件往上挪（牆面降低後，掛在下面的說明牌貼到牆緣，才不會插進台座） */   /* cut：模型裡不要的零件（管線牆垂到地上的電源線） */
+    m=fit(o,it.size);if(it.posts)buildPosts(it,m,o);
    }else{const tex=await texL.loadAsync(it.photo);tex.colorSpace=THREE.SRGBColorSpace;const a=tex.image.width/tex.image.height,hh=a>1?it.size/a:it.size,ww=hh*a;
     m=new THREE.Group();const ph=new THREE.Mesh(new THREE.PlaneGeometry(ww,hh),new THREE.MeshBasicMaterial({map:tex,side:2,color:it.small?0xaaaaaa:0x6a6a6a}));m.add(ph);
     const fr=new THREE.Mesh(new THREE.BoxGeometry(ww+.12*it.size*.3,hh+.12*it.size*.3,.06*Math.max(1,it.size*.3)),new THREE.MeshStandardMaterial({color:it.small?0x4a321c:0x1c1f27,roughness:.8}));fr.position.z=-.04*Math.max(1,it.size*.3);m.add(fr);m.userData.h=hh;m.userData.photo=true;}
-   if(it.rack)buildRack(r,m);else if(it.wrack)buildWRack(r,m,it.wrack);else if(it.wall){r.g.userData.beam.visible=false;}else if(!it.small){m.position.y=(it.creature||it.hall?-.04:.6)+(it.float||0)+(it.stand||0)+m.userData.h/2-(it.sink||0);r.g.userData.beam.visible=false;}
+   if(it.rack)buildRack(r,m);else if(it.wrack)buildWRack(r,m,it.wrack);else if(it.wall){r.g.userData.beam.visible=false;}else if(!it.small){m.position.y=(it.creature||it.hall?-.04:(it.base??.6)+(it.rise||0))+(it.float||0)+(it.stand||0)+m.userData.h/2-(it.sink||0);r.g.userData.beam.visible=false;}
    // 晶球：內藏螢幕的發光球，球裡有流動的光紋；五色切換
    if(it.orbs&&m.children[0]){const inner=m.children[0];m.updateMatrixWorld(true);const inv=inner.matrixWorld.clone().invert(),u={t:{value:0},c:{value:new THREE.Color(ORB[0])},k:{value:1}},orbs=[];
     inner.traverse(n=>{if(n.name&&/^materiaTume/.test(n.name)){const b=new THREE.Box3().setFromObject(n).applyMatrix4(inv),s=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3()),rad=Math.min(s.x,s.y)*.4;
@@ -158,12 +168,12 @@ export function createRelics(ctx){
   if(ins.on)return;
   if(r.lod&&r.detail){r.lod=false;for(const x of r.detail)x.visible=true;}
   const it=r.it,m=r.model,inner=m.children[0];if(r.grow<1){const s0=m.userData.s0||(m.userData.s0=m.scale.x*1000);m.scale.setScalar(s0);r.grow=1;}ins.on=true;ins.r=r;ins.t=0;ins.faced=false;ins.k=0;ins.dir=1;ins.spin=0;ins.tilt=0;ins.pv.set(0,0,0);
-  ins.lift=it.still?0:it.small?.3:(it.float?0.6:1.7)+(it.sink||0);if(it.creature){const inner=m.children[0];inner.rotation.set(0,0,0);inner.scale.set(1,1,1);if(r.iy0!==undefined)inner.position.y=r.iy0;if(r.legs)r.legs.forEach(l=>{l.p.rotation.z=0;l.p.position.y=l.y0;});if(r.legs2)r.legs2.forEach(l=>{l.hg.rotation.z=0;l.kg.rotation.z=0;});restLegs3(r);}const s=it.size;ins.dist=it.small?1.5:it.still?s+1.6:s*1.25+3.2;ins.dMin=it.small?.6:s*.55+1;ins.dMax=it.small?3.2:s*2.6+6;
+  ins.lift=it.still?0:it.lift!==undefined?it.lift:it.small?.3:(it.float?0.6:1.7)+(it.sink||0);if(it.creature){const inner=m.children[0];inner.rotation.set(0,0,0);inner.scale.set(1,1,1);if(r.iy0!==undefined)inner.position.y=r.iy0;if(r.legs)r.legs.forEach(l=>{l.p.rotation.z=0;l.p.position.y=l.y0;});if(r.legs2)r.legs2.forEach(l=>{l.hg.rotation.z=0;l.kg.rotation.z=0;});restLegs3(r);}const s=it.size;ins.dist=it.small?1.5:it.still?s+1.6:it.dist&&camera.aspect>1?it.dist:s*1.25+3.2;ins.dMin=it.small?.6:s*.55+1;ins.dMax=it.small?3.2:s*2.6+6;
   // 光陣
   const cr=it.small?it.size*.7:Math.max(2.4,s*.5),cg=new THREE.Group();
   for(let j=0;j<3;j++){const ring=new THREE.Mesh(new THREE.RingGeometry(cr*(.55+j*.22),cr*(.57+j*.22)+.02*(j+1),64),new THREE.MeshBasicMaterial({color:r.tone,transparent:true,opacity:0,side:2,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));ring.rotation.x=-Math.PI/2;cg.add(ring);}
   const disc=new THREE.Mesh(new THREE.CircleGeometry(cr*1.1,48),new THREE.MeshBasicMaterial({map:glowTex,color:r.tone,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));disc.rotation.x=-Math.PI/2;cg.add(disc);
-  cg.position.y=it.small?(r.baseY-it.size*.5-.02):.66;cg.visible=!it.still;r.g.add(cg);ins.circle=cg;
+  cg.position.y=it.small?(r.baseY-it.size*.5-.02):(it.base??.6)+.06;cg.visible=!it.still;r.g.add(cg);ins.circle=cg;
   // 拆解：以模型的頂層零件為單位，由外而內一件件飛開
   /* 有實體拆件版（kit.glb）的法寶：平常看上色版，按「拆件」才換成照實體分件做的那一版再飛開，所以這裡先不算 */
   if(r.kitH){r.kitH.visible=false;inner.visible=true;}ins.ex=it.explode&&inner&&!(it.kit&&it.kit.glb)?buildEx(it,m,inner):null;
@@ -348,8 +358,14 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.04,.1,.5),kIce);`)
   {const fu={t:{value:0},k:{value:0}},flow=new THREE.ShaderMaterial({uniforms:fu,fog:false,vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 v;uniform float t,k;void main(){float p=fract(v.x*9.-t);float b=smoothstep(.0,.25,p)*smoothstep(.7,.35,p);gl_FragColor=vec4(mix(vec3(.55,.6,.75),vec3(1.,.62,.3),k)*(.16+.2*b+k*(.12+.75*b)),1.);}'}),G=new THREE.Group(),H=(r.it.size||6)*1.28;
    /* 導管最後一段接進座艙本體：從外面朝中心打一條線，找到座艙外殼上的點，導管就插在那裡，接口加一個套環 */
    const rcF=new THREE.Raycaster(),sock=new THREE.MeshStandardMaterial({color:0x14161b,metalness:.6,roughness:.5}),yh=1.15;r.g.updateWorldMatrix(true,true);
+   /* 仿星器和座艙分開擺（外府，Mac 12/27）：導管不從頭上垂下來，改成從仿星器的台座沿地面鋪過來，繞著座艙台座散開，再各自接進四周的插座 */
+   const sg=list.find(q=>q.it.id==='stellarator'),V=new THREE.Vector3(),T=sg?r.g.worldToLocal(sg.g.getWorldPosition(new THREE.Vector3())):null,far=!!T&&Math.hypot(T.x,T.z)>4;
+   const ground=(a,c,s,re,i)=>{const th=Math.atan2(T.z,T.x),L=Math.hypot(T.x,T.z),o=(i-1.5)*.32,P=[],on=(x,z,y=.08)=>{V.set(x,0,z);r.g.localToWorld(V);P.push(new THREE.Vector3(x,groundH(V.x,V.z)-r.g.position.y+y,z));},cx=Math.cos(th),sx=Math.sin(th);
+    P.push(new THREE.Vector3(T.x-cx*1.9-sx*o,sg.g.position.y-r.g.position.y+.5,T.z-sx*1.9+cx*o));for(const k of [2.95,L*.35,L*.55,L*.72])on(T.x-cx*k-sx*o*(k>4?1.6:1),T.z-sx*k+cx*o*(k>4?1.6:1));
+    let d=a-th;d=((d+Math.PI)%6.2832+6.2832)%6.2832-Math.PI;const n=Math.max(1,Math.ceil(Math.abs(d)/.45)),R=3.5+.12*i;for(let k=0;k<=n;k++){const b=th+d*k/n;on(Math.cos(b)*R,Math.sin(b)*R);}
+    P.push(new THREE.Vector3(c*3,.95,s*3),new THREE.Vector3(c*(re+.4),yh+.04,s*(re+.4)),new THREE.Vector3(c*(re-.12),yh,s*(re-.12)));return P;};
    for(let i=0;i<4;i++){const a=i/4*6.2832+.6,c=Math.cos(a),s=Math.sin(a);let re=2.2;rcF.set(r.g.localToWorld(new THREE.Vector3(c*6,yh,s*6)),new THREE.Vector3(-c,0,-s).transformDirection(r.g.matrixWorld));const hit=rcF.intersectObject(m,true)[0];if(hit)re=Math.max(.4,Math.hypot(...r.g.worldToLocal(hit.point.clone()).toArray().filter((_,k)=>k!==1)));
-    G.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(c*1.5,H+.4,s*1.5),new THREE.Vector3(c*2.3,H*.72,s*2.3),new THREE.Vector3(c*Math.min(3.3,re+.9),H*.36,s*Math.min(3.3,re+.9)),new THREE.Vector3(c*Math.min(3.35,re+.75),yh+.55,s*Math.min(3.35,re+.75)),new THREE.Vector3(c*Math.min(3.3,re+.4),yh+.04,s*Math.min(3.3,re+.4))   /* 導管不能鼓到半徑 3.4 以外：再外面會擋到從出生點看派對光柱的視線 */,new THREE.Vector3(c*(re-.12),yh,s*(re-.12))]),36,.05,6),flow));
+    if(far)G.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ground(a,c,s,re,i)),110,.05,6),flow));else G.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(c*1.5,H+.4,s*1.5),new THREE.Vector3(c*2.3,H*.72,s*2.3),new THREE.Vector3(c*Math.min(3.3,re+.9),H*.36,s*Math.min(3.3,re+.9)),new THREE.Vector3(c*Math.min(3.35,re+.75),yh+.55,s*Math.min(3.35,re+.75)),new THREE.Vector3(c*Math.min(3.3,re+.4),yh+.04,s*Math.min(3.3,re+.4))   /* 導管不能鼓到半徑 3.4 以外：再外面會擋到從出生點看派對光柱的視線 */,new THREE.Vector3(c*(re-.12),yh,s*(re-.12))]),36,.05,6),flow));
     const col=new THREE.Mesh(new THREE.CylinderGeometry(.11,.15,.3,12),sock);col.position.set(c*(re+.08),yh,s*(re+.08));col.rotation.set(0,-a,Math.PI/2);G.add(col);const rg=new THREE.Mesh(new THREE.TorusGeometry(.13,.02,6,20),flow);rg.position.set(c*(re+.24),yh,s*(re+.24));rg.rotation.y=-a+Math.PI/2;G.add(rg);w.feedR=(w.feedR||[]).concat(+re.toFixed(2));}
    r.g.add(G);w.feed={fu,G,ph:0,pt:0,on:false};}
   w.tick=t=>{const st=list.find(q=>q.it.id==='stellarator'),f=w.feed;if(!st||!st.pw){f.fu.k.value=0;return;}const sp=st.pw,k=sp.p;f.ph+=(t-f.pt)*(.3+2.4*k);f.pt=t;f.fu.t.value=f.ph;f.fu.k.value=k;
@@ -461,7 +477,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.04,.1,.5),kIce);`)
      if(it.creature&&r.grow>=1&&(seen||mine)){petStep(r,dt,t,{mine,cam:camera.position,ok:ctx.walkable||(()=>true)});if(!mine){roamStep(r,dt,t);petAfter(r);}}
     if(it.creature&&!mine&&r.grow>=1&&seen){const inner=r.model.children[0];if((r.legs&&r.legs.length)||r.legs2||r.l3){}else if(it.creature==='breath'){const b=Math.sin(t*.9+r.ph);inner.scale.set(1+.006*b,1+.014*b,1+.01*b);}
      else{const cyc=(t*.5+r.ph)%9,st=cyc<1.6?Math.sin(cyc/1.6*Math.PI):0,sw=Math.sin(t*.35+r.ph)*.012;inner.rotation.z=sw+Math.sin(cyc*7.85)*.03*st;inner.rotation.x=Math.sin(cyc*3.9)*.012*st;r.model.position.y=r.baseY+Math.abs(Math.sin(cyc*7.85))*.05*st;}}
-    if(it.float&&!it.plant){   /* plant：插在地上或座上的兵器，用 float 定高度但不浮動、不自轉 */r.model.position.y=r.baseY+up+Math.sin(t*.7+r.ph)*.35;if(!mine&&seen){r.model.rotation.y=t*.12;r.model.rotation.x=.25*Math.sin(t*.2);}}else if(mine&&!it.still)r.model.position.y=r.baseY+up+Math.sin(t*1.1)*.06*ins.k;}
+    if(it.float&&!it.plant){   /* plant：插在地上或座上的兵器，用 float 定高度但不浮動、不自轉 */r.model.position.y=r.baseY+up+Math.sin(t*.7+r.ph)*.35;if(!mine&&seen){r.model.rotation.y=t*.12;r.model.rotation.x=.25*Math.sin(t*.2);}}else if(mine&&!it.still&&it.lift!==0/* 立在地上的不離地、不浮動 */)r.model.position.y=r.baseY+up+Math.sin(t*1.1)*.06*ins.k;}
   });
   /* 載入排隊：近的先載、同時最多三件（一進場全部一起解碼會卡）；被點到的那件不排隊。附近都載完後，閒置時再把遠處的大件一件一件預載 */
   if(qi>=0){if(active<3)load(list[qi]);}else if(pi>=0&&active===0&&!ins.on&&!idleReq&&!ctx.lite){   /* 手機和記憶體小的電腦不預載遠處的，走近才載 */idleReq=true;const far=list[pi];(window.requestIdleCallback||(f=>setTimeout(f,300)))(()=>{idleReq=false;if(active===0)load(far);},{timeout:3000});}
