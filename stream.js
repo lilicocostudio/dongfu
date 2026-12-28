@@ -13,7 +13,9 @@ export function createStream({list,ins,camera,on,budget=66*MB/* 上限是 70，�
  const RUN=['model','p','pw','halos','legs','legs2','l3','wk','pet','petU','iy0','wscale','detail','kitH','kitP','olHost'],stat={used:0,freed:0,budget};
  /* 誰可以待在記憶體裡：離人近的先佔額度，一路排到放不下為止（want）。已經載好的算近 2 公尺，免得在邊界上反覆放掉又載回。第一次載之前不知道大小，重的幾件先寫死（MB） */
  const HEAVY={cockpit:16,dragon:19,jasmine:17,pestle:13,ritual:11,dagger:10,throne:9,beacon:9,badge:7,token:7},est=r=>r.by||(HEAVY[r.it.id]||6)*MB;let want=new Set();
- const near=r=>r.it.small?16:20,reach=r=>want.has(r)?1e9:-1;
+ /* first：[x,z,半徑]，人在這個圈子裡時一定先載（外府出生點第一眼的霜龍和王座，在 33 公尺外，照距離輪不到它們） */
+ const front=r=>{const f=r.it.first;return !!f&&Math.hypot(camera.position.x-f[0],camera.position.z-f[1])<f[2];};
+ const near=r=>front(r)?99:r.it.small?16:20,reach=r=>want.has(r)?1e9:-1;
  const dist=r=>{const e=r.g.matrixWorld.elements;return Math.hypot(e[12]-camera.position.x,e[14]-camera.position.z);};
  const locked=(r,i)=>r.keep||/* keep：拿在手上的（層羽），離原位再遠都不放 */r.it.orbs||r.it.roofPlant||r.it.proc||(ins.on&&ins.r===r)||ins.want===i||r.grow<1||(r.pw&&(r.pw.dir>0||r.pw.p>0));
  function drop(r){const m=r.model;if(r.wk){r.g.position.x=r.wk.hx;r.g.position.z=r.wk.hz;}/* 靈寵放掉前先回到家：下次載回來才不會把走到一半的地方當成新的家 */r.by=sizeOf(m);r.g.remove(m);disposeModel(m);for(const k of RUN)delete r[k];r.model=null;r.state='idle';r.prog=0;r.grow=0;r.lod=false;r.seen=false;if(r.g.userData.beam)r.g.userData.beam.visible=true;stat.freed++;}
@@ -22,7 +24,7 @@ export function createStream({list,ins,camera,on,budget=66*MB/* 上限是 70，�
   /* 可不可以載：排進名單的一定可以；在高空往下看時，另外載放得進額度的 */
   allow(r,d){return !on||want.has(r)||stat.used+est(r)<budget;},
   tick(dt){if(!on)return;acc+=dt;if(acc<.5)return;acc=0;let u=0,k=0,need=0;const c=[],w=new Set();
-   list.forEach((r,i)=>{const has=r.state==='ready'&&!!r.model;if(has){r.by=sizeOf(r.model);u+=r.by;}if(has&&locked(r,i)){k+=r.by;w.add(r);return;}if(r.failed)return;if(r.state==='loading'){/* 載到一半、人已經走開的也會進來，先算進去 */const b=est(r);k+=b;need+=b;w.add(r);return;}c.push([dist(r)-(has?2:0),r,has]);});
+   list.forEach((r,i)=>{const has=r.state==='ready'&&!!r.model;if(has){r.by=sizeOf(r.model);u+=r.by;}if(has&&locked(r,i)){k+=r.by;w.add(r);return;}if(r.failed)return;if(r.state==='loading'){/* 載到一半、人已經走開的也會進來，先算進去 */const b=est(r);k+=b;need+=b;w.add(r);return;}c.push([front(r)?dist(r)*.01:dist(r)-(has?2:0),r,has]);});
    c.sort((a,b)=>a[0]-b[0]);for(const [d,r,has] of c){if(d>=near(r))continue;const b=est(r);if(k+b>budget)continue;k+=b;w.add(r);if(!has)need+=b;}
    want=w;for(let i=c.length-1;i>=0&&u+need>budget;i--){const [,r,has]=c[i];if(has&&!w.has(r)){u-=r.by;drop(r);}}stat.used=u;}};
 }

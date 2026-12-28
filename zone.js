@@ -1,6 +1,6 @@
 // 分區（里子 12/26）：魔杵在劍境盡頭的展台、科技區的地面光線。不加燈，全部自發光。
 import * as THREE from 'three';
-import {H,OX} from './world.js';
+import {H,OX,GATES} from './world.js';
 export const PESTLE={x:OX-56,z:-3};
 /* 科技區光線走的路：谷地中間的仿星器和座艙 → 跨過水池 → 煉器坊正面（托卡馬克嵌在它的外牆上） */
 export const TECH=[[-13.9,11.2],[-10.6,1.6],[-6,-3.2],[1,-5],[7,-3.4],[10.6,-1.6]].map(p=>[p[0]+OX,p[1]]);
@@ -14,6 +14,12 @@ function techLines(){const c=new THREE.CatmullRomCurve3(TECH.map(p=>new THREE.Ve
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);
  const u={t:{value:0}},m=new THREE.Mesh(g,new THREE.ShaderMaterial({uniforms:u,transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader:'varying vec2 v;uniform float t;void main(){float f=fract(v.x*3.-t*.22+v.y*.17),p=smoothstep(.0,.9,f)*smoothstep(1.,.93,f),e=smoothstep(0.,.06,v.x)*smoothstep(1.,.94,v.x);gl_FragColor=vec4(vec3(.16,.9,.72)*(.28+1.1*p)*e,1.);}'}));m.userData.u=u;return m;}
-export function buildZone({realm}={}){const group=new THREE.Group(),ps=pestleStage(),tl=techLines();group.add(ps,tl);
+/* 禁制門上方的光柱（Mac 12/28）：從草原哪裡回頭都找得到回洞府的門。不加燈；白天的天很亮，用加亮的畫法會看不見，所以是蓋上去的顏色：芯是淡金、外圈是洞府夜色的藍。
+   一片永遠轉向鏡頭的長方形（只繞直軸轉），從石拱頂上開始，很慢地呼吸（6 秒一次），安靜模式不動 */
+function gateBeam(){const G=GATES.out,h=54,y0=6.1,g=new THREE.PlaneGeometry(1,1,1,1);g.translate(0,.5,0);const u={t:{value:0},b:{value:1},w:{value:4.6},h:{value:h}},m=new THREE.Mesh(g,new THREE.ShaderMaterial({uniforms:u,transparent:true,depthWrite:false,side:THREE.DoubleSide,
+  vertexShader:'varying vec2 v;uniform float w,h;void main(){v=uv;vec3 o=(modelMatrix*vec4(0.,0.,0.,1.)).xyz;vec2 d=normalize(cameraPosition.xz-o.xz+vec2(1e-4));float s=max(1.,length(cameraPosition.xz-o.xz)/34.);vec3 p=o+vec3(d.y,0.,-d.x)*position.x*w*s+vec3(0.,position.y*h,0.);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}',   /* 離得越遠稍微加寬，遠處看才不會細成一條線 */
+  fragmentShader:'varying vec2 v;uniform float b;void main(){float x=abs(v.x-.5)*2.,core=exp(-x*x*26.),halo=exp(-x*x*5.)*(1.-smoothstep(.8,1.,x)),y=smoothstep(0.,.05,v.y)*(1.-smoothstep(.45,1.,v.y));vec3 c=mix(vec3(.10,.22,.62),vec3(1.12,.93,.58),core);gl_FragColor=vec4(c,(halo*.5+core*.42)*y*b);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'}));
+ m.position.set(G.x,y0,G.z+.35);m.frustumCulled=false;m.renderOrder=3;m.name='gateBeam';m.userData.u=u;return m;}
+export function buildZone({realm}={}){const group=new THREE.Group(),ps=pestleStage(),tl=techLines(),gb=gateBeam();group.add(ps,tl,gb);
  /* 魔杵的正面光：跟劍境其他兵器一樣，只登記位置，由 main.js 借煉器坊的燈來打 */if(realm){const y=ps.userData.y;realm.lights.push({key:1,p:[PESTLE.x+6,y+6.4,PESTLE.z+2.4],c:0xe6ecff,i:14,d:22});realm.lights.sort((a,b)=>b.key-a.key);}
- return {group,tick(t,calm){tl.userData.u.t.value=calm?0:t;}};}
+ return {group,beam:gb,tick(t,calm){gb.userData.u.b.value=calm?.94:.88+.12*Math.sin(t*Math.PI/3);tl.userData.u.t.value=calm?0:t;}};}

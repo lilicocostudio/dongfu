@@ -14,6 +14,9 @@ export const SPRING={x:-4.5,z:4}, POUCH=new THREE.Vector3(-4.5,3.3,4), PALACE_Z=
 export const OX=800;export const worldAt=x=>x>OX/2?'out':'in';
 /* 禁制門：x、z 是門的位置，to 是從另一邊穿過來時站的位置和面向 */
 export const GATES={in:{x:-18.4,z:-2.6,ry:Math.PI/2,to:{x:-13.8,z:-2.9,yaw:-Math.PI/2}},out:{x:OX,z:-18.6,ry:0,to:{x:OX,z:-13.6,yaw:Math.PI}}};
+/* 出生點（里子 12/28：破禁制後先到外府草原）：站在禁制門前，正面對著霜龍，冰龍王座在左、信標塔在右，三樣不重疊。
+   back：破禁時鏡頭從後面幾公尺滑到定點。in 是以前的洞府出生點，網址加 ?at=in 才用（測試、錄影要從洞府開始時） */
+export const SPAWN={out:{x:OX+4,z:-10,yaw:Math.PI+.136,pitch:.07,back:5.5},in:{x:0,z:17,yaw:0,pitch:.1,back:8}};
 export const REALM={x:OX-48,z:-3,rx:21,rz:17,gate:[OX-16.5,-2.4],hw:3.2};
 export function realmD(x,z){const R=REALM,e=(Math.hypot((x-R.x)/R.rx,(z-R.z)/R.rz)-1)*R.rz;const x0=R.x+R.rx-3,x1=R.gate[0],cx=Math.max(x0,Math.min(x1,x)),c=Math.hypot(x-cx,z-R.gate[1])-R.hw;return Math.min(e,c);}
 // ---------- terrain ----------
@@ -34,7 +37,16 @@ export const TRAILS_OUT=[
  [[0,-16.5],[0,-4.5]],                                     // 禁制門 → 草地
  ringPts,                                                  // 繞信標塔一圈，展品圍在外面
  [[8.6,0],[10.6,-1.4],[12.47,-2.08]],                      // → 煉器坊門口
- [[-6,-2.6],[-17,-2.6],[-27,-2.6]]];                       // → 劍境牌樓
+ [[-6,-2.6],[-17,-2.6],[-27,-2.6]],                        // → 劍境牌樓
+ [[1.2,-15.8],[4,-10],[4.6,-3.4]],                         // 禁制門 → 出生點 → 環形步道
+ [[7.4,13.4],[8,16.6]]];                                   // → 霜龍面前
+/* 引路箭頭走的路，全部從出生點往外；最後一條在洞府，從禁制門通到鋰烯殿 */
+export const WAYS=[
+ ...[[[4,-10],[4.6,-3.4],[8.5,-.2],[10.5,6],[8.5,12.2],[8,16.6]],                    // 出生點 → 霜龍、王座
+  [[4,-10],[1.2,-15.6]],                                                            // 出生點 → 禁制門（回洞府）
+  [[4,-10],[0,-4.8],[-6,-2.6],[-17,-2.6],[-27,-2.6]],                               // 出生點 → 第九汲站、劍境
+  [[8.6,0],[10.6,-1.4],[12.47,-2.08]]].map(L=>L.map(p=>[p[0]+OX,p[1]])),            // → 煉器坊
+ [[-13.8,-2.9],[-9.5,-3],[-6.8,1],[-3.5,2.5],[.3,1],[.5,-4],[2.7,-9],[2.7,-13],[0,-17],[0,-24.5]]];
 /* 離「平地範圍」邊緣幾公尺：負的在裡面。平地＝草地橢圓＋過渡岩坡＋劍境 */
 const passD=(x,z)=>Math.hypot(x-Math.max(-34,Math.min(-14,x)),z+2.4)-8;
 export const outD=(x,z)=>Math.min((Math.hypot(x/27,(z-4.5)/24)-1)*24,passD(x,z),realmD(x+OX,z));

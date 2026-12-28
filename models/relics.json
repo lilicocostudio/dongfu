@@ -147,6 +147,11 @@
  },
  {
   "id": "throne",
+  "first": [
+   2,
+   -12,
+   11
+  ],
   "world": "out",
   "name": "冰龍王座",
   "en": "ICE DRAGON THRONE",
@@ -184,6 +189,12 @@
  },
  {
   "id": "dragon",
+  "first": [
+   2,
+   -12,
+   11
+  ],
+  "world": "out",
   "name": "霜龍",
   "en": "ICE DRAGON",
   "year": "2025",
@@ -191,8 +202,41 @@
   "glb": "models/dragon.glb",
   "tone": "#9ad8ff",
   "pos": [
-   -2.5,
-   -11
+   8.5,
+   22.5
+  ],
+  "rot": 3.316,
+  "solid": [
+   [
+    0,
+    2.6,
+    2.6
+   ],
+   [
+    0,
+    0.3,
+    2.9
+   ],
+   [
+    0,
+    -2,
+    1
+   ],
+   [
+    0,
+    -3.3,
+    0.9
+   ],
+   [
+    0,
+    -4.6,
+    0.9
+   ],
+   [
+    0,
+    -5.6,
+    0.8
+   ]
   ],
   "size": 11.5,
   "pending": false,
@@ -257,6 +301,7 @@
  },
  {
   "id": "zipline",
+  "world": "out",
   "emisCap": 3.2,
   "name": "第九汲站 · 滑索台",
   "en": "ZIPLINE TABLE · INTERACTIVE PUZZLE",
@@ -265,10 +310,11 @@
   "glb": "models/zipline.glb",
   "tone": "#8fe0d0",
   "pos": [
-   -10.5,
-   11
+   -15.5,
+   3.75
   ],
-  "rot": 1.57,
+  "clear": 4.2,
+  "rot": 3.1416,
   "size": 6,
   "pending": false,
   "stand": 1.5,
@@ -668,7 +714,7 @@
   "pending": false,
   "id": "dagger",
   "world": "out",
-  "name": "Netflix《乩身》盤龍劍",
+  "name": "盤龍劍",
   "en": "SWORD",
   "note": "為Netflix《乩身》製作的影視道具：盤龍劍。亮黑的握柄和護手，深藍的蛇纏在護手上，波浪形的刀身是亮面鋼。",
   "glb": "models/dagger.glb",
