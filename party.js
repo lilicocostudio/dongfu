@@ -116,6 +116,12 @@ export function createParty({scene,glowTex,center,groundY,mobile,leds,sound}){
  function render(dt){const show=st.show;if(show){pu.base.value.set(show.tint[0],show.tint[1],show.tint[2]).multiplyScalar(.01+.1*show.gain);fu.c.value.set(show.tint[0],show.tint[1],show.tint[2]).multiplyScalar(.03+.3*show.gain);}else{pu.base.value.set(.075,.04,.19);fu.c.value.set(.16,.14,.3);}const t=st.t,K=st.K,pal=PALETTES[st.pal],cov=st.dens,idle=st.kind==='idle'||st.kind==='rest';
   const strobeOn=!st.calm&&st.clock<st.strobe,sdim=strobeOn&&fr(st.clock*(globalThis.__SHOWX?3:9))>.5?1:!st.calm&&st.drv&&st.sdrive>.05&&fr(st.clock*3)>.5?st.sdrive:0   /* 頻閃每秒最多 3 次（光敏感，里子 12/25） */,hf=st.calm?0:st.hitflash,blind=st.calm?Math.min(st.blinder,.25):st.drv?Math.max(st.blinder,st.blindD*.85):st.blinder;
   const sw=st.sweep*1.6,smooth=st.calm?Math.min(1,dt*3):1;let lowSum=0,gR=0,gG=0,gB=0;
+  /* 每道雷跟燈的位置無關的部分，一格只算一次（以前每顆燈都重算，雷多的時候每格多花十幾毫秒，後面的畫面排隊變慢）；已經暗到看不見的雷直接跳過 */
+  const live=[];for(const sk of st.strikes){if(sk.t>3||sk.t<0)continue;const a2=Math.max(sk.amp,.8),L=(sk.amp>1.2?.1+.1*hash(sk.seed+7):.18+.22*hash(sk.seed+7))*(st.calm?1.7:1),u=sk.t-L;
+   // 主擊瞬間全亮；之後回擊 1–3 下，間隔 30–120 毫秒不規則，一下比一下暗
+   const nR=1+Math.floor(hash(sk.seed+3)*3),r1=.06+.03+.09*hash(sk.seed+1),r2=r1+.03+.09*hash(sk.seed+2),r3=r2+.03+.09*hash(sk.seed+4),main=u<0?0:u<.045?1:Math.exp(-(u-.045)*16);let flick=u<0?0:Math.max(main,u>r1?.75*Math.exp(-(u-r1)*28):0,nR>1&&u>r2?.5*Math.exp(-(u-r2)*30):0,nR>2&&u>r3?.32*Math.exp(-(u-r3)*32):0);if(st.calm)flick=u<0?0:.5*Math.exp(-u*4);
+   if(u>=0&&flick<5e-4&&(st.calm||u>r3))continue;const stp=5+Math.floor(hash(sk.seed+5)*5),pr=sk.t/L,q=Math.floor(pr*stp);
+   live.push({sk,a2,u,flick,pq:Math.min(1,(q+(hash(sk.seed+q*3.7)>.35?1:.4))/stp),tj:.3+.35*hash(sk.seed+Math.floor(sk.t*90)),bs:sk.port===8?0:sk.port>8.5?-1:1});}
   for(let i=0;i<N;i++){const x=P[i*3],y=P[i*3+1],z=P[i*3+2],port=PORT[i],al=AL[i],len=LEN[i],kind=KIND[i],rnd=RND[i],s=al*len;
    c[0]=c[1]=c[2]=b0[0]=b0[1]=b0[2]=bolt[0]=bolt[1]=bolt[2]=0;
    const segId=kind===2?port*53:Math.floor(s/.5)+port*53,hs=hash2(segId,st.densSeed),lit=Math.max(0,Math.min(1,(cov-hs)/.08+.5)),fs=fr(s/.5),soft=kind===2?1:ss(0,.15,fs)*ss(1,.85,fs),M=lit*(soft+(1-soft)*ss(.85,1,cov));
@@ -124,12 +130,9 @@ export function createParty({scene,glowTex,center,groundY,mobile,leds,sound}){
    // 2 蓄能：燈管裡飄移、結塊的光絲；礙子滿了會抖
    k=K[2]*M;if(k>.001){const ch=.45+.5*st.lowslow+.3*st.build,nn=fbm(s*2.2-t*.35,port*7.1+t*.12),body=ss(1-ch-.05,1-ch+.3,nn);if(kind===0)addmix(k*body*(.3+.7*ch),CR,EM,ch*nn);else if(kind===2)addmix(k*ch*(.6+.4*vn(t*12,port)),CR,WH,.4*ch*ch);else addmix(k*.45*body*ch*ss(.35,0,al),CR,EM,.3);}tintLay(pal[1]);
    // 3 放電：先導從閃電帶頂端竄下去，落地後整條一起亮、再回擊一兩次；同側燈管和礙子跟著閃
-   k=K[3];if(st.strikes.length){let dr=0,dg=0,db=0;const side=Math.sign(x),ang=ANG[i];for(const sk of st.strikes){if(sk.t>3||sk.t<0)continue;const a2=Math.max(sk.amp,.8),L=(sk.amp>1.2?.1+.1*hash(sk.seed+7):.18+.22*hash(sk.seed+7))*(st.calm?1.7:1),u=sk.t-L;
-     // 主擊瞬間全亮；之後回擊 1–3 下，間隔 30–120 毫秒不規則，一下比一下暗
-     const nR=1+Math.floor(hash(sk.seed+3)*3),r1=.06+.03+.09*hash(sk.seed+1),r2=r1+.03+.09*hash(sk.seed+2),r3=r2+.03+.09*hash(sk.seed+4),main=u<0?0:u<.045?1:Math.exp(-(u-.045)*16);let flick=u<0?0:Math.max(main,u>r1?.75*Math.exp(-(u-r1)*28):0,nR>1&&u>r2?.5*Math.exp(-(u-r2)*30):0,nR>2&&u>r3?.32*Math.exp(-(u-r3)*32):0);if(st.calm)flick=u<0?0:.5*Math.exp(-u*4);
-     const bs=sk.port===8?0:sk.port>8.5?-1:1;
+   k=K[3];if(st.strikes.length){let dr=0,dg=0,db=0;const side=Math.sign(x),ang=ANG[i];for(const {sk,a2,u,flick,pq,tj,bs} of live){
      if(kind===1&&port===sk.port){if(u<0){   // 先導：細、暗、一段一段往下竄，走走停停
-       const stp=5+Math.floor(hash(sk.seed+5)*5),pr=sk.t/L,q=Math.floor(pr*stp),pq=Math.min(1,(q+(hash(sk.seed+q*3.7)>.35?1:.4))/stp),tip=Math.exp(-Math.pow((al-pq)*len/.28,2))*(.3+.35*hash(sk.seed+Math.floor(sk.t*90))),trail=al<pq&&hash2(Math.floor(s*5),sk.seed+Math.floor(sk.t*45))>.62?.1:0,v=a2*(tip+trail);bolt[0]+=v*.6;bolt[1]+=v*.5;bolt[2]+=v;}
+       const tip=Math.exp(-Math.pow((al-pq)*len/.28,2))*tj,trail=al<pq&&hash2(Math.floor(s*5),sk.seed+Math.floor(sk.t*45))>.62?.1:0,v=a2*(tip+trail);bolt[0]+=v*.6;bolt[1]+=v*.5;bolt[2]+=v;}
       else{const v=a2*flick*(.85+.15*hash2(Math.floor(s*8),sk.seed+Math.floor(u*30)))*1.1;bolt[0]+=v*.8;bolt[1]+=v*.76;bolt[2]+=v;}}
      else if(kind===0&&(FIELD?adiff(ang,PANG[sk.port])<.6&&hash2(port*3.1,sk.seed)>.3:side===bs&&hash2(port*3.1,sk.seed)>.42)){const v=sk.amp*.9*flick*(.3+.7*ss(.2,1,al))*(.6+.4*hash(rnd*40+Math.floor(sk.t*30)));dr+=v*.6;dg+=v*.52;db+=v;}
      else if(kind===2&&hash2(rnd*50,Math.floor(sk.t*30)+sk.seed)>.25){const v=sk.amp*1.2*flick;dr+=v*.71;dg+=v*.66;db+=v;}}
