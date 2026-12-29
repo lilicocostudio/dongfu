@@ -49,7 +49,7 @@ export function buildDayEnv(renderer){const s=new THREE.Scene();s.add(new THREE.
  const pm=new THREE.PMREMGenerator(renderer),t=pm.fromScene(s,.02).texture;pm.dispose();return t;}
 
 /* 草、樹、岩石、腳下的影子：全部 InstancedMesh。avoid 是作品的位置 [[x,z,半徑]]（外府座標），草和石頭讓開 */
-export function buildOutFlora({lite=false,avoid=[],noTree=[]}={}){const G=new THREE.Group();G.name='outFlora';const r=rng(91),m=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),s=new THREE.Vector3(),p=new THREE.Vector3(),c=new THREE.Color();
+export function buildOutFlora({lite=false,avoid=[],noTree=[],bases=[]}={}){const G=new THREE.Group();G.name='outFlora';const r=rng(91),m=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),s=new THREE.Vector3(),p=new THREE.Vector3(),c=new THREE.Color();
  const free=(x,z,pad)=>avoid.every(a=>Math.hypot(x-a[0],z-a[1])>a[2]*pad);
  const fill=(im,n,f)=>{let k=0,g=0;while(k<n&&g++<n*40)if(f(k)){im.setMatrixAt(k,m);im.setColorAt(k,c);k++;}im.count=k;G.add(im);return im;};
  // 草
@@ -77,5 +77,7 @@ export function buildOutFlora({lite=false,avoid=[],noTree=[]}={}){const G=new TH
   const mt=new THREE.MeshStandardMaterial({color:0xc9dae6,roughness:.65,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3});mt.customProgramCacheKey=()=>'outfrost';mt.onBeforeCompile=sh=>{sh.vertexShader='varying vec2 vF;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvF=(uv-.5)*2.;');
    sh.fragmentShader='varying vec2 vF;float fh(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}float fn(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(fh(i),fh(i+vec2(1,0)),f.x),mix(fh(i+vec2(0,1)),fh(i+vec2(1,1)),f.x),f.y);}\n'+sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n{float r=length(vF),an=atan(vF.y,vF.x),n=.55*fn(vF*5.+3.)+.3*fn(vF*14.)+.15*fn(vF*40.),ray=.5+.5*sin(an*17.+fn(vF*4.)*5.);diffuseColor.a=.85*smoothstep(1.,.45,r+(.75*n-.3)*.9+.12*ray);}');};
   const fr=new THREE.Mesh(sg,mt);fr.name='frost';fr.renderOrder=1;G.add(fr);}
+ /* 台座裡長出來的草、卡在台座邊的石頭：縮成 0 藏起來。放完才處理，不動亂數的順序，其他草木的位置都不變 */
+ {const [gr0,rk0]=G.children.filter(o=>o.isInstancedMesh),v=new THREE.Vector3();for(const [im,rock] of [[gr0,0],[rk0,1]])for(let i=0;i<im.count;i++){im.getMatrixAt(i,m);v.setFromMatrixPosition(m);const pad=rock?s.setFromMatrixScale(m).x:.02;if(pad<.8/* 邊緣的大石頭不動 */&&bases.some(a=>Math.hypot(v.x-OX-a[0],v.z-a[1])<a[2]*(rock?1.1:1.05)+pad)){m.makeScale(0,0,0).setPosition(v);im.setMatrixAt(i,m);}}}
  G.add(buildPillars(lite));
  G.traverse(o=>{if(o.isInstancedMesh)o.computeBoundingSphere();});return G;}

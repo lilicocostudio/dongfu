@@ -19,7 +19,7 @@ export function createRelics(ctx){
    hit=new THREE.Mesh(new THREE.BoxGeometry(it.hitW||it.size*1.15,it.size*1.15,.5)/* hitW：細長的小件（燭台、盔甲）點擊範圍照實際寬度，不然會蓋到隔壁 */,new THREE.MeshBasicMaterial({visible:false}));
   }else{let [x,z]=it.pos,y=it.gy!==undefined?it.gy:H(x,z);   /* gy：指定地面高度（兵器架兩段要同高） */if(it.roof){const p=new THREE.Vector3(it.roof[0],it.roof[1],it.roof[2]).applyMatrix4(wsMatrix);x=p.x;y=p.y;z=p.z;it.pos=[x,z];}   /* 放在煉器坊屋頂的大件：roof 是煉器坊自己座標裡的位置 */if(it.hall){const p=new THREE.Vector3(it.hall[0],it.hall[1],it.hall[2]).applyMatrix4(wsMatrix);x=p.x;y=p.y;z=p.z;it.pos=[x,z];}   /* 放在煉器坊大廠房裡的大件：hall 是煉器坊自己座標裡的位置和朝向，點擊照室內規則（人在裡面才點得到） */
    g.position.set(x,y,z);if(it.wall)g.quaternion.setFromRotationMatrix(wsMatrix);/* 嵌在煉器坊牆上的：跟房子同一個朝向 */else if(it.hall)g.quaternion.setFromRotationMatrix(wsMatrix).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),it.hall[3]||0));else g.rotation.y=(it.rot!==undefined?it.rot:Math.atan2((it.world==='out'?OX:0)-x,10-z))+(it.turn||0);
-   const r=Math.max(2.2,it.size*.36);
+   const r=it.baseR||Math.max(2.2,it.size*.36);/* baseR：台座半徑另外指定（旁邊有東西、放不下預設大小時） */
    if(it.stand){   // 金屬台座：把桌上型的展品架高，前面有階梯，檯面邊緣一圈青光
     const h=it.stand,w=it.size*1.16,d=it.size*.74,met=new THREE.MeshStandardMaterial({color:0x2a3038,metalness:.85,roughness:.38,envMap:env,envMapIntensity:1.6}),dk=new THREE.MeshStandardMaterial({color:0x101318,metalness:.7,roughness:.55}),lit=new THREE.MeshBasicMaterial({color:tone.clone().multiplyScalar(1.5),fog:false});
     const B=(x,y,z,sx,sy,sz,m,ry=0)=>{const b=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),m);b.position.set(x,y,z);b.rotation.y=ry;g.add(b);return b;};
@@ -27,7 +27,7 @@ export function createRelics(ctx){
     for(const sx of[-1,1])for(const sz of[-1,1]){const x=sx*(w/2-.45),z=sz*(d/2-.4),cr=Math.cos(g.rotation.y),sr=Math.sin(g.rotation.y),gy=Math.max(0,Math.min(.6,H(g.position.x+x*cr+z*sr,g.position.z-x*sr+z*cr)-g.position.y));/* gy：這隻腳底下的地比台座中心高多少，桌腳和腳墊從那裡長起來，不埋進坡裡；檯面高度不變 */B(x,(h+.3+gy)/2,z,.34,h+.3-gy,.34,met);B(x,gy+.09,z,.9,.18,.9,dk);const br=B(x-sx*.75,h*.55,z,1.9,.12,.12,dk);br.rotation.z=sx*.75;}
     B(0,h*.5,-d/2+.4,w-1.2,.14,.14,dk);B(0,h*.5,d/2-.4,w-1.2,.14,.14,dk);B(0,.5,0,1.5,1,1.1,dk);B(0,1.02,0,1.1,.05,.8,lit);for(let i=0;i<3;i++)B(-.45+i*.45,(h+.3)/2+.5,0,.09,h-.75,.09,met);
     const n=Math.ceil((h+.6)/.3);for(let i=0;i<n;i++)B(0,(i+.5)*(h+.6)/n-.02,d/2+.35+(n-1-i)*.36,2.2,(h+.6)/n,.38,i%2?met:dk);for(const sx of[-1,1]){const rl=B(sx*1.16,(h+.6)/2+.95,d/2+.35+(n-1)*.18,.07,.07,n*.36+.3,met);rl.rotation.x=Math.atan2(h+.6,n*.36);for(const k of[0,n-1])B(sx*1.16,(k+1)*(h+.6)/n+.45,d/2+.35+(n-1-k)*.36,.07,.95,.07,met);}
-   }else if(!it.creature&&(!it.float||it.ped)/* ped：浮著的也要台座 */&&!it.roof&&!it.hall){const pl=new THREE.Mesh(new THREE.CylinderGeometry(r,r*1.15,.7,10),stone);pl.position.y=(it.base??.6)-.35;/* base：台座檯面離地多高，預設 .6 */g.add(pl);}
+   }else if(!it.creature&&(!it.float||it.ped)/* ped：浮著的也要台座 */&&!it.roof&&!it.hall){const pl=new THREE.Mesh(new THREE.CylinderGeometry(r,r*1.15,.7,10),stone);pl.userData.ped=true;pl.position.y=(it.base??.6)-.35;/* base：台座檯面離地多高，預設 .6 */g.add(pl);}
    const ring=new THREE.Mesh(new THREE.TorusGeometry(r*1.02,.05,6,48),new THREE.MeshBasicMaterial({color:tone.clone().multiplyScalar(.5)}));ring.rotation.x=Math.PI/2;ring.position.y=(it.base??.6)+.02;if(!it.creature&&(!it.float||it.ped)&&!it.stand&&!it.roof&&!it.hall){g.add(ring);g.userData.ring=ring;}
    // 未載入前：一道微光柱佔位
    const beam=new THREE.Mesh(new THREE.CylinderGeometry(r*.25,r*.5,it.size,12,1,true),new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:2,blending:THREE.AdditiveBlending,uniforms:{c:{value:tone}},
@@ -118,6 +118,7 @@ export function createRelics(ctx){
    /* 先在背景把這件法寶的 shader 編好再放進場景，第一次看到或點到它時才不會卡住畫面 */
    if(ctx.compileFor)await ctx.compileFor(m);
    if(r.plant){if(ctx.compileFor)await ctx.compileFor(r.plant);r.plant.visible=true;}/* 屋頂那組廠房不在 m 裡，要另外編 */
+   if(ctx.uploadTex)await ctx.uploadTex(m);   /* 貼圖一格傳一張，不要等第一次畫到時十幾張一起傳（霜龍 13 張卡 0.1 秒） */
    r.prog=1;r.model=m;r.baseY=m.position.y;m.scale.multiplyScalar(.001);r.grow=0;r.g.add(m);if(r.olHost&&r.orb)r.olHost.add(r.orb.ol);
    /* 遠看用的省略清單：比整件小很多的零件（螺絲、線、小燈），離遠了看不出來，先藏起來少畫幾次 */
    if(!it.small&&!it.photo){const lim=(m.userData.h||it.size)*.045,bx=new THREE.Box3(),sv=new THREE.Vector3();r.detail=[];m.updateMatrixWorld(true);m.traverse(x=>{if(x.isMesh&&x.visible&&!x.isInstancedMesh){bx.setFromObject(x);if(!bx.isEmpty()&&bx.getSize(sv).length()*1000<lim)r.detail.push(x);}});}
@@ -368,7 +369,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.04,.1,.5),kIce);`)
    for(let i=0;i<4;i++){const a=i/4*6.2832+.6,c=Math.cos(a),s=Math.sin(a);let re=2.2;rcF.set(r.g.localToWorld(new THREE.Vector3(c*6,yh,s*6)),new THREE.Vector3(-c,0,-s).transformDirection(r.g.matrixWorld));const hit=rcF.intersectObject(m,true)[0];if(hit)re=Math.max(.4,Math.hypot(...r.g.worldToLocal(hit.point.clone()).toArray().filter((_,k)=>k!==1)));
     if(far)G.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ground(a,c,s,re,i)),110,.05,6),flow));else G.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(c*1.5,H+.4,s*1.5),new THREE.Vector3(c*2.3,H*.72,s*2.3),new THREE.Vector3(c*Math.min(3.3,re+.9),H*.36,s*Math.min(3.3,re+.9)),new THREE.Vector3(c*Math.min(3.35,re+.75),yh+.55,s*Math.min(3.35,re+.75)),new THREE.Vector3(c*Math.min(3.3,re+.4),yh+.04,s*Math.min(3.3,re+.4))   /* 導管不能鼓到半徑 3.4 以外：再外面會擋到從出生點看派對光柱的視線 */,new THREE.Vector3(c*(re-.12),yh,s*(re-.12))]),36,.05,6),flow));
     const col=new THREE.Mesh(new THREE.CylinderGeometry(.11,.15,.3,12),sock);col.position.set(c*(re+.08),yh,s*(re+.08));col.rotation.set(0,-a,Math.PI/2);G.add(col);const rg=new THREE.Mesh(new THREE.TorusGeometry(.13,.02,6,20),flow);rg.position.set(c*(re+.24),yh,s*(re+.24));rg.rotation.y=-a+Math.PI/2;G.add(rg);w.feedR=(w.feedR||[]).concat(+re.toFixed(2));}
-   r.g.add(G);w.feed={fu,G,ph:0,pt:0,on:false};}
+   G.userData.join='stellarator';/* 給 cliptest：這組導管本來就接在仿星器台座上 */r.g.add(G);w.feed={fu,G,ph:0,pt:0,on:false};}
   w.tick=t=>{const st=list.find(q=>q.it.id==='stellarator'),f=w.feed;if(!st||!st.pw){f.fu.k.value=0;return;}const sp=st.pw,k=sp.p;f.ph+=(t-f.pt)*(.3+2.4*k);f.pt=t;f.fu.t.value=f.ph;f.fu.k.value=k;
    const on=sp.dir>0||(sp.dir===0&&sp.p>.5);
    if(on&&!f.on&&w.dir<=0){w.dir=1;w.fed=true;}            // 仿星器啟動：座艙跟著充能
