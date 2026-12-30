@@ -195,9 +195,14 @@ html.rec,html.rec *{cursor:none!important}html.rec .plain,html.rec #setBox,html.
  if(window.__dfLite){var e0=document.getElementById('pj');if(e0)e0.remove();return;}
  var skip=q.get('intro')==='1'?false:(seen||(navigator.webdriver&&q.get('pj')!=='1'));var el=document.getElementById('pj');
  if(skip||!el){if(el)el.remove();return;}document.documentElement.classList.add('pjOn','pjLive');
- /* 破禁頁的聲音有自己的 AudioContext，按 Esc 略過時它的低頻底音不會停（里子 12/26：「BGM 聽起來是有兩層聲音」）。不改 pojin.js：在它建立 AudioContext 時，把最後接喇叭的那一段換成我們的音量節點，洞府那邊用 __pjHush() 淡掉再暫停 */
- (function(){var A=window.AudioContext||window.webkitAudioContext;if(!A)return;var W=function(o){var c=o?new A(o):new A();if(window.__pjAC)return c;window.__pjAC=c;var mk=c.createDynamicsCompressor.bind(c);c.createDynamicsCompressor=function(){var cp=mk();if(c.__out)return cp;var g=c.createGain();g.connect(c.destination);c.__out=g;var cn=cp.connect.bind(cp);cp.connect=function(d){return d===c.destination?cn(g):cn.apply(null,arguments);};return cp;};return c;};W.prototype=A.prototype;window.__pjWrap=[window.AudioContext,window.webkitAudioContext];window.AudioContext=W;if(window.webkitAudioContext)window.webkitAudioContext=W;
-  window.__pjHush=function(){window.AudioContext=window.__pjWrap[0];if(window.__pjWrap[1])window.webkitAudioContext=window.__pjWrap[1];var c=window.__pjAC;if(!c||c.state==='closed'||!c.__out)return;try{var t=c.currentTime,g=c.__out.gain;g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);g.linearRampToValueAtTime(0,t+.6);setTimeout(function(){try{if(c.state==='running')c.suspend();}catch(e){}},800);}catch(e){}};})();
+ /* 破禁頁的聲音有自己的 AudioContext，按 Esc 略過時它的低頻底音不會停（里子 12/26：「BGM 聽起來是有兩層聲音」）。不改 pojin.js：在它建立 AudioContext 時，把最後接喇叭的那一段換成我們的音量節點，洞府那邊用 __pjHush() 淡掉再暫停。
+    12/30 重寫：以前只認「第一個新開的」，略過之後洞府 BGM 的環境會被誤認、40 秒後被暫停；破禁頁在略過或演完之後，訪客每按一次鍵或點一下又會新開一個放底音。現在看呼叫來源認破禁頁（呼叫堆疊裡有 pojin.js），它開的每一個都記下來；洞府接手之後才開的，一出生就是靜音加暫停。洞府自己的環境完全不碰 */
+ (function(){var A=window.AudioContext||window.webkitAudioContext;if(!A)return;var L=[],mute=0;
+  function quiet(c){if(c.state==='closed')return;try{if(c.__out){var t=c.currentTime,g=c.__out.gain;g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);g.linearRampToValueAtTime(0,t+.6);}setTimeout(function(){try{if(c.state==='running')c.suspend();}catch(e){}},800);}catch(e){}}
+  var W=function(o){var c=o?new A(o):new A(),s='';try{s=String(new Error().stack||'');}catch(e){}if(s.indexOf('pojin.js')<0)return c;
+   var off=mute||window.__pjOver;L.push(c);if(!window.__pjAC)window.__pjAC=c;var mk=c.createDynamicsCompressor.bind(c);c.createDynamicsCompressor=function(){var cp=mk();if(c.__out)return cp;var g=c.createGain();if(off)g.gain.value=0;g.connect(c.destination);c.__out=g;var cn=cp.connect.bind(cp);cp.connect=function(d){return d===c.destination?cn(g):cn.apply(null,arguments);};return cp;};
+   if(off){try{c.suspend();}catch(e){}}return c;};W.prototype=A.prototype;window.AudioContext=W;if(window.webkitAudioContext)window.webkitAudioContext=W;
+  window.__pjHush=function(){mute=1;for(var i=0;i<L.length;i++)quiet(L[i]);};})();
  document.write('<script src="pojin/pojin.js"><\/script>');})();
 </script>
 <canvas id="c"></canvas>
